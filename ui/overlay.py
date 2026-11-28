@@ -5,16 +5,18 @@ import logging
 from typing import List, Optional
 
 from PyQt5.QtCore import QPoint, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QFont, QGuiApplication
-from PyQt5.QtWidgets import (QApplication, QComboBox, QCompleter, QHBoxLayout, QLabel, QLineEdit,
+from PyQt5.QtGui import QGuiApplication
+from PyQt5.QtWidgets import (QApplication, QComboBox, QCompleter, QFrame, QHBoxLayout, QLabel, QLineEdit,
                              QProgressBar, QPushButton, QScrollArea, QSizeGrip, QVBoxLayout, QWidget)
 
-from core.context_detector import GENERAL, GLOBAL_CONTEXT, AppContext
+from config import DEFAULT_THEME
+from core.context_detector import (DOMAIN_OVERRIDE_CHOICES, GENERAL, GLOBAL_CONTEXT, AppContext,
+                                   normalize_domain_override, resolve_context)
 from core.languages import LANG_MAP, find_language, lang_codes
-from core.text_utils import guess_lang_code, has_han
+from core.text_utils import guess_lang_code, pinyin_side
 from core.translator import Source, TranslationResult
 from ui.services import AppServices
-from ui.styles import CARD_QSS, COPIED_QSS, OVERLAY_QSS, badge_qss
+from ui.styles import badge_qss, card_qss, copied_qss, overlay_qss, saved_qss
 from ui.workers import PipelineJob, WorkerSignals
 
 log = logging.getLogger(__name__)
@@ -32,101 +34,130 @@ def badge_kind_from_text(text: str) -> str:
 
 
 class ResultCard(QWidget):
+    """One translated line, laid out in three bands (all colours come from the active theme):
+
+    1. metadata pill bar - source badge, context badge, ``+ Save``
+    2. source text row   - original text (+ Pinyin when the source is Chinese) and ``Copy``
+    3. divider, then the translation (+ Pinyin when the translation is Chinese) and ``Copy``
+    """
     save_requested = pyqtSignal(object)      # emits the TranslationResult to store
 
     def __init__(self, raw_text: str, translated_text: str, pinyin: str = "", badge_text: str = "",
                  badge_kind: str = "history", context_text: str = "", error_text: str = "",
-                 meta_tag: str = "", result: Optional[TranslationResult] = None, can_save: bool = False):
+                 meta_tag: str = "", result: Optional[TranslationResult] = None, can_save: bool = False,
+                 theme: str = DEFAULT_THEME):
         super().__init__()
         self.raw_text = raw_text
         self.translated_text = translated_text
         self.result = result
+        self.theme = theme
+        self.save_btn: Optional[QPushButton] = None
+        self.pinyin_label: Optional[QLabel] = None
         self.setObjectName("ResultCard")
         self.setAttribute(Qt.WA_StyledBackground, True)
-        self.setStyleSheet(CARD_QSS)
+        self.setStyleSheet(card_qss(theme))
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(11, 8, 10, 8)
+        layout.setContentsMargins(11, 8, 10, 9)
         layout.setSpacing(6)
 
+        side = pinyin_side(raw_text, translated_text, pinyin)
+        self._build_meta_band(layout, meta_tag, badge_text, badge_kind, context_text, can_save)
+        self._build_source_band(layout, raw_text, pinyin if side == "source" else "")
+        layout.addWidget(self._divider())
+        self._build_translation_band(layout, translated_text, error_text, pinyin if side == "translation" else "")
+
+    # ---------------------------------------------------------------- bands
+    def _build_meta_band(self, layout: QVBoxLayout, meta_tag: str, badge_text: str, badge_kind: str,
+                         context_text: str, can_save: bool) -> None:
         if meta_tag:
             meta = QLabel(meta_tag)
-            meta.setStyleSheet("color: #6B7280; font-size: 8pt; background: transparent;")
+            meta.setObjectName("MetaTag")
             layout.addWidget(meta)
+        if not (badge_text or context_text or can_save):
+            return
+        pills = QHBoxLayout()
+        pills.setSpacing(6)
+        if badge_text:
+            badge = QLabel(badge_text)
+            badge.setStyleSheet(badge_qss(badge_kind, self.theme))
+            pills.addWidget(badge)
+        if context_text:
+            ctx = QLabel(context_text)
+            ctx.setStyleSheet(badge_qss("context", self.theme))
+            pills.addWidget(ctx)
+        pills.addStretch()
+        if can_save:
+            self.save_btn = QPushButton("+ Save")
+            self.save_btn.setObjectName("SaveBtn")
+            self.save_btn.setFixedHeight(20)
+            self.save_btn.setCursor(Qt.PointingHandCursor)
+            self.save_btn.setToolTip("Save this translation to the local glossary (database.json)")
+            self.save_btn.clicked.connect(lambda: self.save_requested.emit(self.result))
+            pills.addWidget(self.save_btn)
+        layout.addLayout(pills)
 
-        if badge_text or context_text or can_save:
-            pills = QHBoxLayout()
-            pills.setSpacing(6)
-            if badge_text:
-                badge = QLabel(badge_text)
-                badge.setStyleSheet(badge_qss(badge_kind))
-                pills.addWidget(badge)
-            if context_text:
-                ctx = QLabel(context_text)
-                ctx.setStyleSheet(badge_qss("context"))
-                pills.addWidget(ctx)
-            pills.addStretch()
-            self.save_btn: Optional[QPushButton] = None
-            if can_save:
-                self.save_btn = QPushButton("+ Save")
-                self.save_btn.setObjectName("SaveBtn")
-                self.save_btn.setFixedHeight(20)
-                self.save_btn.setCursor(Qt.PointingHandCursor)
-                self.save_btn.setToolTip("Save this translation to the local glossary (database.json)")
-                self.save_btn.clicked.connect(lambda: self.save_requested.emit(self.result))
-                pills.addWidget(self.save_btn)
-            layout.addLayout(pills)
-        else:
-            self.save_btn = None
-
-        has_cjk_raw = has_han(raw_text)
-        has_cjk_trans = has_han(translated_text)
-        display_raw, display_trans = raw_text, translated_text
-        if pinyin and has_cjk_raw:
-            display_raw = f"{raw_text}  ({pinyin})"
-        elif pinyin and has_cjk_trans:
-            display_trans = f"{translated_text}  ({pinyin})"
-
-        raw_row = QHBoxLayout()
-        raw_row.setSpacing(8)
-        self.raw_label = QLabel(display_raw)
-        self.raw_label.setFont(QFont("Segoe UI", 9))
-        self.raw_label.setStyleSheet("color: #9CA3AF; background: transparent;")
-        self.raw_label.setWordWrap(True)
-        self.raw_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+    def _build_source_band(self, layout: QVBoxLayout, raw_text: str, pinyin: str) -> None:
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        self.raw_label = self._text_label("SourceText", raw_text)
         self.btn_copy_raw = self._copy_button("CopyRawBtn", 22, "Copy original text", raw_text)
-        raw_row.addWidget(self.raw_label, stretch=1)
-        raw_row.addWidget(self.btn_copy_raw, alignment=Qt.AlignTop)
+        row.addLayout(self._text_column(self.raw_label, pinyin), stretch=1)
+        row.addWidget(self.btn_copy_raw, alignment=Qt.AlignTop)
+        layout.addLayout(row)
 
-        trans_row = QHBoxLayout()
-        trans_row.setSpacing(8)
+    def _build_translation_band(self, layout: QVBoxLayout, translated_text: str, error_text: str,
+                                pinyin: str) -> None:
+        row = QHBoxLayout()
+        row.setSpacing(8)
         if error_text:
-            shown = "\u26a0 Translation unavailable. Check your connection and try again."
-            self.trans_label = QLabel(shown)
+            self.trans_label = self._text_label(
+                "ErrorText", "\u26a0 Translation unavailable. Check your connection and try again.")
             self.trans_label.setToolTip(error_text)
-            self.trans_label.setStyleSheet("color: #FBBF24; background: transparent; font-size: 9pt;")
+            pinyin = ""
         else:
-            self.trans_label = QLabel(display_trans)
-            self.trans_label.setFont(QFont("Segoe UI", 10, QFont.DemiBold))
-            self.trans_label.setStyleSheet("color: #F3F4F6; background: transparent;")
-        self.trans_label.setWordWrap(True)
-        self.trans_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+            self.trans_label = self._text_label("TransText", translated_text)
         self.btn_copy_trans = self._copy_button("CopyTransBtn", 23, "Copy translation", translated_text)
         self.btn_copy_trans.setEnabled(bool(translated_text) and not error_text)
-        trans_row.addWidget(self.trans_label, stretch=1)
-        trans_row.addWidget(self.btn_copy_trans, alignment=Qt.AlignTop)
+        row.addLayout(self._text_column(self.trans_label, pinyin), stretch=1)
+        row.addWidget(self.btn_copy_trans, alignment=Qt.AlignTop)
+        layout.addLayout(row)
 
-        layout.addLayout(raw_row)
-        layout.addLayout(trans_row)
+    # -------------------------------------------------------------- widgets
+    def _divider(self) -> QFrame:
+        line = QFrame()
+        line.setObjectName("CardDivider")
+        line.setFrameShape(QFrame.NoFrame)
+        line.setFixedHeight(1)
+        return line
+
+    def _text_label(self, object_name: str, text: str) -> QLabel:
+        label = QLabel(text)
+        label.setObjectName(object_name)
+        label.setWordWrap(True)
+        label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        return label
+
+    def _text_column(self, label: QLabel, pinyin: str) -> QVBoxLayout:
+        """The text with its dedicated Pinyin sub-line underneath (when there is one)."""
+        column = QVBoxLayout()
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(1)
+        column.addWidget(label)
+        if pinyin:
+            self.pinyin_label = self._text_label("PinyinText", pinyin)
+            column.addWidget(self.pinyin_label)
+        return column
 
     @classmethod
-    def from_result(cls, result: TranslationResult, context_label: str = "") -> "ResultCard":
+    def from_result(cls, result: TranslationResult, context_label: str = "",
+                    theme: str = DEFAULT_THEME) -> "ResultCard":
         failed = result.source is Source.ERROR
         return cls(result.source_text, result.translated, pinyin=result.pinyin, badge_text=result.badge,
                    badge_kind=BADGE_KIND.get(result.source, "history"),
                    context_text=f"Context: {context_label}" if context_label else "",
                    error_text=result.error or "error" if failed else "", result=result,
-                   can_save=result.source in (Source.GOOGLE, Source.CACHE))
+                   can_save=result.source in (Source.GOOGLE, Source.CACHE), theme=theme)
 
     def _copy_button(self, name: str, height: int, tip: str, text: str) -> QPushButton:
         btn = QPushButton("Copy")
@@ -140,12 +171,13 @@ class ResultCard(QWidget):
     def _copy(self, text: str, btn: QPushButton) -> None:
         QApplication.clipboard().setText(text)
         btn.setText("\u2713")
-        btn.setStyleSheet(COPIED_QSS)
+        btn.setStyleSheet(copied_qss(self.theme))
         QTimer.singleShot(1000, lambda: (btn.setText("Copy"), btn.setStyleSheet("")))
 
     def mark_saved(self) -> None:
         if self.save_btn:
             self.save_btn.setText("\u2713 Saved")
+            self.save_btn.setStyleSheet(saved_qss(self.theme))
             self.save_btn.setEnabled(False)
 
     def mark_save_failed(self, reason: str) -> None:
@@ -159,7 +191,11 @@ class MultiLineOverlay(QWidget):
                  context: Optional[AppContext] = None, start_in_history: bool = False):
         super().__init__()
         self.services = services
-        self.context = context
+        self.context = context                  # what was detected when the capture was taken
+        self.theme = services.config.get("theme")
+        self.pinned = False                     # pinned: stays put and is updated in place by new captures
+        self.domain_override: Optional[str] = None   # None = "Auto" (follow the detected application)
+        self._job_domain: Optional[str] = None  # domain the running job was started with
         self.has_capture = image is not None
         self.target_lang = services.config.get("last_target_lang")
         self.texts: List[str] = []
@@ -185,7 +221,7 @@ class MultiLineOverlay(QWidget):
         self.container = QWidget(self)
         self.container.setObjectName("MainContainer")
         self.container.setAttribute(Qt.WA_StyledBackground, True)
-        self.setStyleSheet(OVERLAY_QSS)
+        self.setStyleSheet(overlay_qss(self.theme))
         self._build_ui()
 
         window_layout = QVBoxLayout(self)
@@ -197,8 +233,12 @@ class MultiLineOverlay(QWidget):
             self.start_job(image=image)
 
     # ------------------------------------------------------------------ layout
+    def effective_context(self) -> AppContext:
+        """The detected context with the manual domain lock (if any) applied."""
+        return resolve_context(self.context, self.domain_override)
+
     def _context_label(self) -> str:
-        return self.context.label if self.context else ""
+        return self.effective_context().label if (self.context or self.domain_override) else ""
 
     def _place(self, rect, rows: int) -> None:
         screen = QGuiApplication.screenAt(rect.center()) if rect is not None else None
@@ -252,19 +292,45 @@ class MultiLineOverlay(QWidget):
         self.history_btn.setToolTip("View last 100 translations")
         self.history_btn.clicked.connect(self.toggle_history_mode)
 
-        close_btn = QPushButton("\u00d7")
-        close_btn.setObjectName("CloseBtn")
-        close_btn.setFixedSize(26, 26)
-        close_btn.setCursor(Qt.PointingHandCursor)
-        close_btn.setToolTip("Close (Esc)")
-        close_btn.clicked.connect(self.close)
+        self.pin_btn = QPushButton("\U0001F4CC")
+        self.pin_btn.setObjectName("PinBtn")
+        self.pin_btn.setCursor(Qt.PointingHandCursor)
+        self.pin_btn.clicked.connect(lambda: self.set_pinned(not self.pinned))
+
+        self.close_btn = QPushButton("\u00d7")
+        self.close_btn.setObjectName("CloseBtn")
+        self.close_btn.setFixedSize(26, 26)
+        self.close_btn.setCursor(Qt.PointingHandCursor)
+        self.close_btn.clicked.connect(self.close)
 
         header.addWidget(self.title_lbl)
         header.addWidget(self.lang_combo)
         header.addStretch()
+        header.addWidget(self.pin_btn)
         header.addWidget(self.history_btn)
-        header.addWidget(close_btn)
+        header.addWidget(self.close_btn)
         main.addLayout(header)
+
+        # Context bar: the active context pill + a compact domain override next to it.
+        self.context_bar = QWidget()
+        ctx_row = QHBoxLayout(self.context_bar)
+        ctx_row.setContentsMargins(0, 0, 0, 0)
+        ctx_row.setSpacing(6)
+        self.ctx_pill = QLabel()
+        self.domain_combo = QComboBox()
+        self.domain_combo.setObjectName("DomainCombo")
+        for domain, label in DOMAIN_OVERRIDE_CHOICES:
+            self.domain_combo.addItem(label, domain)
+        self.domain_combo.setToolTip("Lock the context domain, e.g. Academic for a paper open in Chrome "
+                                     "(Auto = detect from the active app). Translations refresh immediately.")
+        self.domain_combo.activated[int].connect(
+            lambda i: self.set_domain_override(self.domain_combo.itemData(i)))
+        ctx_row.addWidget(self.ctx_pill)
+        ctx_row.addWidget(self.domain_combo)
+        ctx_row.addStretch()
+        main.addWidget(self.context_bar)
+        self._refresh_context_bar()
+        self.set_pinned(False)
 
         self.history_toolbar = QWidget()
         bar = QHBoxLayout(self.history_toolbar)
@@ -317,8 +383,64 @@ class MultiLineOverlay(QWidget):
         self.old_pos = None
 
     def keyPressEvent(self, event):
-        if event.key() == Qt.Key_Escape:
+        if event.key() == Qt.Key_Escape and not self.pinned:    # a pinned window only closes via the x button
             self.close()
+
+    # ------------------------------------------------------ pin / domain lock
+    def set_pinned(self, pinned: bool) -> None:
+        """Pinned: keep the window anchored on screen and update it in place for new captures."""
+        self.pinned = bool(pinned)
+        self.pin_btn.setProperty("active", "true" if self.pinned else "false")
+        self.pin_btn.style().unpolish(self.pin_btn)
+        self.pin_btn.style().polish(self.pin_btn)
+        self.pin_btn.setToolTip("Pinned: stays on top and shows new captures in place. Click to unpin."
+                                if self.pinned else "Pin this window: keep it here and update it on new captures")
+        self.close_btn.setToolTip("Close" if self.pinned else "Close (Esc)")
+        self._apply_pin_flags()
+
+    def _apply_pin_flags(self) -> None:
+        flags = self.windowFlags() | Qt.WindowStaysOnTopHint
+        if flags != self.windowFlags():                 # changing flags hides the window: re-show it
+            visible = self.isVisible()
+            self.setWindowFlags(flags)
+            if visible:
+                self.show()
+
+    def set_domain_override(self, domain: Optional[str]) -> None:
+        """Lock (or release, with ``None``) the context domain and translate again with it."""
+        domain = normalize_domain_override(domain)
+        if domain == self.domain_override:
+            return
+        self.domain_override = domain
+        self._refresh_context_bar()
+        if not self.history_mode and self.texts:
+            self.start_job(texts=self.texts)            # immediate re-translation with the new domain
+
+    def _refresh_context_bar(self) -> None:
+        ctx = self.effective_context()
+        self.ctx_pill.setText(f"Context: {ctx.label}")
+        self.ctx_pill.setStyleSheet(badge_qss("context", self.theme))
+        index = self.domain_combo.findData(self.domain_override)
+        blocked = self.domain_combo.blockSignals(True)
+        self.domain_combo.setCurrentIndex(max(index, 0))
+        self.domain_combo.blockSignals(blocked)
+
+    def update_capture(self, image, context: Optional[AppContext]) -> None:
+        """Show a new capture inside this (pinned) window instead of closing and recreating it."""
+        self.context = context
+        self.has_capture = True
+        self.texts, self.results = [], []
+        self.history_mode = False
+        self._refresh_context_bar()
+        self.update_view_state(initial=True)
+        self.start_job(image=image)
+        self.raise_()
+
+    def show_history(self) -> None:
+        """Switch this window to the history view (used when a pinned window is reused)."""
+        if not self.history_mode:
+            self.toggle_history_mode()
+        self.raise_()
 
     # ------------------------------------------------------------- card helpers
     def clear_cards(self) -> None:
@@ -355,8 +477,10 @@ class MultiLineOverlay(QWidget):
     def start_job(self, image=None, texts: Optional[List[str]] = None) -> None:
         self.job_id += 1
         self.loading = True
+        context = self.effective_context()
+        self._job_domain = context.domain
         self.show_loading("Recognizing text\u2026" if image is not None else "Translating\u2026")
-        job = PipelineJob(self.job_id, self.services, self.signals, self.target_lang, self.context,
+        job = PipelineJob(self.job_id, self.services, self.signals, self.target_lang, context,
                           image=image, texts=texts)
         self.services.pool.start(job)
 
@@ -383,6 +507,9 @@ class MultiLineOverlay(QWidget):
     def on_finished(self, job_id: int, results) -> None:
         if job_id != self.job_id:
             return                                  # a newer job superseded this one
+        if self.texts and self._job_domain != self.effective_context().domain:
+            self.start_job(texts=self.texts)        # the domain lock changed while this job was running
+            return
         self.loading = False
         self.results = [r for r in results if r.source is not Source.EMPTY]
         stored = [r.to_history_item() for r in self.results if r.ok]
@@ -415,7 +542,7 @@ class MultiLineOverlay(QWidget):
             self.lines_layout.addWidget(self._hint(msg))
         else:
             for result in self.results:
-                card = ResultCard.from_result(result, self._context_label())
+                card = ResultCard.from_result(result, self._context_label(), self.theme)
                 card.save_requested.connect(lambda res, c=card: self.save_to_glossary(res, c))
                 self.lines_layout.addWidget(card)
             self._fit_height(len(self.results))
@@ -437,7 +564,7 @@ class MultiLineOverlay(QWidget):
         if source_code == target_code:
             card.mark_save_failed("Source and target language look identical")
             return
-        domain = self.context.domain if self.context else GENERAL
+        domain = self.effective_context().domain
         try:
             self.services.glossary.add_entry(result.source_text, source_code, target_code,
                                              result.translated,
@@ -463,7 +590,7 @@ class MultiLineOverlay(QWidget):
                 badge = item.get("source", "")
                 card = ResultCard(raw, trans, pinyin=item.get("pinyin", ""), meta_tag=meta,
                                   badge_text=badge, badge_kind=badge_kind_from_text(badge),
-                                  context_text=f"Context: {ctx}" if ctx else "")
+                                  context_text=f"Context: {ctx}" if ctx else "", theme=self.theme)
                 self.lines_layout.addWidget(card)
                 shown += 1
         if shown == 0:
@@ -485,6 +612,7 @@ class MultiLineOverlay(QWidget):
         self.history_btn.setProperty("active", "true" if self.history_mode else "false")
         self.history_btn.style().unpolish(self.history_btn)
         self.history_btn.style().polish(self.history_btn)
+        self.context_bar.setVisible(self.has_capture and not self.history_mode)
         if self.history_mode:
             self.title_lbl.hide()
             self.lang_combo.hide()

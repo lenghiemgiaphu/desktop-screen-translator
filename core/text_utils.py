@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass
+from typing import Optional
 
 # CJK ideographs, kana, hangul, CJK punctuation and full-width forms
 CJK_CHAR_CLASS = r"\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af\u3000-\u303f\uff00-\uffef"
@@ -47,13 +48,20 @@ def clean_cjk_spaces(text: str) -> str:
     return _CJK_GAP_RE.sub("", text)
 
 
-def join_text(left: str, right: str) -> str:
-    """Join two text fragments, without a space when both sides are CJK."""
+def join_text(left: str, right: str, tight: bool = False) -> str:
+    """Join two text fragments, without a space when both sides are CJK.
+
+    ``tight`` tells the function that the two fragments were *very close* on
+    screen; only then may STEM glue rules (``f (x)`` -> ``f(x)``, ``x _1`` ->
+    ``x_1``) remove the space. The default keeps the historical behaviour.
+    """
     if not left:
         return right
     if not right:
         return left
     if is_cjk_char(left[-1]) and is_cjk_char(right[0]):
+        return left + right
+    if tight and stem_spacing(left, right) is False:
         return left + right
     return f"{left} {right}"
 
@@ -64,6 +72,86 @@ def collapse_ws(text: str) -> str:
 
 def nfkc(text: str) -> str:
     return unicodedata.normalize("NFKC", text)
+
+
+# --------------------------------------------------------------- STEM / math symbols
+# Greek letters, operators and relations that must survive OCR + joining untouched.
+# Both the Latin-1 micro sign (U+00B5) and Greek mu (U+03BC) appear in the wild, as do
+# the OHM SIGN / INCREMENT code points, which NFKC would silently rewrite.
+GREEK_MATH_SYMBOLS = "\u03b1\u03b2\u03b3\u0394\u03a3\u03b8\u03bb\u03c0\u03a9\u00b5"   # α β γ Δ Σ θ λ π Ω µ
+MATH_OPERATOR_SYMBOLS = "\u221e\u2264\u2265\u2260\u2248"                                # ∞ ≤ ≥ ≠ ≈
+_MATH_SYMBOL_RE = re.compile(
+    "[\u0391-\u03a9\u03b1-\u03c9"      # Greek capitals / smalls
+    "\u00b5\u2126\u2206"               # micro sign, ohm sign, increment
+    "\u00b1\u00d7\u00f7"               # plus-minus, multiplication, division
+    "\u2190-\u21ff"                    # arrows
+    "\u2200-\u22ff]")                  # mathematical operators (∞ ≤ ≥ ≠ ≈ ∑ √ ∈ ...)
+# names after which a parenthesis is an argument list: log(n), max(a, b) ...
+_MATH_FUNCTIONS = frozenset({
+    "log", "ln", "lg", "exp", "sin", "cos", "tan", "cot", "sec", "csc", "sinh", "cosh", "tanh",
+    "max", "min", "sup", "inf", "lim", "det", "dim", "gcd", "lcm", "arg", "mod", "sqrt", "erf",
+    "argmax", "argmin", "softmax", "var", "cov", "pr"})
+_ENGLISH_SINGLE_LETTERS = frozenset("aAI")   # "a (very ...", "I (think)" are prose, not f(x)
+# a pixel gap narrower than this fraction of a glyph still reads as "touching" in maths
+# typesetting (italic letters and brackets are kerned tighter than prose words)
+STEM_GLUE_GAP_RATIO = 0.45
+
+
+def is_math_symbol(ch: str) -> bool:
+    """True for one Greek letter / mathematical operator (``\u03b1 \u0394 \u03a3 \u221e \u2264 \u2260 \u2248`` ...)."""
+    return len(ch) == 1 and bool(_MATH_SYMBOL_RE.match(ch))
+
+
+def has_math_symbols(text: str) -> bool:
+    return bool(_MATH_SYMBOL_RE.search(text))
+
+
+def _last_word(text: str) -> str:
+    parts = text.split()
+    return parts[-1] if parts else ""
+
+
+def _is_callable_name(token: str) -> bool:
+    """``f``, ``g``, ``\u03c3`` or a known function name such as ``log`` / ``max``."""
+    bare = token.rstrip("_")
+    if len(bare) == 1:
+        return bare.isalpha() and bare not in _ENGLISH_SINGLE_LETTERS
+    return bare.casefold() in _MATH_FUNCTIONS
+
+
+def stem_spacing(left: str, right: str) -> Optional[bool]:
+    """Spacing opinion for two *touching* fragments of a formula.
+
+    Returns ``False`` when no space may separate them (function application
+    ``f``+``(x)``, sub/superscripts ``x``+``_1`` / ``x``+``^2``, text hugging a
+    bracket), and ``None`` when there is no STEM-specific opinion. It never asks
+    for a space: whether a visible gap exists is decided by the pixel geometry.
+    """
+    if not left or not right:
+        return None
+    last, first = left[-1], right[0]
+    if last in "_^" or first in "_^":
+        return False
+    if last in "([{" or first in ")]}":
+        return False
+    if first == "(" and (last.isalnum() or last in ")]}") and _is_callable_name(_last_word(left)):
+        return False
+    return None
+
+
+def pinyin_side(raw: str, translated: str, pinyin: str) -> Optional[str]:
+    """Which text a Pinyin line annotates: ``"source"``, ``"translation"`` or ``None``.
+
+    Pinyin belongs under the Chinese side of a card: the source when the captured
+    text is Chinese, otherwise the translation when *that* is Chinese.
+    """
+    if not pinyin:
+        return None
+    if has_han(raw):
+        return "source"
+    if has_han(translated):
+        return "translation"
+    return None
 
 
 @dataclass(frozen=True)

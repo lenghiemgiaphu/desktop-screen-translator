@@ -11,12 +11,17 @@ Pipeline
 3. Words are mapped back to the original pixel space, rebuilt into lines,
    split on very wide gaps (label ... value, item ... shortcut) and merged
    into paragraphs by geometry, while keeping menu items separate.
+4. Code-aware layout: fixed-pitch (monospace) captures get their dot-split
+   identifiers re-glued (``glossary. lookup`` -> ``glossary.lookup``), source lines /
+   file names / indentation jumps are never merged as wrapped prose, and short
+   valid code or STEM tokens (``->``, ``i++``, ``\u2264``) survive the noise filters.
 
 All geometry functions are pure and are unit-tested with bounding-box fixtures.
 """
 from __future__ import annotations
 
 import logging
+import re
 import statistics
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -26,7 +31,8 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import numpy as np
 from PIL import Image, ImageOps
 
-from .text_utils import canonicalize_shortcuts, clean_cjk_spaces, has_trailing_shortcut, is_cjk_char, is_shortcut, join_text
+from .text_utils import (STEM_GLUE_GAP_RATIO, canonicalize_shortcuts, clean_cjk_spaces, has_math_symbols,
+                         has_trailing_shortcut, is_cjk_char, is_shortcut, join_text)
 
 try:  # lazy-friendly: pure functions stay importable without pytesseract
     import pytesseract
@@ -55,6 +61,16 @@ LOOSE_GAP_FACTOR = 0.90            # ... when the next line clearly continues a 
 MIN_PREV_WIDTH_RATIO = 0.60        # a wrapped line spans most of the paragraph width
 HEIGHT_RATIO_RANGE = (0.65, 1.55)  # same font size on both lines
 ALIGN_TOLERANCE = 1.5              # left-edge tolerance (x line height)
+INDENT_JUMP_FACTOR = 0.8           # left-edge jump (x line height) = code / tree nesting, not wrapped prose
+
+# fixed-pitch (monospace) detection: every glyph advances the same distance, so the
+# per-character width of whole words barely varies. Measured on synthetic captures:
+# CV 0.001-0.042 for a code font (pixel rounding dominates) vs >= 0.057 for proportional
+# UI text, so the CV test is backed by a second, independent test on the word gaps.
+FIXED_PITCH_CV = 0.05
+FIXED_PITCH_MIN_TOKENS = 4
+FIXED_PITCH_SPACE_RATIO = 1.0      # in a fixed-pitch font a space is a whole cell: a narrower gap is no space
+FIXED_PITCH_MIN_GAP_CELLS = 0.9    # ... so the typical gap between two words is about one cell (>= 1.10 measured)
 
 
 # ------------------------------------------------------------------ data model
@@ -311,9 +327,36 @@ def preprocess(img: Image.Image, *, invert_dark: bool = True, pad: int = 24,
 
 
 # ---------------------------------------------------------------- word handling
+# operators that are real content when they sit *between* two tokens of a row (``x = 1``, ``a + b``)
+# but icon / bullet noise when they stand at the edge of a row
+_INFIX_OPERATORS = frozenset("=+-*/<>^%~&")
+INFIX_MIN_CONF = 20.0              # a weaker symbol than this is noise even between two words
+INFIX_GAP_FACTOR = 1.5             # max distance to each neighbour (x the taller of symbol / neighbour height)
+
+
+def _same_row(a: OcrWord, b: OcrWord) -> bool:
+    overlap = min(a.bottom, b.bottom) - max(a.top, b.top)
+    return overlap >= 0.5 * min(a.height, b.height)
+
+
+def _is_infix(symbol: OcrWord, others: Sequence[OcrWord]) -> bool:
+    """A neighbour on the same row within reach on *both* sides, at least one of them confident."""
+    def reach(w: OcrWord) -> float:      # "=" is only a few pixels tall: measure against its neighbour too
+        return INFIX_GAP_FACTOR * max(symbol.height, w.height, 1)
+    left = [w for w in others if _same_row(symbol, w) and 0 <= symbol.left - w.right <= reach(w)]
+    right = [w for w in others if _same_row(symbol, w) and 0 <= w.left - symbol.right <= reach(w)]
+    return bool(left and right and any(w.conf >= MIN_WORD_CONF for w in left + right))
+
+
 def words_from_tesseract_data(data: Dict[str, list], min_conf: float = MIN_WORD_CONF) -> List[OcrWord]:
-    """Convert ``image_to_data`` output into clean :class:`OcrWord` objects."""
-    words: List[OcrWord] = []
+    """Convert ``image_to_data`` output into clean :class:`OcrWord` objects.
+
+    Weak 1-2 character symbols are treated as stray borders / icons and dropped, except
+    valid code operators and STEM symbols (``->``, ``\u2264``) and arithmetic operators
+    that stand between two neighbours of their row (``f(x) = 1``).
+    """
+    kept: List[Tuple[int, OcrWord]] = []
+    maybe_infix: List[Tuple[int, OcrWord]] = []
     n = len(data.get("text", []))
     for i in range(n):
         text = str(data["text"][i]).strip()
@@ -323,11 +366,19 @@ def words_from_tesseract_data(data: Dict[str, list], min_conf: float = MIN_WORD_
             continue
         if not text or conf < min_conf:   # conf == -1 marks structural (non-word) rows
             continue
+        word = OcrWord(text, int(data["left"][i]), int(data["top"][i]),
+                       int(data["width"][i]), int(data["height"][i]), conf)
         if len(text) <= 2 and not any(c.isalnum() for c in text) and conf < 70:
+            if conf >= MIN_WORD_CONF and (text in _CODE_OPERATOR_TOKENS or has_math_symbols(text)):
+                kept.append((i, word))     # a valid operator that is merely a little weak
+            elif conf >= INFIX_MIN_CONF and (text in _CODE_OPERATOR_TOKENS or has_math_symbols(text)
+                                             or all(c in _INFIX_OPERATORS for c in text)):
+                maybe_infix.append((i, word))
             continue                       # stray borders / underlines read as "|" or "_"
-        words.append(OcrWord(text, int(data["left"][i]), int(data["top"][i]),
-                             int(data["width"][i]), int(data["height"][i]), conf))
-    return words
+        kept.append((i, word))
+    base = [w for _, w in kept]
+    kept += [(i, w) for i, w in maybe_infix if _is_infix(w, base)]
+    return [w for _, w in sorted(kept, key=lambda item: item[0])]
 
 
 def pass_score(words: Sequence[OcrWord], min_conf: float = MIN_WORD_CONF) -> float:  # noqa: D401
@@ -358,6 +409,7 @@ def words_to_text(words: Sequence[OcrWord]) -> str:
     text = ""
     prev: Optional[OcrWord] = None
     for w in sorted(words, key=lambda x: x.left):
+        tight = False
         if prev is not None:
             gap = w.left - prev.right
             char_w = (prev.width / max(len(prev.text), 1) + w.width / max(len(w.text), 1)) / 2.0
@@ -365,7 +417,9 @@ def words_to_text(words: Sequence[OcrWord]) -> str:
                 text += w.text
                 prev = w
                 continue
-        text = join_text(text, w.text)
+            # maths is kerned tighter than prose: f (x) / x _1 / O (n) still read as touching
+            tight = gap < STEM_GLUE_GAP_RATIO * char_w
+        text = join_text(text, w.text, tight=tight)
         prev = w
     return canonicalize_shortcuts(clean_cjk_spaces(text)).strip()
 
@@ -418,14 +472,127 @@ def split_line_on_gaps(line: OcrLine, ref_height: float,
 
 
 _CODE_SYMBOLS = set("(){}[];=<>_\\/")
-_CODE_START = ("def ", "class ", "import ", "from ", "return ", "git ", "for ", "while ", "if ", "#include")
+# statements that start with one of these are source code (none of them opens an English sentence)
+_CODE_START = ("def ", "class ", "import ", "from ", "return ", "git ", "for ", "while ", "if ", "#include",
+               "self.", "const ", "async ", "await ", "function ", "elif ", "lambda ", "func ", "fn ",
+               "public ", "private ", "protected ", "static ", "namespace ", "package ", "export ",
+               "pip ", "npm ", "sudo ")
+# ... these are also ordinary English words ("let the river ..."), so they need a code symbol too
+_CODE_START_WEAK = ("let ", "var ", "with ", "try ", "else ", "print ", "type ", "using ")
+_CODE_OPERATORS = ("->", "::", "==", "!=", "=>", "<=", ">=", "&&", "||")
+_CODE_OPERATOR_TOKENS = frozenset(_CODE_OPERATORS) | {"++", "--", "+=", "-=", "*=", "/=", ":=", "...",
+                                                      "()", "[]", "{}", "<>", "</>"}
+_CODE_KEYWORDS = frozenset({"if", "for", "fn", "def", "let", "var", "int", "str", "try", "use", "pub", "mod",
+                            "do", "new", "del", "nil", "null", "self", "this", "elif", "else", "case", "goto",
+                            "None", "True", "False"})
+_FILE_EXTENSIONS = ("py|pyw|ipynb|js|jsx|ts|tsx|mjs|java|kt|c|h|cc|cpp|hpp|cs|go|rs|rb|php|swift|lua|sh|bat|ps1|"
+                    "json|yaml|yml|toml|ini|cfg|xml|html|css|scss|md|txt|csv|sql|lock|log")
+# a whole line that is one file name (``main.py``) or dotted identifier (``glossary.lookup``)
+_FILENAME_RE = re.compile(rf"^[\w\-]+(?:\.[\w\-]+)*\.(?:{_FILE_EXTENSIONS})$", re.IGNORECASE)
+_DOTTED_IDENT_RE = re.compile(r"^[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+(?:\(.*\))?$")
+# i++  x=1  n+=2  a[i]  f()
+_SHORT_STATEMENT_RE = re.compile(r"^[A-Za-z_]\w{0,15}(?:\(\)|\[\w*\]|\+\+|--|\s*[-+*/%&|^]?=\s*[\w'\".\-]+)$")
 
 
 def looks_like_code(text: str) -> bool:
     """Source code lines are separate statements, never wrapped prose."""
     t = text.strip()
-    return (sum(c in _CODE_SYMBOLS for c in t) >= 2 or t.startswith(_CODE_START)
-            or t.endswith((":", ";", "{", "}")))
+    if not t:
+        return False
+    if (sum(c in _CODE_SYMBOLS for c in t) >= 2 or t.startswith(_CODE_START)
+            or t.endswith((":", ";", "{", "}"))):
+        return True
+    if any(op in t for op in _CODE_OPERATORS):
+        return True
+    if t.startswith(_CODE_START_WEAK) and any(c in _CODE_SYMBOLS for c in t):
+        return True
+    return bool(_FILENAME_RE.match(t) or _DOTTED_IDENT_RE.match(t))
+
+
+def is_short_code_token(text: str) -> bool:
+    """A *short* line that is nevertheless valid code or STEM notation (kept despite weak OCR confidence)."""
+    t = text.strip()
+    if not t or len(t) > 24:
+        return False
+    if t in _CODE_OPERATOR_TOKENS or t in _CODE_KEYWORDS:
+        return True
+    if has_math_symbols(t):
+        return True
+    return bool(_SHORT_STATEMENT_RE.match(t) or _FILENAME_RE.match(t) or _DOTTED_IDENT_RE.match(t))
+
+
+def estimate_fixed_pitch(words: Sequence[OcrWord]) -> Optional[float]:
+    """Glyph cell width (px) when the capture is set in a fixed-pitch font, else ``None``.
+
+    Two independent tests must agree:
+
+    * the per-character width of whole alphanumeric words barely varies (punctuation
+      is ignored: its ink is narrower than its cell);
+    * the usual gap between two words is about one cell wide (a proportional space is
+      only about half a glyph).
+    """
+    per_char = [w.width / len(w.text) for w in words
+                if len(w.text) >= 3 and w.text.isalnum() and w.conf >= MIN_WORD_CONF]
+    if len(per_char) < FIXED_PITCH_MIN_TOKENS:
+        return None
+    mean = statistics.fmean(per_char)
+    if mean <= 0 or statistics.pstdev(per_char) / mean > FIXED_PITCH_CV:
+        return None
+    cell = float(statistics.median(per_char))
+    gaps = [b.left - a.right
+            for line in group_words_into_lines([w for w in words if w.conf >= MIN_WORD_CONF])
+            for a, b in zip(line.words, line.words[1:])
+            if not _glued_boundary(a.text, b.text)]
+    if len(gaps) >= 2 and statistics.median(gaps) < FIXED_PITCH_MIN_GAP_CELLS * cell:
+        return None                                   # tight word gaps: proportional text
+    return cell
+
+
+def _ident_char(ch: str) -> bool:
+    return ch.isalnum() or ch == "_"
+
+
+def _dot_boundary(a: str, b: str) -> bool:
+    """Do ``a`` and ``b`` meet at a ``.`` between two identifier parts (``glossary.`` + ``lookup``)?"""
+    if a.endswith(".") and len(a) >= 2 and (_ident_char(a[-2]) or a[-2] in ")]") and _ident_char(b[:1]):
+        return True
+    if b.startswith(".") and len(b) >= 2 and (_ident_char(a[-1:]) or a[-1:] in ")]") and _ident_char(b[1]):
+        return True
+    return b == "." and (_ident_char(a[-1:]) or a[-1:] in ")]")
+
+
+def _call_boundary(a: str, b: str) -> bool:
+    """``backend`` + ``(text)``: an opening bracket hugging the name before it."""
+    return b[:1] in ("(", "[") and (_ident_char(a[-1:]) or a[-1:] in ")]")
+
+
+def _glued_boundary(a: str, b: str) -> bool:
+    return _dot_boundary(a, b) or _call_boundary(a, b)
+
+
+def glue_fixed_pitch_tokens(words: Sequence[OcrWord], cell: float) -> List[OcrWord]:
+    """Re-join identifiers that Tesseract split at a dot (``main.`` + ``py``) or before a bracket.
+
+    Narrow glyphs such as ``.`` and ``(`` sit in a full-width cell, so the box gap
+    next to them can look like a space. In a fixed-pitch font a real space is a whole
+    cell (measured >= 1.10 cells vs 0.56-0.93 for these splits), hence such a boundary
+    with a gap below ``FIXED_PITCH_SPACE_RATIO`` cells is not a space.
+    """
+    ordered = sorted(words, key=lambda w: w.left)
+    if not ordered or cell <= 0:
+        return list(ordered)
+    out: List[OcrWord] = [ordered[0]]
+    for nxt in ordered[1:]:
+        cur = out[-1]
+        gap = nxt.left - cur.right
+        if gap < FIXED_PITCH_SPACE_RATIO * cell and _glued_boundary(cur.text, nxt.text):
+            top, bottom = min(cur.top, nxt.top), max(cur.bottom, nxt.bottom)
+            total = len(cur.text) + len(nxt.text)
+            conf = (cur.conf * len(cur.text) + nxt.conf * len(nxt.text)) / total
+            out[-1] = OcrWord(cur.text + nxt.text, cur.left, top, nxt.right - cur.left, bottom - top, conf)
+        else:
+            out.append(nxt)
+    return out
 
 
 def _continues(prev: OcrLine, nxt: OcrLine) -> bool:
@@ -450,8 +617,10 @@ def should_merge(prev: OcrLine, nxt: OcrLine, ref_height: float, ref_width: floa
     ratio = nxt.height / max(prev.height, 1)
     if not (HEIGHT_RATIO_RANGE[0] <= ratio <= HEIGHT_RATIO_RANGE[1]):
         return False                                  # different font size (title vs body)
-    aligned = (abs(nxt.left - prev.left) <= ALIGN_TOLERANCE * ref_height
-               or abs(nxt.center_x - prev.center_x) <= ref_height)
+    centred = abs(nxt.center_x - prev.center_x) <= ref_height
+    if abs(nxt.left - prev.left) > INDENT_JUMP_FACTOR * ref_height and not centred:
+        return False                                  # indentation jump = code / tree nesting, not wrapping
+    aligned = abs(nxt.left - prev.left) <= ALIGN_TOLERANCE * ref_height or centred
     if not aligned:
         return False
     if ref_width > 0 and prev.width < MIN_PREV_WIDTH_RATIO * ref_width:
@@ -480,6 +649,13 @@ def merge_lines_into_blocks(lines: Sequence[OcrLine], *, merge_paragraphs: bool 
     return [b for b in blocks if b.text]
 
 
+def _passes_gate(line: OcrLine, gate_conf: float) -> bool:
+    """Line-level gating: confident word, enough spelled characters, or a valid short code/STEM token."""
+    return (max(w.conf for w in line.words) >= gate_conf
+            or sum(c.isalnum() for c in line.text) >= MIN_WEAK_LINE_ALNUM
+            or is_short_code_token(line.text))
+
+
 def layout_blocks(words: Sequence[OcrWord], *, group_paragraphs: bool = True,
                   gate_conf: Optional[float] = LINE_GATE_CONF) -> List[OcrBlock]:
     """Words -> lines -> (gap-split) items -> paragraphs / menu entries.
@@ -488,14 +664,16 @@ def layout_blocks(words: Sequence[OcrWord], *, group_paragraphs: bool = True,
     ``Ctri+J`` of a shortcut survives when its line contains a confident word.
     A line made only of weak tokens is kept when it still spells at least
     ``MIN_WEAK_LINE_ALNUM`` letters/digits (e.g. ``main.py`` in a monospace
-    font, which Tesseract reads with confidence ~0) and dropped otherwise
-    (icons and borders usually decode to 1-3 stray characters).
+    font, which Tesseract reads with confidence ~0) or is a valid short code /
+    STEM token (``->``, ``i++``, ``x\u22645``), and dropped otherwise (icons and
+    borders usually decode to 1-3 stray characters).
     """
     lines = group_words_into_lines(words)
+    cell = estimate_fixed_pitch(words)
+    if cell:                                         # monospace capture: repair dot-split identifiers
+        lines = [OcrLine(glue_fixed_pitch_tokens(l.words, cell)) for l in lines]
     if gate_conf is not None:
-        lines = [l for l in lines
-                 if max(w.conf for w in l.words) >= gate_conf
-                 or sum(c.isalnum() for c in l.text) >= MIN_WEAK_LINE_ALNUM]
+        lines = [l for l in lines if _passes_gate(l, gate_conf)]
     if not lines:
         return []
     ref_h = median_line_height(lines)

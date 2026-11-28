@@ -1,0 +1,208 @@
+"""Theme engine (ui/styles.py is Qt-free) and the ``theme`` config key."""
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import config as cfg
+from ui import styles
+from ui.styles import (ACADEMIC_LIGHT, BADGE_KINDS, CONTRAST_PAIRS, STUDIO_DARK, THEMES, WCAG_AA, badge_qss,
+                       card_qss, contrast_ratio, copied_qss, dialog_qss, overlay_qss, palette, saved_qss)
+
+LIGHT, DARK = cfg.THEME_ACADEMIC_LIGHT, cfg.THEME_STUDIO_DARK
+
+
+class ThemeConfigTests(unittest.TestCase):
+    def test_default_is_academic_light(self):
+        self.assertEqual(cfg.DEFAULTS["theme"], "academic_light")
+        self.assertEqual(cfg.sanitize({})["theme"], "academic_light")
+
+    def test_both_themes_are_accepted(self):
+        for name in ("academic_light", "studio_dark"):
+            self.assertEqual(cfg.sanitize({"theme": name})["theme"], name)
+
+    def test_value_is_normalised(self):
+        self.assertEqual(cfg.sanitize({"theme": " Studio-Dark "})["theme"], "studio_dark")
+        self.assertEqual(cfg.sanitize({"theme": "ACADEMIC LIGHT"})["theme"], "academic_light")
+
+    def test_invalid_values_fall_back_to_default(self):
+        for bad in ("neon", "", None, 5, True, ["studio_dark"], {"a": 1}):
+            self.assertEqual(cfg.sanitize({"theme": bad})["theme"], "academic_light", msg=repr(bad))
+
+    def test_old_config_without_theme_loads_cleanly(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "config.json"
+            path.write_text(json.dumps({"hotkey": "f9", "last_target_lang": "French"}), encoding="utf-8")
+            config = cfg.Config(path)
+        self.assertEqual(config.get("theme"), "academic_light")
+        self.assertEqual(config.get("hotkey"), "f9")
+        self.assertEqual(config.get("last_target_lang"), "French")
+
+    def test_theme_choice_survives_a_save_and_reload(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "config.json"
+            config = cfg.Config(path)
+            config.update(theme="studio_dark")
+            self.assertEqual(cfg.Config(path).get("theme"), "studio_dark")
+
+    def test_unhashable_language_value_no_longer_crashes_sanitize(self):
+        self.assertEqual(cfg.sanitize({"last_target_lang": ["x"]})["last_target_lang"],
+                         cfg.DEFAULTS["last_target_lang"])
+
+    def test_config_and_palettes_list_the_same_themes(self):
+        self.assertEqual(set(THEMES), set(cfg.THEME_NAMES))
+        self.assertEqual(cfg.DEFAULT_THEME, "academic_light")
+
+
+class AcademicDaylightSpecTests(unittest.TestCase):
+    """The exact palette / typography requested for the default theme."""
+
+    def test_main_container(self):
+        qss = overlay_qss(LIGHT)
+        self.assertIn("QWidget#MainContainer { background-color: #F8FAFC; border: 1px solid #CBD5E1; "
+                      "border-radius: 10px; }", qss)
+
+    def test_result_card_surface_and_hover(self):
+        qss = card_qss(LIGHT)
+        self.assertIn("QWidget#ResultCard { background-color: #FFFFFF; border: 1px solid #E2E8F0;", qss)
+        self.assertIn("QWidget#ResultCard:hover { border: 1px solid #94A3B8; background-color: #F1F5F9; }", qss)
+
+    def test_primary_accent_is_academic_navy(self):
+        self.assertEqual((ACADEMIC_LIGHT.accent, ACADEMIC_LIGHT.accent_hover), ("#1E3A8A", "#1D4ED8"))
+        overlay = overlay_qss(LIGHT)
+        self.assertIn("QProgressBar::chunk { background-color: #1E3A8A;", overlay)
+        self.assertIn('QPushButton#HeaderBtn[active="true"], QPushButton#PinBtn[active="true"] '
+                      "{ background-color: #1E3A8A;", overlay)
+        card = card_qss(LIGHT)
+        self.assertIn("QPushButton#CopyTransBtn { background-color: #1E3A8A;", card)
+        self.assertIn("QPushButton#CopyTransBtn:hover { background-color: #1D4ED8;", card)
+        self.assertIn("QPushButton:default { background-color: #1E3A8A;", dialog_qss(LIGHT))
+
+    def test_secondary_accent_is_scholarly_teal(self):
+        card = card_qss(LIGHT)
+        self.assertIn("QLabel#PinyinText { color: #0F766E;", card)
+        self.assertRegex(card, r"QPushButton#SaveBtn \{[^}]*color: #0F766E;")
+
+    def test_typography(self):
+        card = card_qss(LIGHT)
+        self.assertIn('QLabel#SourceText { color: #475569; font-family: "Segoe UI"; font-size: 9pt; }', card)
+        self.assertIn('QLabel#PinyinText { color: #0F766E; font-family: "Segoe UI"; font-size: 8.5pt; }', card)
+        self.assertIn('QLabel#TransText { color: #0F172A; font-family: "Segoe UI"; font-size: 10.5pt; '
+                      "font-weight: 600; }", card)
+
+    def test_semantic_pastel_badges(self):
+        expected = {
+            "local": ("#DCFCE7", "#166534", "#86EFAC"),
+            "google": ("#DBEAFE", "#1E40AF", "#93C5FD"),
+            "cache": ("#EDE9FE", "#5B21B6", "#C4B5FD"),
+            "error": ("#FEF3C7", "#92400E", "#FCD34D"),
+            "context": ("#F1F5F9", "#334155", "#CBD5E1"),
+            "history": ("#F1F5F9", "#334155", "#CBD5E1"),
+        }
+        for kind, (bg, fg, border) in expected.items():
+            qss = badge_qss(kind, LIGHT)
+            self.assertIn(f"background-color: {bg}", qss, kind)
+            self.assertIn(f"color: {fg}", qss, kind)
+            self.assertIn(f"border: 1px solid {border}", qss, kind)
+
+    def test_old_dark_surface_colours_are_gone_from_the_light_theme(self):
+        everything = "\n".join(f(LIGHT) for f in (overlay_qss, card_qss, dialog_qss, copied_qss, saved_qss))
+        everything += "".join(badge_qss(k, LIGHT) for k in BADGE_KINDS)
+        for old in ("#1D1E23", "#272930", "#353842"):
+            self.assertNotIn(old, everything.upper())
+
+    def test_structural_elements_exist(self):
+        card = card_qss(LIGHT)
+        for selector in ("QFrame#CardDivider", "QLabel#MetaTag", "QLabel#ErrorText", "QPushButton#CopyRawBtn"):
+            self.assertIn(selector, card)
+        overlay = overlay_qss(LIGHT)
+        for selector in ("QPushButton#PinBtn", "QComboBox#DomainCombo", "QToolTip"):
+            self.assertIn(selector, overlay)
+
+
+class StylesheetGenerationTests(unittest.TestCase):
+    def test_every_function_renders_for_every_theme_without_leftover_placeholders(self):
+        for theme in THEMES:
+            for fn in (overlay_qss, card_qss, dialog_qss, copied_qss, saved_qss):
+                out = fn(theme)
+                self.assertTrue(out.strip(), (fn.__name__, theme))
+                self.assertNotIn("$", out, (fn.__name__, theme))
+            for kind in BADGE_KINDS:
+                self.assertNotIn("$", badge_qss(kind, theme))
+
+    def test_themes_produce_different_output(self):
+        for fn in (overlay_qss, card_qss, dialog_qss, copied_qss, saved_qss):
+            self.assertNotEqual(fn(LIGHT), fn(DARK), fn.__name__)
+        self.assertNotEqual(badge_qss("google", LIGHT), badge_qss("google", DARK))
+
+    def test_studio_dark_keeps_the_original_look(self):
+        self.assertIn("QWidget#MainContainer { background-color: #1D1E23; border: 1px solid #3A3D47;", overlay_qss(DARK))
+        self.assertIn("QWidget#ResultCard { background-color: #272930; border: 1px solid #353842;", card_qss(DARK))
+        self.assertIn("background-color: #16301F; color: #4ADE80; border: 1px solid #2E5A44", badge_qss("local", DARK))
+
+    def test_unknown_theme_falls_back_to_the_default(self):
+        self.assertEqual(overlay_qss("nope"), overlay_qss(cfg.DEFAULT_THEME))
+        self.assertIs(palette("nope"), THEMES[cfg.DEFAULT_THEME])
+        self.assertEqual(badge_qss("google", "nope"), badge_qss("google", cfg.DEFAULT_THEME))
+
+    def test_default_argument_is_the_default_theme(self):
+        self.assertEqual(overlay_qss(), overlay_qss(cfg.DEFAULT_THEME))
+        self.assertEqual(card_qss(), card_qss(cfg.DEFAULT_THEME))
+        self.assertEqual(dialog_qss(), dialog_qss(cfg.DEFAULT_THEME))
+
+    def test_unknown_badge_kind_uses_the_history_style(self):
+        self.assertEqual(badge_qss("mystery", LIGHT), badge_qss("history", LIGHT))
+
+    def test_copied_and_saved_feedback_use_the_green_badge_colours(self):
+        for theme, p in THEMES.items():
+            bg, fg, border = p.badges["local"]
+            for fn in (copied_qss, saved_qss):
+                for value in (bg, fg, border):
+                    self.assertIn(value, fn(theme))
+
+    def test_palettes_are_complete_and_immutable(self):
+        for p in THEMES.values():
+            tokens = p.tokens()
+            self.assertTrue(all(v.startswith("#") and len(v) == 7 for k, v in tokens.items()
+                                if k not in ("name", "label")), p.name)
+            self.assertEqual(set(p.badges), set(BADGE_KINDS))
+            with self.assertRaises(Exception):
+                p.accent = "#000000"
+
+    def test_labels_for_the_settings_dropdown(self):
+        self.assertEqual(styles.THEME_LABELS, {"academic_light": "Academic Light", "studio_dark": "Studio Dark"})
+
+
+class WcagContrastTests(unittest.TestCase):
+    def test_contrast_ratio_reference_values(self):
+        self.assertAlmostEqual(contrast_ratio("#000000", "#FFFFFF"), 21.0, places=2)
+        self.assertAlmostEqual(contrast_ratio("#FFFFFF", "#FFFFFF"), 1.0, places=2)
+        self.assertAlmostEqual(contrast_ratio("#777777", "#FFFFFF"), 4.48, places=2)   # the classic AA boundary
+        self.assertEqual(contrast_ratio("#123456", "#FEDCBA"), contrast_ratio("#FEDCBA", "#123456"))
+
+    def test_every_text_pair_meets_wcag_aa_in_both_themes(self):
+        for theme, p in THEMES.items():
+            tokens = p.tokens()
+            for fg, bg in CONTRAST_PAIRS:
+                ratio = contrast_ratio(tokens[fg], tokens[bg])
+                self.assertGreaterEqual(ratio, WCAG_AA, f"{theme}: {fg} on {bg} = {ratio:.2f}")
+
+    def test_every_badge_meets_wcag_aa_in_both_themes(self):
+        for theme, p in THEMES.items():
+            for kind, (bg, fg, _border) in p.badges.items():
+                ratio = contrast_ratio(fg, bg)
+                self.assertGreaterEqual(ratio, WCAG_AA, f"{theme}: badge {kind} = {ratio:.2f}")
+
+    def test_academic_light_body_text_is_comfortably_above_aa(self):
+        self.assertGreaterEqual(contrast_ratio(ACADEMIC_LIGHT.text_translation, ACADEMIC_LIGHT.card_bg), 7.0)
+        self.assertGreaterEqual(contrast_ratio(ACADEMIC_LIGHT.text_source, ACADEMIC_LIGHT.card_bg), 7.0)
+
+    def test_contrast_pairs_reference_real_tokens(self):
+        tokens = STUDIO_DARK.tokens()
+        for fg, bg in CONTRAST_PAIRS:
+            self.assertIn(fg, tokens)
+            self.assertIn(bg, tokens)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -28,6 +28,20 @@ python main.py --check
 - [ ] Disconnect the network, scan a word that is not in the glossary -> UI stays responsive, card shows `Offline / Error`
 - [ ] Glossary hits still work offline
 
+## Themes, pin and context lock (v2.0 / Batch 1)
+- [ ] Settings -> **Appearance** offers *Academic Light* and *Studio Dark*; the dialog previews the choice live
+- [ ] After OK, the next capture uses the chosen theme (container, cards, badges, buttons all follow it; no dark
+      leftovers in Academic Light, no white patches in Studio Dark); delete the `theme` key from `config.json` -> app starts in Academic Light
+- [ ] Card layout: top pill bar (source badge, context badge, `+ Save`), source row with `Copy`, a thin divider, then the translation with `Copy`
+- [ ] Chinese source text -> Pinyin sub-line appears **under the source**; Chinese translation -> Pinyin appears under the translation
+- [ ] `📌` pins the overlay: it turns navy/blue, `Esc` no longer closes it, a new capture (F8) updates the **same window in place**
+      (same position and size, language and domain lock kept); unpin -> `Esc` closes again
+- [ ] Context bar: pill reads `Context: Chrome (Browser)`; choose **Academic** in the compact dropdown -> pill becomes
+      `Context: Chrome (Academic)` and the cards refresh immediately; **Auto** goes back to the detected domain
+- [ ] Choose a domain **while OCR is still running** -> the final cards use the chosen domain (no stale result)
+- [ ] `+ Save` while locked to Academic stores `"context": "academic"` in `database.json`
+- [ ] History view hides the context bar; returning shows it again
+
 ## Multi-monitor / High-DPI
 - [ ] Second monitor: snip text there -> result window opens on that monitor
 - [ ] Display scale 100 % / 125 % / 150 %: recognised text is as sharp as at 100 %

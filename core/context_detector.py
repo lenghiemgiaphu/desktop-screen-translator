@@ -11,7 +11,7 @@ import ntpath
 import os
 import re
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Dict, List, Optional, Tuple
 
 GENERAL = "general"
@@ -21,6 +21,13 @@ DOMAIN_LABELS = {
     "browser": "Browser", "ide": "IDE", "design": "Design",
     "office": "Office", "gaming": "Gaming", GENERAL: "General",
 }
+
+# Manual domain lock offered by the overlay: ``None`` = detect automatically from the foreground app.
+# Lets a student reading a paper inside Chrome pin the domain to ``academic``.
+DOMAIN_OVERRIDE_CHOICES: Tuple[Tuple[Optional[str], str], ...] = (
+    (None, "Auto"), ("academic", "Academic"), ("ide", "IDE"), ("office", "Office"),
+    ("browser", "Browser"), ("design", "Design"), ("gaming", "Gaming"), (GENERAL, "General"),
+)
 
 # process image name (lower case) -> (domain, friendly application name)
 PROCESS_MAP: Dict[str, Tuple[str, str]] = {
@@ -91,6 +98,27 @@ class AppContext:
         if self.app_label and self.app_label != self.domain_label:
             return f"{self.app_label} ({self.domain_label})"
         return self.domain_label
+
+
+def normalize_domain_override(value: Optional[str]) -> Optional[str]:
+    """``'Academic'`` -> ``'academic'``; ``None`` / ``'auto'`` / anything unknown -> ``None`` (= automatic)."""
+    if not isinstance(value, str):
+        return None
+    key = value.strip().lower()
+    return key if key in {d for d, _ in DOMAIN_OVERRIDE_CHOICES if d} else None
+
+
+def resolve_context(detected: Optional[AppContext], override: Optional[str] = None) -> AppContext:
+    """The context to translate with: the detected one, or its domain replaced by a manual ``override``.
+
+    The process / window title / application name are kept, so the pill still
+    reads ``Chrome (Academic)`` when a browser tab is locked to the academic domain.
+    """
+    base = detected if detected is not None else AppContext()
+    domain = normalize_domain_override(override)
+    if domain is None or domain == base.domain:
+        return base
+    return replace(base, domain=domain)
 
 
 def process_basename(path_or_name: str) -> str:

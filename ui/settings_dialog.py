@@ -1,16 +1,16 @@
-"""Settings dialog: hotkey, Tesseract path, OCR language packs, layout toggles."""
+"""Settings dialog: appearance theme, hotkey, Tesseract path, OCR language packs, layout toggles."""
 from __future__ import annotations
 
 import os
 from typing import Dict, List
 
 from PyQt5.QtCore import Qt
-from PyQt5.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QGridLayout, QHBoxLayout,
-                             QLabel, QLineEdit, QMessageBox, QPushButton, QVBoxLayout)
+from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QGridLayout,
+                             QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QVBoxLayout)
 
 from config import Config, find_tesseract, normalize_hotkey
 from core.languages import PREFERRED_OCR_LANGS
-from ui.styles import DIALOG_QSS
+from ui.styles import THEME_LABELS, dialog_qss
 
 
 class SettingsDialog(QDialog):
@@ -19,11 +19,21 @@ class SettingsDialog(QDialog):
         self.config = config
         self.installed = [l for l in PREFERRED_OCR_LANGS if l in installed_langs]
         self.setWindowTitle("Settings \u2013 Contextual UI Screen Translator")
-        self.setStyleSheet(DIALOG_QSS)
+        self.setStyleSheet(dialog_qss(config.get("theme")))
         self.setMinimumWidth(460)
 
         root = QVBoxLayout(self)
         root.setSpacing(10)
+
+        root.addWidget(self._section("Appearance"))
+        self.theme_combo = QComboBox()
+        for name, label in THEME_LABELS.items():
+            self.theme_combo.addItem(label, name)
+        self.theme_combo.setCurrentIndex(max(self.theme_combo.findData(config.get("theme")), 0))
+        self.theme_combo.setToolTip("Applies to the translation overlay the next time it opens")
+        self.theme_combo.currentIndexChanged.connect(
+            lambda _i: self.setStyleSheet(dialog_qss(self.theme_combo.currentData())))   # live preview
+        root.addWidget(self.theme_combo)
 
         root.addWidget(self._section("Capture hotkey"))
         self.hotkey_edit = QLineEdit(config.get("hotkey"))
@@ -103,6 +113,7 @@ class SettingsDialog(QDialog):
     def values(self) -> dict:
         checked = [l for l, b in self.lang_boxes.items() if b.isChecked()]
         return {
+            "theme": self.theme_combo.currentData(),
             "hotkey": normalize_hotkey(self.hotkey_edit.text()),
             "tesseract_path": self.tess_edit.text().strip(),
             # empty list = "use every installed pack" (auto)

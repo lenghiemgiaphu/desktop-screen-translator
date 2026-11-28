@@ -1,1 +1,95 @@
-[]
+[
+  {
+    "time": "26/11 13:53",
+    "target_lang": "Vietnamese",
+    "context": "Chrome (Design)",
+    "items": [
+      {
+        "raw": "密码和自动填充",
+        "translated": "Mật khẩu và tự động điền",
+        "pinyin": "mì mǎ hé zì dòng tián chōng",
+        "source": "Local DB • 90%"
+      },
+      {
+        "raw": "历史记录",
+        "translated": "Lịch sử",
+        "pinyin": "lì shǐ jì lù",
+        "source": "Local DB • 100%"
+      },
+      {
+        "raw": "下载内容",
+        "translated": "Tệp đã tải xuống",
+        "pinyin": "Xiàzài nèiróng",
+        "source": "Local DB • 100%"
+      },
+      {
+        "raw": "书签和清单",
+        "translated": "Dấu trang và danh sách",
+        "pinyin": "shū qiān hé qīng dān",
+        "source": "Local DB • 90%"
+      }
+    ]
+  },
+  {
+    "time": "26/11 13:53",
+    "target_lang": "Vietnamese",
+    "context": "Chrome (IDE)",
+    "items": [
+      {
+        "raw": "密码和自动填充",
+        "translated": "Mật khẩu và tự động điền",
+        "pinyin": "mì mǎ hé zì dòng tián chōng",
+        "source": "Local DB • 90%"
+      },
+      {
+        "raw": "历史记录",
+        "translated": "Lịch sử",
+        "pinyin": "lì shǐ jì lù",
+        "source": "Local DB • 100%"
+      },
+      {
+        "raw": "下载内容",
+        "translated": "Tệp đã tải xuống",
+        "pinyin": "Xiàzài nèiróng",
+        "source": "Local DB • 100%"
+      },
+      {
+        "raw": "书签和清单",
+        "translated": "Dấu trang và danh sách",
+        "pinyin": "shū qiān hé qīng dān",
+        "source": "Local DB • 90%"
+      }
+    ]
+  },
+  {
+    "time": "26/11 13:52",
+    "target_lang": "Vietnamese",
+    "context": "Chrome (Browser)",
+    "items": [
+      {
+        "raw": "密码和自动填充",
+        "translated": "Mật khẩu và tự động điền",
+        "pinyin": "mì mǎ hé zì dòng tián chōng",
+        "source": "Local DB • 100% • Browser"
+      },
+      {
+        "raw": "历史记录",
+        "translated": "Lịch sử",
+        "pinyin": "lì shǐ jì lù",
+        "source": "Local DB • 100%"
+      },
+      {
+        "raw": "下载内容",
+        "translated": "Tệp đã tải xuống",
+        "pinyin": "Xiàzài nèiróng",
+        "source": "Local DB • 100%"
+      },
+      {
+        "raw": "书签和清单",
+        "translated": "Dấu trang và danh sách",
+        "pinyin": "shū qiān hé qīng dān",
+        "source": "Local DB • 100% • Browser"
+      }
+    ]
+  }
+]

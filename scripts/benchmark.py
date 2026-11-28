@@ -108,6 +108,18 @@ SENTENCES = [
     "Only the lines that cannot be matched are sent to the online service as one combined request.",
     "Dark themes reduce eye strain at night but they often confuse optical character recognition.",
 ]
+# nested source code: indentation is part of the line, the expected text is the stripped line
+CODE_SNIPPETS = [
+    ["def lookup(self, text):", "    if text in self.cache:", "        return self.cache[text]",
+     "    result = self.backend(text)", "    self.cache[text] = result", "    return result"],
+    ["async function load(url) {", "  const res = await fetch(url);", "  if (!res.ok) {",
+     "    throw new Error(res.status);", "  return res.json();"],
+    ["int Node::depth() const {", "    if (parent == nullptr) return 0;", "    return parent->depth() + 1;"],
+    ["for item in items:", "    if item != target:", "        continue", "    count += 1", "    break"],
+]
+# STEM notation written with ASCII only (the Tesseract `eng` pack cannot read Greek letters)
+STEM_LINES = ["f(x) = x^2 + 1", "T(n) = 2T(n/2) + n", "O(n log n)", "x_1 + x_2 <= 10", "lim x->0 sin(x)/x = 1",
+              "log(n) < sqrt(n)", "a_i != b_j", "e^(i*pi) + 1 = 0", "P(A|B) = P(B|A)P(A)/P(B)", "sum_k a_k >= 0"]
 LIGHT = [("#ffffff", "#202124"), ("#f3f3f3", "#1f1f1f"), ("#fafafa", "#333333")]
 DARK = [("#1e1e1e", "#d4d4d4"), ("#2b2d31", "#dbdee1"), ("#202124", "#e8eaed"), ("#0d1117", "#c9d1d9")]
 
@@ -142,6 +154,30 @@ def case_dark_ide(rng) -> Sample:
     font = find_font(MONO, rng.choice([13, 14]))
     bg, fg = rng.choice(DARK)
     pitch = rng.choice([24, 26])
+    img = Image.new("RGB", (330, pitch * len(lines) + 14), bg)
+    draw = ImageDraw.Draw(img)
+    for i, line in enumerate(lines):
+        draw.text((12, 8 + i * pitch), line, font=font, fill=fg)
+    return Sample(img, lines, len(lines))
+
+
+def case_dark_code(rng) -> Sample:
+    lines = rng.choice(CODE_SNIPPETS)
+    font = find_font(MONO, rng.choice([13, 14]))
+    bg, fg = rng.choice(DARK)
+    pitch = rng.choice([24, 26])
+    img = Image.new("RGB", (400, pitch * len(lines) + 14), bg)
+    draw = ImageDraw.Draw(img)
+    for i, line in enumerate(lines):
+        draw.text((12, 8 + i * pitch), line, font=font, fill=fg)      # leading spaces keep the nesting
+    return Sample(img, [l.strip() for l in lines], len(lines))
+
+
+def case_stem(rng) -> Sample:
+    lines = rng.sample(STEM_LINES, rng.randint(4, 6))
+    font = find_font(SANS, 14)
+    bg, fg = rng.choice(LIGHT)
+    pitch = rng.choice([27, 29])
     img = Image.new("RGB", (330, pitch * len(lines) + 14), bg)
     draw = ImageDraw.Draw(img)
     for i, line in enumerate(lines):
@@ -194,6 +230,8 @@ CASES: List[Tuple[str, str, Callable, bool]] = [
     ("light_menu", "Light-mode menu + shortcuts (12-14 px)", case_light_menu, False),
     ("dark_menu", "Dark-mode menu + shortcuts (12-14 px)", case_dark_menu, True),
     ("dark_ide", "Dark-mode IDE labels / code (monospace)", case_dark_ide, True),
+    ("dark_code", "Dark-mode nested source code (monospace, indented)", case_dark_code, True),
+    ("stem_expr", "STEM expressions in ASCII notation (14 px)", case_stem, False),
     ("small_font", "Small 10 px paragraph (3-4 lines)", case_small_font, False),
     ("paragraph", "14 px wrapped paragraph, light + dark", case_paragraph, False),
 ]
@@ -273,7 +311,7 @@ def aggregate(results, keys, field_name):
     return {m: statistics.mean(results[k][m][field_name] for k in keys) for m in METHODS}
 
 
-def markdown(results, cases, args, env: List[str]) -> str:
+def markdown(results, cases, args, env: List[str], baseline=None) -> str:
     desc = {k: d for k, d, *_ in cases}
     dark_keys = [k for k, _, _, dark in cases if dark and k in results]
     out = ["### Experimental setup", ""] + [f"- {line}" for line in env] + [""]
@@ -300,6 +338,18 @@ def markdown(results, cases, args, env: List[str]) -> str:
             "| Case | Raw | Prototype | Adaptive |", "| :-- | --: | --: | --: |"]
     for k in results:
         out.append(f"| {desc[k]} | " + " | ".join(pct(results[k][m]["blocks_ok"]) for m in METHODS) + " |")
+    if baseline:
+        out += ["", "### Change of the adaptive pipeline vs. the baseline run", "",
+                "| Case | CER (before -> after) | WER (before -> after) | Structure (before -> after) |",
+                "| :-- | :-- | :-- | :-- |"]
+        for k in results:
+            old = baseline.get(k, {}).get("adaptive")
+            new = results[k]["adaptive"]
+            if old is None:
+                out.append(f"| {desc[k]} | n/a (new case) | n/a (new case) | n/a (new case) |")
+                continue
+            out.append(f"| {desc[k]} | {pct(old['cer'])} -> {pct(new['cer'])} | {pct(old['wer'])} -> {pct(new['wer'])} | "
+                       f"{pct(old['blocks_ok'])} -> {pct(new['blocks_ok'])} |")
     out += ["", f"_{args.samples} generated samples per case, seed {args.seed}. Error reduction = (old - new) / old; negative means the adaptive pipeline is worse._"]
     return "\n".join(out)
 
@@ -310,6 +360,8 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--output", help="also write the Markdown report to this file")
     ap.add_argument("--json", help="also write raw metrics as JSON")
+    ap.add_argument("--baseline", help="JSON written by an earlier run (--json); adds a before/after table")
+    ap.add_argument("--cases", help="comma separated case ids to run (default: all), e.g. dark_ide,dark_code")
     args = ap.parse_args()
 
     tess = config.find_tesseract()
@@ -325,6 +377,13 @@ def main() -> int:
         cases.append(("cjk_menu", "Chinese menu + shortcuts (14 px)", case_cjk, False))
     else:
         notes.append("CJK case skipped (needs the `chi_sim` Tesseract pack and a CJK font)")
+    if args.cases:
+        wanted = [c.strip() for c in args.cases.split(",") if c.strip()]
+        unknown = [c for c in wanted if c not in {k for k, *_ in cases}]
+        if unknown:
+            print(f"Unknown case id(s): {', '.join(unknown)}. Available: {', '.join(k for k, *_ in cases)}", file=sys.stderr)
+            return 2
+        cases = [c for c in cases if c[0] in wanted]
     lang = langs
     engine = OcrEngine(lang=lang)
 
@@ -339,7 +398,8 @@ def main() -> int:
 
     print(f"Running {len(cases)} cases x {args.samples} samples x 3 methods ...", file=sys.stderr)
     results = run(args.samples, args.seed, lang, engine, cases)
-    report = markdown(results, cases, args, env)
+    baseline = json.loads(Path(args.baseline).read_text(encoding="utf-8")) if args.baseline else None
+    report = markdown(results, cases, args, env, baseline)
     print(report)
     if args.output:
         Path(args.output).parent.mkdir(parents=True, exist_ok=True)

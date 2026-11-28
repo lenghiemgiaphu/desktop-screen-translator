@@ -4,5 +4,6 @@
   "tesseract_path": "",
   "auto_group_paragraphs": true,
   "dark_mode_auto_invert": true,
-  "ocr_languages": []
+  "ocr_languages": [],
+  "theme": "academic_light"
 }

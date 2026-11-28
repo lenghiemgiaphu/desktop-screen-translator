@@ -19,6 +19,12 @@ APP_SERVER_NAME = "ContextualUITranslatorSingleInstance_v3"
 MAX_HISTORY = 100
 BASE_DIR = Path(__file__).resolve().parent
 
+# UI themes (palettes live in ``ui/styles.py``; a unit test keeps both lists in sync)
+THEME_ACADEMIC_LIGHT = "academic_light"
+THEME_STUDIO_DARK = "studio_dark"
+THEME_NAMES = (THEME_ACADEMIC_LIGHT, THEME_STUDIO_DARK)
+DEFAULT_THEME = THEME_ACADEMIC_LIGHT
+
 DEFAULTS: Dict[str, object] = {
     "last_target_lang": DEFAULT_TARGET_LANG,
     "hotkey": "f8",
@@ -26,6 +32,7 @@ DEFAULTS: Dict[str, object] = {
     "auto_group_paragraphs": True,
     "dark_mode_auto_invert": True,
     "ocr_languages": [],          # empty = every installed pack from PREFERRED_OCR_LANGS
+    "theme": DEFAULT_THEME,       # "academic_light" | "studio_dark"
 }
 _HOTKEY_RE = re.compile(r"^[a-z0-9]+(\+[a-z0-9]+)*$")
 
@@ -46,12 +53,27 @@ def normalize_hotkey(value: object) -> Optional[str]:
     return cleaned if _HOTKEY_RE.match(cleaned) else None
 
 
+def normalize_theme(value: object) -> Optional[str]:
+    """``' Studio-Dark '`` -> ``'studio_dark'``; ``None`` if it is not a known theme."""
+    if not isinstance(value, str):
+        return None
+    cleaned = re.sub(r"[\s\-]+", "_", value.strip().lower())
+    return cleaned if cleaned in THEME_NAMES else None
+
+
 def sanitize(raw: dict) -> dict:
-    """Merge ``raw`` over the defaults, discarding values of the wrong type."""
+    """Merge ``raw`` over the defaults, discarding values of the wrong type.
+
+    Keys that are missing (e.g. ``theme`` in a ``config.json`` written by an older
+    version) simply keep their :data:`DEFAULTS` value.
+    """
     out = dict(DEFAULTS)
     out["ocr_languages"] = []
-    if raw.get("last_target_lang") in LANG_MAP:
+    if isinstance(raw.get("last_target_lang"), str) and raw["last_target_lang"] in LANG_MAP:
         out["last_target_lang"] = raw["last_target_lang"]
+    theme = normalize_theme(raw.get("theme"))
+    if theme:
+        out["theme"] = theme
     hotkey = normalize_hotkey(raw.get("hotkey"))
     if hotkey:
         out["hotkey"] = hotkey
