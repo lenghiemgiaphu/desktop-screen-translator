@@ -5,7 +5,7 @@ import unittest
 
 from core.context_detector import classify
 from core.glossary import Glossary
-from core.translator import (HybridTranslator, LRUCache, Source, TranslationResult,
+from core.translator import (HybridTranslator, LRUCache, Source, TranslationResult, RateLimiter,
                              run_with_timeout)
 
 GLOSSARY = {
@@ -36,6 +36,7 @@ class FakeBackend:
 
 def make(backend=None, **kw):
     backend = backend or FakeBackend()
+    kw.setdefault("limiter", RateLimiter(rate=10000))       # tests must not wait for the real pacing
     return HybridTranslator(Glossary(data=GLOSSARY), backend=backend, **kw), backend
 
 
@@ -151,7 +152,10 @@ class OfflineHandlingTests(unittest.TestCase):
         tr, _ = make(be)
         tr.translate_one("hello world", "Vietnamese")
         be.fail = None
-        self.assertEqual(tr.translate_one("hello world", "Vietnamese").source, Source.GOOGLE)
+        # v2.4: the failure is remembered for ~30 s (no hammering), but it is never put in the
+        # translation cache: an explicit retry succeeds at once
+        self.assertEqual(tr.translate_texts(["hello world"], "Vietnamese", use_failure_cache=False)[0].source,
+                         Source.GOOGLE)
 
     def test_circuit_breaker_limits_retries_when_the_network_is_down(self):
         be = FakeBackend(fail=ConnectionError("down"))

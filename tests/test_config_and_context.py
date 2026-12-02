@@ -58,6 +58,45 @@ class ConfigTests(unittest.TestCase):
         self.assertIsNone(config.normalize_hotkey("ctrl+"))
         self.assertIsNone(config.normalize_hotkey(None))
 
+    def test_hotkey_conflict_detection(self):
+        self.assertEqual(config.hotkey_conflicts("f8", "f8", ""),
+                         ["Re-translate hotkey (f8) conflicts with Capture hotkey"])
+        self.assertEqual(config.hotkey_conflicts("f8", "ctrl+shift+f8", "ctrl+shift+f8"),
+                         ["Clipboard text hotkey (ctrl+shift+f8) conflicts with Re-translate hotkey"])
+        self.assertEqual(config.hotkey_conflicts("f8", "f9", "f10"), [])
+        self.assertEqual(config.hotkey_conflicts("", "", ""), [])          # all disabled
+        self.assertEqual(config.hotkey_conflicts("F8", " f8 ", ""),
+                         ["Re-translate hotkey (f8) conflicts with Capture hotkey"])  # normalised first
+
+    def test_sanitize_resolves_hotkey_conflicts_by_priority(self):
+        # retranslate falls back to its default (which is free)
+        out = config.sanitize({"hotkey": "f8", "retranslate_hotkey": "f8"})
+        self.assertEqual((out["hotkey"], out["retranslate_hotkey"]), ("f8", "ctrl+shift+f8"))
+        # clipboard falls back to its default
+        out = config.sanitize({"hotkey": "f8", "retranslate_hotkey": "ctrl+shift+f8",
+                               "clipboard_hotkey": "ctrl+shift+f8"})
+        self.assertEqual(out["clipboard_hotkey"], "ctrl+shift+f9")
+        # cascading: retranslate takes the clipboard's default, so clipboard
+        # falls back to its own default
+        out = config.sanitize({"hotkey": "f8", "retranslate_hotkey": "f8",
+                               "clipboard_hotkey": "ctrl+shift+f8"})
+        self.assertEqual((out["retranslate_hotkey"], out["clipboard_hotkey"]),
+                         ("ctrl+shift+f8", "ctrl+shift+f9"))
+        # if the default is taken too, the hotkey is disabled
+        out = config.sanitize({"hotkey": "ctrl+shift+f9", "retranslate_hotkey": "ctrl+shift+f8",
+                               "clipboard_hotkey": "ctrl+shift+f8"})
+        self.assertEqual(out["clipboard_hotkey"], "")
+        # distinct hotkeys survive untouched
+        out = config.sanitize({"hotkey": "f9", "retranslate_hotkey": "f10", "clipboard_hotkey": "f11"})
+        self.assertEqual((out["hotkey"], out["retranslate_hotkey"], out["clipboard_hotkey"]),
+                         ("f9", "f10", "f11"))
+
+    def test_explicit_empty_hotkey_means_disabled(self):
+        out = config.sanitize({"retranslate_hotkey": ""})
+        self.assertEqual(out["retranslate_hotkey"], "")
+        # a missing key keeps the default
+        self.assertEqual(config.sanitize({})["retranslate_hotkey"], "ctrl+shift+f8")
+
 
 class TesseractDiscoveryTests(unittest.TestCase):
     def test_configured_path_wins(self):

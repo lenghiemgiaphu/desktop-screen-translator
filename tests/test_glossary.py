@@ -178,6 +178,30 @@ class PersistenceTests(unittest.TestCase):
         self.path.write_text("{not json", encoding="utf-8")
         self.assertEqual(len(Glossary(self.path)), 0)
 
+    def test_crud_roundtrip_add_update_delete_persists(self):
+        entry_id = self.g.add_entry("Dark mode", "en", "vi", "Chế độ tối", context="browser")
+        self.assertEqual(entry_id, "UI_002")
+        # update: change the translation and the context
+        self.assertTrue(self.g.update_entry(entry_id, vi="Chế độ tối (mới)", context="ide"))
+        reloaded = Glossary(self.path)
+        self.assertEqual(reloaded.lookup("Dark mode", "vi", "ide").translated, "Chế độ tối (mới)")
+        saved = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertEqual(saved[entry_id]["context"], "ide")
+        # delete: the entry disappears and the file stays valid
+        self.assertTrue(self.g.delete_entry(entry_id))
+        self.assertFalse(self.g.delete_entry(entry_id))          # second delete is a no-op
+        self.assertFalse(self.g.delete_entry("UI_999"))         # unknown id
+        reloaded = Glossary(self.path)
+        self.assertEqual(len(reloaded), 1)
+        self.assertIsNone(reloaded.lookup("Dark mode", "vi"))
+        self.assertEqual(reloaded.lookup("Settings", "vi").translated, "Cài đặt")  # the rest survives
+
+    def test_update_entry_rejects_unknown_ids_and_non_string_values(self):
+        self.assertFalse(self.g.update_entry("UI_999", vi="x"))
+        self.assertFalse(self.g.update_entry("", vi="x"))
+        self.assertTrue(self.g.update_entry("UI_001", vi=123))  # exists, but the value is ignored
+        self.assertEqual(self.g.lookup("Settings", "vi").translated, "Cài đặt")
+
 
 class ShippedDatabaseTests(unittest.TestCase):
     def test_bundled_database_is_valid_and_backward_compatible(self):

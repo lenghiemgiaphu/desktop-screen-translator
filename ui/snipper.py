@@ -23,6 +23,39 @@ def qimage_to_pil(qimg: QImage) -> Image.Image:
                             qimg.bytesPerLine(), 1).convert("RGB")
 
 
+def capture_rect(rect: QRect) -> Optional[QImage]:
+    """Grab the screen region *rect* (global logical coordinates) at device resolution.
+
+    Picks the monitor whose geometry overlaps *rect* the most, grabs that screen,
+    scales the crop to device pixels, and returns the resulting ``QImage``.
+    Returns ``None`` if no screen intersects the rect.
+    """
+    screens = QGuiApplication.screens()
+    if not screens:
+        return None
+    best = None
+    best_area = 0
+    for screen in screens:
+        geo = screen.geometry()
+        inter = rect.intersected(geo)
+        area = max(0, inter.width()) * max(0, inter.height())
+        if area > best_area:
+            best, best_area = (screen, geo, inter), area
+    if best is None:
+        return None
+    screen, geo, inter = best
+    pixmap = screen.grabWindow(0)
+    sx = pixmap.width() / max(geo.width(), 1)
+    sy = pixmap.height() / max(geo.height(), 1)
+    image = pixmap.toImage()
+    device = QRect(int(round((inter.x() - geo.x()) * sx)), int(round((inter.y() - geo.y()) * sy)),
+                   max(1, int(round(inter.width() * sx))), max(1, int(round(inter.height() * sy))))
+    device = device.intersected(image.rect())
+    if device.isEmpty():
+        return None
+    return image.copy(device)
+
+
 class SnippingWidget(QWidget):
     """Shows a frozen screenshot of *every* monitor and lets the user drag a rectangle.
 
@@ -59,9 +92,14 @@ class SnippingWidget(QWidget):
         self.activateWindow()
         self.setFocus()
 
+    def _release_shots(self) -> None:
+        """Drop the full-screen pixmaps: they hold everything that was on every monitor."""
+        self._shots = []
+
     def _cancel(self) -> None:
         self._begin = self._end = None
         self.hide()
+        self._release_shots()
 
     def _selection(self) -> Optional[QRect]:
         if self._begin is None or self._end is None:
@@ -135,9 +173,11 @@ class SnippingWidget(QWidget):
         self._begin = self._end = None
         self.hide()
         if sel is None or sel.width() < MIN_SELECTION or sel.height() < MIN_SELECTION:
+            self._release_shots()
             return
         global_rect = sel.translated(self._virtual.topLeft())
         image = self._crop(global_rect)
+        self._release_shots()
         if image is None:
             log.warning("selection %s did not intersect any screen", global_rect)
             return

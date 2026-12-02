@@ -284,7 +284,7 @@ class EngineWithMockedTesseractTests(unittest.TestCase):
         weak = self._data([("Set", 50, 30, 30, 24)])
         strong = self._data([("Settings", 90, 30, 30, 64), ("History", 90, 30, 70, 56)])
 
-        def fake_pass(image, lang=None, config="", output_type=None):
+        def fake_pass(image, lang=None, config="", output_type=None, **_kw):
             return weak if "--psm 6" in config or "--psm 7" in config else strong
         engine, fake = self._engine_with(fake_pass, parallel=False)
         result = engine.recognize(synthetic(["Settings", "History"], "#fff", "#000"))

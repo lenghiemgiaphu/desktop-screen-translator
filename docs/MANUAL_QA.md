@@ -52,3 +52,80 @@ python main.py --check
 - [ ] Set a hotkey already used by another tool -> app still starts; change it in Settings
 - [ ] Start a second instance -> the old one is replaced (only one tray icon)
 - [ ] `git status` is clean of `config.json`, `history.json`, `capture.png`, `app.log` before `git push`
+
+## v2.2 audit follow-ups (Windows only: these cannot run in CI)
+- [ ] **Re-translate**: capture a region, **pin** the result window and drag it *over* the captured area, press
+      `Ctrl+Shift+F8` -> the window hides for a moment and the new result is the *source* text, never a translation of the translation
+- [ ] **Hotkeys on the GUI thread**: press `Ctrl+Shift+F8` and `Ctrl+Shift+F9` ten times quickly -> no crash, no
+      "QObject: Cannot create children for a parent that is in a different thread" in `app.log`
+- [ ] `Ctrl+Shift+V` in Chrome / Slack (paste as plain text) no longer starts a translation
+- [ ] **Packaged `.exe`**: build with `python scripts/build_exe.py`, copy the `.exe` to a *clean* Windows user/VM and
+      start it from `C:\Program Files\...` -> tray icon appears; `config.json`, `database.json` and `app.log` are created in
+      `%APPDATA%\ContextualUITranslator`; no crash when the exe folder is read-only
+- [ ] Standalone Tesseract (`vendor/tesseract/` with DLLs + `tessdata`): `--check` is not available in the windowed exe, so
+      capture a screen and confirm text is recognised on a machine **without** Tesseract installed
+- [ ] `dist/SHA256SUMS.txt` matches `certutil -hashfile dist\ContextualUITranslator.exe SHA256`
+- [ ] **Privacy settings**: Settings -> Privacy has *Keep a local history* (off -> new captures are not added to `history.json`)
+      and *Share anonymous usage statistics* (unticked by default)
+- [ ] With a Supabase project configured, first start shows the one-time consent question; *No thanks* -> `config.json`
+      has `"telemetry_enabled": false, "telemetry_prompted": true` and nothing reaches the network (check with the Supabase
+      table editor or a proxy)
+- [ ] Unplug the network with telemetry enabled, then choose *Exit* in the tray -> the app is gone within ~2 seconds
+- [ ] Export the glossary while the target language is Japanese -> the CSV/Markdown contains Japanese, not Vietnamese
+- [ ] Capture a screen containing the text `=1+1` and `@SUM(A1)`, save both with `+ Save`, export CSV, open it in Excel ->
+      the cells show the text, no formula is evaluated
+- [ ] `git status` shows no `config.json`, `history.json`, `session.lock`, `dist/` or `build/`
+
+## v2.3 Pinyin and read-aloud (Windows only)
+- [ ] `pip install -r requirements.txt` (includes `pypinyin`). Capture the English word *Open* with target **Chinese (Simplified)** ->
+      the translation row shows Chinese with a Pinyin line underneath (tone marks, e.g. `dǎ kāi`)
+- [ ] Capture Chinese text with target **English** / **Vietnamese** -> the Pinyin line sits under the *source* row
+- [ ] A glossary entry with a hand-written `pinyin` keeps that exact text; click **+ Save** on a Google result, open
+      `database.json` in the data folder -> the new entry has the generated `pinyin`; the repository's bundled `database.json` is unchanged
+- [ ] Uninstall `pypinyin` (or run where it is missing) -> translations still work, no Pinyin line, no error in `app.log`
+- [ ] Click `🔊` on the **source** row (English, then Chinese, then Vietnamese text) -> it is read with a matching voice, or the default
+      voice if none is installed; click `🔊` on the **translation** row -> read in the target language
+- [ ] Click `🔊` twice quickly, or on two different cards -> only one voice at a time, the first stops immediately
+- [ ] Close the result window (or press `Esc`) while speech is playing -> it stops; exit from the tray while speaking -> the app exits within
+      about a second and **no `powershell.exe`** remains in Task Manager
+- [ ] No console window flashes when speech starts; the UI stays responsive while a long text is read
+- [ ] Error-only cards have a disabled translation `🔊`
+- [ ] Speak text such as `"; calc.exe; "`, `$(whoami)` and `` `whoami` `` (put it in a text file and capture it) -> it is read out literally, nothing is executed
+- [ ] The `🔊` buttons are readable in **academic_light** and **studio_dark** (Windows renders the emoji in colour: confirm it is visible on both backgrounds)
+- [ ] On a machine without PowerShell / non-Windows: no `🔊` buttons are shown and nothing crashes
+
+## v2.4 Database / Glossary (Windows only)
+- [ ] Fresh data folder: start the app -> `glossary.json` does **not** exist yet; `python main.py --check` prints both a Database and a Glossary count
+- [ ] Tray -> *Glossary Manager…* on a fresh install -> empty table; tray -> *Database Manager…* -> the 31 bundled entries; *Open database.json* still opens the file
+- [ ] **Double-click / Edit** a row of the Database Manager whose context is *Global* (e.g. `Downloads`) -> the editor opens, no traceback in `app.log`
+- [ ] Capture English text, click `+ Save` -> the card says `✓ Saved`; `glossary.json` appears with a `GL_0001` entry; `database.json` is unchanged (compare its modified time)
+- [ ] Click `+ Save` again on the same card text in a later scan -> `✓ Already saved`, no duplicate row in the Glossary Manager
+- [ ] Capture a menu item with a shortcut and ellipsis (`Open…  Ctrl+O`) and Save it -> the stored entry has neither `…` nor `(Ctrl+O)`
+- [ ] Domain-lock *IDE*, save `Branch`; lock *Office*, save `Branch` -> two entries with different contexts
+- [ ] Scan the saved word again -> badge `Glossary • 100%`; a word only in the bundled data -> `Local DB • 100%`
+- [ ] Glossary Manager -> *Import from Database…* -> pick a few entries -> they appear; `database.json` is unchanged
+- [ ] Edit a Glossary row, clear the Pinyin box, OK -> reopen: Pinyin stays empty
+- [ ] Make `glossary.json` read-only or lock it with another program, press `+ Save` -> the card says `Not saved`, nothing is lost; after a few saves `glossary.json.bak1..3` exist
+- [ ] Put garbage into `glossary.json`, restart, press `+ Save` -> the old file is kept as `glossary.json.corrupt`
+- [ ] **Not covered by automation:** z-order / focus of the result window and the Win32 foreground detection (unchanged in this release)
+
+## v2.4 Popup, windows and Re-scan (Windows 10 and 11, one and two monitors)
+- [ ] **Toolbar:** `Re-scan v`, `Export v`, `Glossary` and `Save` are on ONE row, Save at the right edge; narrow the popup to its minimum (360 px): nothing clipped, in both themes
+- [ ] **Save** twice on the same scan -> `Saved N`, then `Already saved`; Glossary Manager shows no duplicates; Save on a *Local DB* card works; a Latin word the app cannot place shows a `?` pair chip in the manager
+- [ ] **Export v** -> each of the four items; the file holds exactly the cards that were shown (no failed cards), name `scan_YYYYMMDD_HHMM.*`; the inline line says where it went; Export is disabled when only error cards are shown
+- [ ] Tray: left click opens the Glossary Manager (a second click raises the same window), double click starts a capture; menu order Capture, Re-translate, Clipboard, History, Glossary Manager, Export Glossary, Database Manager, Open database.json, Settings, Exit
+- [ ] *Export Glossary...* offers *All pairs* and only the pairs that exist; the all-pairs CSV imports back through Glossary Manager -> Import
+- [ ] **Unpinned** popup over Notepad: click Notepad -> the popup goes BEHIND Notepad and is not closed; click the taskbar entry / press F8 -> it returns to the front
+- [ ] **Pinned** popup: click Notepad -> it stays above; unpin while Notepad is active -> it goes behind at once
+- [ ] Opening the Glossary window, a file dialog, the Export menu or the language drop-down from an unpinned popup never sends the popup behind
+- [ ] F8 with Chrome in the foreground brings an unpinned popup to the front (hypothesis: foreground rights after a low-level hook)
+- [ ] Settings -> *When the popup is not pinned: stay on top* keeps an unpinned popup on top
+- [ ] Move (title area, empty background; Aero Snap works) and resize from all 4 edges and 4 corners, pinned and unpinned, cursors correct on a translucent window at 100 / 125 / 150 % DPI and on the second monitor; size and position survive a restart
+- [ ] Glossary and Database windows: same pin rules; double-click the **title bar** maximises / restores; Win+Z snap layouts; F11 full screen, Esc leaves it; resize a column, drag a header to reorder, double-click a divider to auto-fit, restart: layout kept
+- [ ] **Re-scan on Notepad:** works in place (pinned and unpinned): same position, size, language, lock; status line says `Re-scanned - N lines`
+- [ ] **Re-scan on a Chrome 3-dot menu:** the menu closes when the popup takes focus; Smart says `The area changed (menu closed?) - re-scanned the original snapshot` and shows the menu text; *Re-scan live screen* then shows the page behind it (expected)
+- [ ] Re-scan never captures the popup or its shadow (check at 125 / 150 % DPI and on a second monitor); with Windows 10 2004+ the popup does not flicker
+- [ ] Re-scan in a clipboard session re-translates the text; in History it is disabled with a tooltip
+- [ ] **Rate limit:** scan a page with ~20 lines, press Re-scan five times quickly: no `5 requests per second` error in `app.log`; if one appears the card says `Rate limited - retrying in N s`, retries once by itself, and `Retry` re-sends only the failed lines
+- [ ] Changing the domain lock three times does not add three identical rows to History
+- [ ] Cause an exception (e.g. break a file under the data folder) -> ONE tray message `Something went wrong - details in app.log` per session

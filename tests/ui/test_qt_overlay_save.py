@@ -1,0 +1,116 @@
+"""Result window: Save goes to glossary.json only, with clean text; badges name the store."""
+import json
+from unittest import mock
+
+import pytest
+
+pytest.importorskip("PyQt5.QtWidgets")
+
+from PyQt5.QtWidgets import QLabel  # noqa: E402
+
+from core.glossary import Glossary  # noqa: E402
+from ui.overlay import MultiLineOverlay, badge_kind_from_text  # noqa: E402
+
+
+def _overlay(qtbot, services, texts):
+    overlay = MultiLineOverlay(services, texts=texts)             # SyncPool: the job has finished already
+    qtbot.addWidget(overlay)
+    return overlay
+
+
+def _cards(overlay):
+    from ui.overlay import ResultCard
+    return overlay.container.findChildren(ResultCard)
+
+
+def _labels(widget):
+    return [lbl.text() for lbl in widget.findChildren(QLabel)]
+
+
+def test_badge_text_maps_back_to_the_local_style():
+    assert badge_kind_from_text("Glossary \u2022 100%") == "local"
+    assert badge_kind_from_text("Local DB \u2022 100%") == "local"
+    assert badge_kind_from_text("Google") == "google"
+
+
+def test_save_stores_clean_text_in_the_glossary_and_never_in_the_database(qtbot, services, database, glossary, backend):
+    before = database.path.read_bytes()
+    backend_text = lambda t, s, g: "Tải về\u2026 (Ctrl+D)"
+    services.translator.backend = backend_text
+    overlay = _overlay(qtbot, services, ["Download...  Ctrl+D"])
+    (card,) = _cards(overlay)
+    assert "Google" in _labels(card)
+    card.save_btn.click()
+    assert card.save_btn.text() == "\u2713 Saved"
+    stored = json.loads(glossary.path.read_text(encoding="utf-8"))
+    entry = stored["GL_0001"]
+    assert (entry["en"], entry["vi"], entry["src_lang"]) == ("Download", "Tải về", "en")
+    assert database.path.read_bytes() == before
+    assert not any("\u2026" in v or "Ctrl" in v for v in entry.values() if isinstance(v, str))
+
+
+def test_second_save_of_the_same_thing_says_already_saved(qtbot, services, glossary):
+    glossary.save_translation("hello world", "en", "vi", "VI:hello world")
+    # the glossary now answers, so use a result object directly to press Save on a Google-style card
+    from core.translator import Source, TranslationResult
+    from ui.overlay import ResultCard
+    overlay = _overlay(qtbot, services, [])
+    result = TranslationResult("hello world", "VI:hello world", Source.GOOGLE)
+    card = ResultCard.from_result(result, "", overlay.theme)
+    qtbot.addWidget(card)
+    card.save_requested.connect(lambda res: overlay.save_to_glossary(res, card))
+    card.save_btn.click()
+    assert card.save_btn.text() == "\u2713 Already saved"
+    assert len(glossary) == 1
+
+
+def test_context_decides_the_entry(qtbot, services, glossary):
+    from core.context_detector import AppContext
+    from core.translator import Source, TranslationResult
+    from ui.overlay import ResultCard
+    overlay = _overlay(qtbot, services, [])
+    for domain, text in (("ide", "Nhánh mã nguồn"), ("office", "Chi nhánh")):
+        overlay.context = AppContext(process_name=f"{domain}.exe", domain=domain)
+        card = ResultCard.from_result(TranslationResult("Branch", text, Source.GOOGLE), "", overlay.theme)
+        qtbot.addWidget(card)
+        card.save_requested.connect(lambda res, c=card: overlay.save_to_glossary(res, c))
+        card.save_btn.click()
+    assert len(glossary) == 2
+    assert {e["context"] for _i, e in glossary.entries()} == {"ide", "office"}
+    assert {e["app"] for _i, e in glossary.entries()} == {"ide.exe", "office.exe"}
+
+
+def test_failed_save_is_reported_and_nothing_is_stored(qtbot, services, glossary):
+    overlay = _overlay(qtbot, services, ["hello world"])
+    (card,) = _cards(overlay)
+    with mock.patch.object(Glossary, "save", side_effect=OSError("disk full")):
+        card.save_btn.click()
+    assert card.save_btn.text() == "Not saved"
+    assert "disk full" in card.save_btn.toolTip()
+    assert len(glossary) == 0
+
+
+def test_a_wrong_language_guess_is_stored_as_undetermined_not_dropped(qtbot, services, config, glossary):
+    config.update(last_target_lang="English")
+    overlay = _overlay(qtbot, services, ["hello world"])           # Latin text, target English, translation differs
+    (card,) = _cards(overlay)
+    card.save_btn.click()
+    assert card.save_btn.text() == "\u2713 Saved"
+    assert glossary.get_entry("GL_0001")["src_lang"] == "und"
+
+
+def test_identical_source_and_translation_is_not_saved(qtbot, services, config, glossary):
+    services.translator.backend = lambda t, s, g: t                # the "translation" equals the source
+    overlay = _overlay(qtbot, services, ["hello world"])
+    (card,) = _cards(overlay)
+    card.save_btn.click()
+    assert card.save_btn.text() == "Not saved"
+    assert len(glossary) == 0
+
+
+def test_glossary_hit_shows_the_glossary_badge_and_database_hit_the_db_badge(qtbot, services, glossary):
+    glossary.save_translation("Settings", "en", "vi", "Thiết lập của tôi")
+    overlay = _overlay(qtbot, services, ["Settings", "Open"])
+    texts = [t for card in _cards(overlay) for t in _labels(card)]
+    assert "Glossary \u2022 100%" in texts
+    assert "Local DB \u2022 100%" in texts

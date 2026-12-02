@@ -8,29 +8,35 @@ from __future__ import annotations
 import argparse
 import logging
 import logging.handlers
-import os
 import platform
 import shutil
 import sys
+import threading
+import time
 
 import config as cfg_mod
 from core.context_detector import get_foreground_context
-from core.glossary import Glossary
+from core.glossary import KIND_DATABASE, KIND_GLOSSARY, Glossary
 from core.history import HistoryStore
-from core.languages import PREFERRED_OCR_LANGS
+from core.languages import PREFERRED_OCR_LANGS, lang_codes
 from core.ocr_engine import OcrEngine, available_languages
+from core.session_guard import SessionGuard
+from core.telemetry import TelemetryDispatcher, exception_payload
 from core.translator import HybridTranslator
 
 log = logging.getLogger("app")
 
 
 def setup_logging() -> None:
-    handlers = [logging.StreamHandler()]
+    # A windowed (console=False) PyInstaller build has no stderr: skip the console handler.
+    handlers: list = [logging.StreamHandler()] if sys.stderr is not None else []
     try:
         handlers.append(logging.handlers.RotatingFileHandler(
             cfg_mod.data_dir() / "app.log", maxBytes=200_000, backupCount=1, encoding="utf-8"))
     except OSError:
         pass
+    if not handlers:
+        handlers.append(logging.NullHandler())
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s",
                         handlers=handlers)
 
@@ -50,28 +56,43 @@ def run_check() -> int:
     print(f"Tesseract     : {tess or 'NOT FOUND (install it or set the path in Settings)'}")
     if tess:
         OcrEngine.set_tesseract(tess)
+        cfg_mod.configure_tessdata(tess)
         import pytesseract
         print(f"  version     : {pytesseract.get_tesseract_version()}")
         print(f"  OCR langs   : {available_languages(PREFERRED_OCR_LANGS)}")
-    glossary = Glossary(cfg_mod.data_dir() / "database.json")
-    print(f"Glossary      : {len(glossary)} entries ({glossary.path})")
-    print(f"Config        : {config.path}\n  values      : {config.values}")
+    database = Glossary(cfg_mod.data_dir() / "database.json", kind=KIND_DATABASE)
+    glossary = Glossary(cfg_mod.data_dir() / "glossary.json", kind=KIND_GLOSSARY)
+    print(f"Database      : {len(database)} entries ({database.path})")
+    note = "" if glossary.path.exists() else "; file is created by the first Save"
+    print(f"Glossary      : {len(glossary)} entries ({glossary.path}{note})")
+    # device id and API key are hidden so the output is safe to paste into a bug report
+    print(f"Config        : {config.path}\n  values      : {cfg_mod.redacted(config.values)}")
+    telemetry = TelemetryDispatcher(config.get("supabase_url"), config.get("supabase_anon_key"),
+                                    config.get("device_uuid"), cfg_mod.APP_VERSION,
+                                    enabled=config.get("telemetry_enabled"))
+    print(f"Telemetry     : {'ENABLED' if telemetry.enabled else 'off (nothing is ever sent)'}")
     print(f"Foreground    : {get_foreground_context()}")
     return 0 if tess else 1
 
 
 def build_app():
     """Qt-dependent part, kept out of module scope so --check works without PyQt5."""
-    from PyQt5.QtCore import QObject, Qt, QThreadPool, QUrl, pyqtSignal
+    from PyQt5.QtCore import QObject, Qt, QThreadPool, QTimer, QUrl, pyqtSignal
     from PyQt5.QtGui import QColor, QDesktopServices, QFont, QIcon, QPainter, QPixmap
     from PyQt5.QtNetwork import QLocalServer, QLocalSocket
-    from PyQt5.QtWidgets import QAction, QApplication, QMenu, QSystemTrayIcon
+    from PyQt5.QtWidgets import (QAction, QApplication, QFileDialog, QInputDialog, QMenu, QMessageBox,
+                                 QSystemTrayIcon)
 
+    from core import exporter
+    from core.rescan import MODE_LIVE, MODE_NEW_AREA, MODE_SMART
+    from ui import zorder
+    from ui.glossary_dialog import GlossaryManagerWindow
     from ui.overlay import MultiLineOverlay
     from ui.services import AppServices
     from ui.settings_dialog import SettingsDialog
-    from ui.snipper import SnippingWidget
+    from ui.snipper import SnippingWidget, capture_rect, qimage_to_pil
     from ui.styles import palette
+    from ui.tts import SpeechEngine
 
     def make_icon(theme: str = cfg_mod.DEFAULT_THEME) -> QIcon:
         pm = QPixmap(64, 64)
@@ -88,54 +109,130 @@ def build_app():
         return QIcon(pm)
 
     class AppController(QObject):
-        snip_requested = pyqtSignal()      # emitted from the keyboard-hook thread
+        # Emitted from the keyboard-hook thread; Qt delivers them queued on the GUI thread, so
+        # widgets are never touched from the hook thread.
+        snip_requested = pyqtSignal()
+        retranslate_requested = pyqtSignal()
+        clipboard_requested = pyqtSignal()
+        error_notice = pyqtSignal()          # an uncaught exception happened (any thread): tell the user once
 
         def __init__(self, app: QApplication):
             super().__init__()
             self.app = app
             self.config = cfg_mod.Config()
             data = cfg_mod.data_dir()
-            glossary_path = data / "database.json"
+            database_path = data / "database.json"
             bundled = cfg_mod.BASE_DIR / "database.json"
-            if not glossary_path.exists() and bundled.exists():
-                shutil.copy(bundled, glossary_path)
-            self.glossary = Glossary(glossary_path)
+            if not database_path.exists() and bundled.exists():
+                try:
+                    shutil.copy(bundled, database_path)
+                except OSError as exc:      # read-only data dir: start with an empty database
+                    log.warning("could not seed %s: %s", database_path, exc)
+            # Database = bundled / seed data. Glossary = only what the user stored with Save; its
+            # file is created by the first successful save, never at startup.
+            self.database = Glossary(database_path, kind=KIND_DATABASE)
+            self.glossary = Glossary(data / "glossary.json", kind=KIND_GLOSSARY)
             self.history = HistoryStore(data / "history.json", cfg_mod.MAX_HISTORY)
             self.ocr = OcrEngine()
             self._apply_ocr_settings()
-            self.services = AppServices(self.config, self.glossary, HybridTranslator(self.glossary),
-                                        self.ocr, self.history, QThreadPool.globalInstance())
+            self.telemetry = TelemetryDispatcher(
+                url=self.config.get("supabase_url"),
+                api_key=self.config.get("supabase_anon_key"),
+                device_uuid=self.config.get("device_uuid"),
+                app_version=cfg_mod.APP_VERSION,
+                enabled=self.config.get("telemetry_enabled"),
+            )
+            self.services = AppServices(self.config, self.glossary,
+                                        HybridTranslator([self.glossary, self.database]),
+                                        self.ocr, self.history, QThreadPool.globalInstance(),
+                                        telemetry=self.telemetry, speech=SpeechEngine(),
+                                        database=self.database)
+            self._session_start = time.monotonic()
+            self.session_guard = SessionGuard(data / "session.lock")
+            last_clean = self.session_guard.begin()
+            self._install_excepthooks()
+            self.telemetry.start()
+            self._emit_session_start(last_clean)
 
             self.snipper = SnippingWidget()
             self.snipper.captured.connect(self.on_captured)
             self.overlay = None
-            self.hotkey_handle = None
+            self.hotkey_handles = {}
+            self.last_capture_rect = None
+            self.last_capture_context = None
+            self._in_place_target = None          # overlay that "Select a new area..." must update in place
+            self._error_notified = False
+            self.glossary_window = None           # one Glossary Manager, one Database Manager (single instance)
+            self.database_window = None
+            self._tray_click_timer = QTimer(self)
+            self._tray_click_timer.setSingleShot(True)
+            self._tray_click_timer.timeout.connect(self.open_glossary_manager)
 
             self.tray = QSystemTrayIcon(make_icon(self.config.get("theme")))
             self.menu = QMenu()
             self.act_capture = QAction("", self.app)
             self.act_capture.triggered.connect(self.request_snip)
+            self.act_retranslate = QAction("", self.app)
+            self.act_retranslate.triggered.connect(self.do_retranslate)
+            self.act_clipboard = QAction("", self.app)
+            self.act_clipboard.triggered.connect(self.do_translate_clipboard)
             act_history = QAction("Translation History (Last 100)", self.app)
             act_history.triggered.connect(self.open_history)
+            act_glossary = QAction("Glossary Manager\u2026", self.app)
+            act_glossary.triggered.connect(self.open_glossary_manager)
+            act_export = QAction("Export Glossary\u2026", self.app)
+            act_export.triggered.connect(self.export_glossary)
+            act_db_manager = QAction("Database Manager\u2026", self.app)
+            act_db_manager.triggered.connect(self.open_database_manager)
             act_db = QAction("Open database.json", self.app)
-            act_db.triggered.connect(self.open_glossary)
+            act_db.triggered.connect(self.open_database_file)
             act_settings = QAction("Settings\u2026", self.app)
             act_settings.triggered.connect(self.open_settings)
             act_quit = QAction("Exit", self.app)
             act_quit.triggered.connect(self.app.quit)
-            for act in (self.act_capture, act_history, act_db, act_settings):
+            for act in (self.act_capture, self.act_retranslate, self.act_clipboard,
+                        act_history, act_glossary, act_export, act_db_manager, act_db, act_settings):
                 self.menu.addAction(act)
             self.menu.addSeparator()
             self.menu.addAction(act_quit)
             self.tray.setContextMenu(self.menu)
+            self.tray.activated.connect(self._on_tray_activated)
+            self.error_notice.connect(self._show_error_notice)
             self.tray.show()
 
             self.snip_requested.connect(self.request_snip)
+            self.retranslate_requested.connect(self.do_retranslate)
+            self.clipboard_requested.connect(self.do_translate_clipboard)
             self.register_hotkey()
             self.app.aboutToQuit.connect(self.shutdown)
             if not OcrEngine.is_available():
                 self.tray.showMessage(cfg_mod.APP_NAME, "Tesseract OCR was not found. Open Settings to set its path.",
                                       QSystemTrayIcon.Warning, 8000)
+            if self.telemetry.configured and not self.config.get("telemetry_prompted"):
+                QTimer.singleShot(800, self._ask_telemetry_consent)   # once the event loop runs
+
+        # ----------------------------------------------------------- telemetry
+        def _emit_session_start(self, last_clean) -> None:
+            payload = {"event": "start"}
+            if last_clean is not None:
+                payload["last_session_clean"] = last_clean
+            self.telemetry.emit("session_events", payload)
+
+        def _ask_telemetry_consent(self) -> None:
+            """One-time, opt-in question. The answer is remembered either way."""
+            box = QMessageBox(QMessageBox.Question, cfg_mod.APP_NAME,
+                              "Share anonymous usage statistics?\n\n"
+                              "Only counts, timings and feature names are sent (for example \"a "
+                              "translation took 420 ms\"). Never any text, screenshot, window title or "
+                              "file name. You can change this any time in Settings.")
+            yes = box.addButton("Share", QMessageBox.AcceptRole)
+            box.addButton("No thanks", QMessageBox.RejectRole)
+            box.exec_()
+            agreed = box.clickedButton() is yes
+            self.config.update(telemetry_enabled=agreed, telemetry_prompted=True)
+            self.telemetry.set_enabled(agreed)
+            if agreed:
+                self._emit_session_start(None)
 
         # ----------------------------------------------------------- settings
         def _apply_ocr_settings(self) -> None:
@@ -147,6 +244,32 @@ def build_app():
             self.ocr.dark_mode_auto_invert = self.config.get("dark_mode_auto_invert")
             self.ocr.auto_group_paragraphs = self.config.get("auto_group_paragraphs")
 
+        def _install_excepthooks(self) -> None:
+            """Route uncaught exceptions to ``error_events`` (metadata only)."""
+            def _hook(exc_type, exc_value, exc_tb):
+                # Always leave a trace in the LOCAL app.log: a windowed .exe has no console, so
+                # without this an exception inside a button handler would vanish silently.
+                try:
+                    log.critical("Uncaught exception", exc_info=(exc_type, exc_value, exc_tb))
+                except Exception:  # noqa: BLE001
+                    pass
+                try:
+                    # class name + file.py:line:function only. str(exc_value) is NEVER sent: it can
+                    # contain OCR text or file names, and tracebacks contain the Windows user name.
+                    self.telemetry.emit("error_events", exception_payload(exc_type, exc_tb))
+                except Exception:  # noqa: BLE001 - telemetry must never mask the real error
+                    pass
+                try:
+                    if not self._error_notified:       # once per session, from any thread
+                        self._error_notified = True
+                        self.error_notice.emit()
+                except Exception:  # noqa: BLE001
+                    pass
+                finally:
+                    sys.__excepthook__(exc_type, exc_value, exc_tb)
+            sys.excepthook = _hook
+            threading.excepthook = lambda args: _hook(args.exc_type, args.exc_value, args.exc_traceback)
+
         def open_settings(self) -> None:
             installed: list = []
             try:
@@ -156,43 +279,60 @@ def build_app():
                 pass
             dialog = SettingsDialog(self.config, installed)
             if dialog.exec_():
-                self.config.update(**dialog.values())
+                self.config.update(**dialog.values(), telemetry_prompted=True)  # an explicit choice was made
+                self.telemetry.set_enabled(self.config.get("telemetry_enabled"))
                 self._apply_ocr_settings()
                 self.register_hotkey()
                 self.tray.setIcon(make_icon(self.config.get("theme")))
 
-        # ------------------------------------------------------------- hotkey
+        # ------------------------------------------------------------- hotkeys
         def register_hotkey(self) -> bool:
+            """(Re)register all three hotkeys; empty combos are skipped (\"disabled\")."""
             self.unregister_hotkey()
-            hotkey = self.config.get("hotkey")
-            label = hotkey.upper()
-            self.act_capture.setText(f"Capture Screen to Translate ({label})")
-            self.tray.setToolTip(f"{cfg_mod.APP_NAME} ({label})")
-            try:
-                import keyboard
-                self.hotkey_handle = keyboard.add_hotkey(hotkey, lambda: self.snip_requested.emit())
-                log.info("hotkey %s registered", hotkey)
-                return True
-            except Exception as exc:  # noqa: BLE001 - invalid combo, missing privileges, missing module
-                log.warning("hotkey registration failed: %s", exc)
-                self.tray.showMessage(
-                    cfg_mod.APP_NAME,
-                    f"Could not register the hotkey '{label}': {exc}\nUse the tray menu or pick another key in Settings.",
-                    QSystemTrayIcon.Warning, 8000)
-                return False
-
-        def unregister_hotkey(self) -> None:
-            if self.hotkey_handle is not None:
+            actions = (("hotkey", self.act_capture, "Capture Screen to Translate",
+                        lambda: self.snip_requested.emit()),
+                       ("retranslate_hotkey", self.act_retranslate, "Re-translate Last Capture",
+                        lambda: self.retranslate_requested.emit()),
+                       ("clipboard_hotkey", self.act_clipboard, "Translate Clipboard Text",
+                        lambda: self.clipboard_requested.emit()))
+            ok = True
+            for key, action, label, callback in actions:
+                combo = self.config.get(key)
+                if not combo:
+                    action.setText(f"{label} (disabled)")
+                    continue
                 try:
                     import keyboard
-                    keyboard.remove_hotkey(self.hotkey_handle)
+                    self.hotkey_handles[key] = keyboard.add_hotkey(combo, callback)
+                    action.setText(f"{label} ({combo.upper()})")
+                    log.info("hotkey %s registered", combo)
+                except Exception as exc:  # noqa: BLE001 - invalid combo, missing privileges, missing module
+                    log.warning("hotkey registration failed for %s: %s", combo, exc)
+                    action.setText(f"{label} (failed)")
+                    ok = False
+            self.tray.setToolTip(f"{cfg_mod.APP_NAME} ({self.config.get('hotkey').upper()})")
+            if not ok:
+                self.tray.showMessage(
+                    cfg_mod.APP_NAME,
+                    "Some hotkeys could not be registered. Use the tray menu or pick other keys in Settings.",
+                    QSystemTrayIcon.Warning, 8000)
+            return ok
+
+        def unregister_hotkey(self) -> None:
+            for key, handle in list(self.hotkey_handles.items()):
+                try:
+                    import keyboard
+                    keyboard.remove_hotkey(handle)
                 except Exception:  # noqa: BLE001
                     pass
-                self.hotkey_handle = None
+                del self.hotkey_handles[key]
 
         # ------------------------------------------------------------ actions
-        def request_snip(self) -> None:
+        def request_snip(self, in_place=None) -> None:
             # The foreground window must be sampled *before* the snipping overlay appears.
+            # ``in_place`` is the overlay whose "Select a new area..." started this capture; every
+            # other caller (hotkey, tray: Qt passes a bool here) leaves it unset.
+            self._in_place_target = in_place if isinstance(in_place, MultiLineOverlay) else None
             self.snipper.start(get_foreground_context())
 
         def _pinned_overlay(self):
@@ -200,15 +340,214 @@ def build_app():
             overlay = self.overlay
             return overlay if overlay is not None and overlay.pinned and overlay.isVisible() else None
 
+        def _show_overlay(self, overlay) -> None:
+            """Wire, show and bring a new popup to the front (temporarily topmost: after a global
+            hotkey Windows may refuse foreground rights and a normal window would open BEHIND Chrome)."""
+            self.overlay = overlay
+            self._wire_overlay(overlay)
+            overlay.restore_geometry(size_only=True)
+            overlay.bring_to_front()
+
         def on_captured(self, image, rect, context) -> None:
+            self.last_capture_rect = rect
+            self.last_capture_context = context
+            target, self._in_place_target = self._in_place_target, None
+            if target is not None and target is self.overlay and target.isVisible():
+                target.update_capture(image, context, rect)      # re-scan "new area": same window, same state
+                return
             pinned = self._pinned_overlay()
             if pinned is not None:                      # pinned: update in place, keep position and size
-                pinned.update_capture(image, context)
+                pinned.update_capture(image, context, rect)
                 return
             if self.overlay is not None:
                 self.overlay.close()
-            self.overlay = MultiLineOverlay(self.services, rect=rect, image=image, context=context)
-            self.overlay.show()
+            self._show_overlay(MultiLineOverlay(self.services, rect=rect, image=image, context=context))
+
+        def _wire_overlay(self, overlay) -> None:
+            overlay.rescan_requested.connect(self.do_rescan)
+            overlay.export_requested.connect(self.export_scan)
+            overlay.glossary_requested.connect(self.open_glossary_manager)
+
+        # ------------------------------------------------------------ re-scan
+        def do_retranslate(self) -> None:
+            """Tray item and Re-translate hotkey: the same Smart re-scan as the popup's button."""
+            overlay = self.overlay
+            if overlay is not None and (overlay.isVisible() or overlay.capture_rect is not None):
+                overlay.bring_to_front()
+                overlay.request_rescan(MODE_SMART)
+                return
+            if self.last_capture_rect is None:
+                self.tray.showMessage(cfg_mod.APP_NAME, "No capture to re-translate yet. "
+                                                       "Use the capture hotkey first.",
+                                      QSystemTrayIcon.Information, 4000)
+                return
+            qimg = capture_rect(self.last_capture_rect)          # no popup open: grab live, open a new one
+            if qimg is None:
+                self.tray.showMessage(cfg_mod.APP_NAME, "Could not re-capture the last area.",
+                                      QSystemTrayIcon.Warning, 4000)
+                return
+            self._show_overlay(MultiLineOverlay(self.services, rect=self.last_capture_rect,
+                                                image=qimage_to_pil(qimg), context=self.last_capture_context))
+
+        def _wait_until_hidden(self, widget, timeout_ms: int = 400) -> None:
+            """Replace the old fixed 120 ms sleep: wait until the window is really hidden, then let
+            the compositor present two frames (DwmFlush) so neither the popup nor its shadow is grabbed."""
+            deadline = time.monotonic() + timeout_ms / 1000.0
+            while widget.isVisible() and time.monotonic() < deadline:
+                self.app.processEvents()
+                time.sleep(0.01)
+            zorder.dwm_flush()
+            self.app.processEvents()
+            zorder.dwm_flush()
+
+        def do_rescan(self, mode: str = MODE_SMART) -> None:
+            """The popup asked for a re-scan; the window is updated IN PLACE (position, size, language,
+            domain lock and pin state are kept)."""
+            overlay = self.overlay
+            if overlay is None or overlay.capture_rect is None:
+                return
+            if mode == MODE_NEW_AREA:
+                self.request_snip(in_place=overlay)
+                return
+            rect = overlay.capture_rect
+            excluded = hidden = False
+            if overlay.isVisible():
+                # Windows 10 2004+: keep the popup on screen but invisible to the grab (no flicker);
+                # otherwise hide it and wait for the compositor.
+                excluded = zorder.exclude_from_capture(overlay, True)
+                if excluded:
+                    zorder.dwm_flush()
+                else:
+                    overlay.hide()
+                    hidden = True
+                    self._wait_until_hidden(overlay)
+            try:
+                qimg = capture_rect(rect)
+            finally:
+                if excluded:
+                    zorder.exclude_from_capture(overlay, False)
+                if hidden:
+                    overlay.bring_to_front()
+            if qimg is None:
+                overlay.show_status("Could not re-capture the area", error=True)
+                return
+            image = qimage_to_pil(qimg)
+            log.debug("re-scan %s: rect=%s grab=%s excluded=%s", mode, rect, image.size, excluded)
+            overlay.rescan_live(image, MODE_LIVE if mode == MODE_LIVE else MODE_SMART)
+
+        def do_translate_clipboard(self) -> None:
+            """Translate the text currently on the clipboard."""
+            text = QApplication.clipboard().text().strip()
+            if not text:
+                self.tray.showMessage(cfg_mod.APP_NAME, "The clipboard has no text to translate.",
+                                      QSystemTrayIcon.Information, 4000)
+                return
+            texts = [line for line in text.splitlines() if line.strip()]
+            if self.overlay is not None:
+                self.overlay.close()
+            self._show_overlay(MultiLineOverlay(self.services, texts=texts))
+
+        # ------------------------------------------------------ manager windows
+        def _manager(self, mode: str):
+            """The single Glossary / Database window (created on first use, then reused)."""
+            attr = "glossary_window" if mode == "glossary" else "database_window"
+            window = getattr(self, attr)
+            if window is None:
+                store = self.glossary if mode == "glossary" else self.database
+                window = GlossaryManagerWindow(store, self.config, None, mode=mode,
+                                               database=self.database if mode == "glossary" else None,
+                                               speech=self.services.speech)
+                window.restore_geometry()
+                setattr(self, attr, window)
+            return window
+
+        def open_glossary_manager(self) -> None:
+            """The user's Glossary: only entries stored with Save. Already open: raise and activate it."""
+            window = self._manager("glossary")
+            window.setWindowState(window.windowState() & ~Qt.WindowMinimized)
+            window.bring_to_front()
+
+        def open_database_manager(self) -> None:
+            """The bundled Database (database.json) in the same manager UI."""
+            window = self._manager("database")
+            window.setWindowState(window.windowState() & ~Qt.WindowMinimized)
+            window.bring_to_front()
+
+        # ---------------------------------------------------------------- tray
+        def _on_tray_activated(self, reason) -> None:
+            """Left click -> Glossary Manager; double click -> start a capture."""
+            if reason == QSystemTrayIcon.Trigger:
+                self._tray_click_timer.start(QApplication.doubleClickInterval() + 30)
+            elif reason == QSystemTrayIcon.DoubleClick:
+                self._tray_click_timer.stop()
+                self.request_snip()
+
+        def _show_error_notice(self) -> None:
+            self.tray.showMessage(cfg_mod.APP_NAME, "Something went wrong - details in app.log",
+                                  QSystemTrayIcon.Warning, 6000)
+
+        # --------------------------------------------------------------- export
+        def export_scan(self, payload) -> None:
+            """Write what the popup scanned (rows come from the popup, never from a database)."""
+            overlay = self.overlay
+            kind = payload["kind"]
+            filters = {"csv": "Anki / Quizlet CSV (*.csv)", "md": "Markdown (*.md)", "json": "JSON (*.json)"}
+            path, _ = QFileDialog.getSaveFileName(overlay, "Export what was scanned", payload["file_name"],
+                                                  filters[kind])
+            if not path:
+                return
+            try:
+                if kind == "csv":
+                    exporter.export_anki_csv(payload["rows"], path)
+                elif kind == "md":
+                    exporter.export_markdown_notes(payload["rows"], path)
+                else:
+                    exporter.export_scan_json(payload["records"], path)
+            except Exception as exc:  # noqa: BLE001
+                log.exception("scan export failed")
+                if overlay is not None:
+                    overlay.show_status(f"Export failed: {exc}", error=True)
+                self.tray.showMessage(cfg_mod.APP_NAME, f"Export failed: {exc}", QSystemTrayIcon.Warning, 6000)
+                return
+            message = f"Exported {len(payload['rows'])} rows to {path}"
+            if overlay is not None:
+                overlay.show_status(message, ms=6000)        # primary feedback: inline (balloons can be hidden)
+            self.tray.showMessage(cfg_mod.APP_NAME, message, QSystemTrayIcon.Information, 4000)
+            self.telemetry.emit("feature_events", {"feature": "glossary_export", "detail": kind})
+
+        def export_glossary(self) -> None:
+            """Tray: export the user's GLOSSARY (never the Database): all pairs, or one src -> tgt pair."""
+            pairs = exporter.glossary_pairs(self.glossary)
+            if not pairs:
+                QMessageBox.information(None, cfg_mod.APP_NAME,
+                                        "The Glossary is empty. Press Save in the popup to add entries.")
+                return
+            total = len(self.glossary)
+            labels = [f"All pairs ({total} entries, with Source_Lang / Target_Lang columns)"]
+            labels += [f"{src} \u2192 {tgt}  ({n})" for src, tgt, n in pairs]
+            choice, ok = QInputDialog.getItem(None, "Export Glossary", "Language pair:", labels, 0, False)
+            if not ok:
+                return
+            index = labels.index(choice)
+            pair = None if index == 0 else (pairs[index - 1][0], pairs[index - 1][1])
+            default = "glossary_all_pairs.csv" if pair is None else f"glossary_{pair[0]}_{pair[1]}.csv"
+            flt = "CSV (*.csv)" if pair is None else "Anki CSV (*.csv);;Markdown (*.md)"
+            path, _ = QFileDialog.getSaveFileName(None, "Export Glossary", default, flt)
+            if not path:
+                return
+            try:
+                if pair is not None and path.lower().endswith(".md"):
+                    exporter.export_markdown_notes(self.glossary, path, source_lang=pair[0], target_lang=pair[1])
+                    fmt = "md"
+                else:
+                    exporter.export_glossary_csv(self.glossary, path, pair)
+                    fmt = "csv"
+                self.tray.showMessage(cfg_mod.APP_NAME, f"Glossary exported to {path}",
+                                      QSystemTrayIcon.Information, 4000)
+                self.telemetry.emit("feature_events", {"feature": "glossary_export", "detail": fmt})
+            except Exception as exc:  # noqa: BLE001
+                log.exception("glossary export failed")
+                self.tray.showMessage(cfg_mod.APP_NAME, f"Export failed: {exc}", QSystemTrayIcon.Warning, 6000)
 
         def open_history(self) -> None:
             pinned = self._pinned_overlay()
@@ -217,16 +556,22 @@ def build_app():
                 return
             if self.overlay is not None:
                 self.overlay.close()
-            self.overlay = MultiLineOverlay(self.services, start_in_history=True)
-            self.overlay.show()
+            self._show_overlay(MultiLineOverlay(self.services, start_in_history=True))
 
-        def open_glossary(self) -> None:
-            if self.glossary.path and self.glossary.path.exists():
-                QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.glossary.path)))
+        def open_database_file(self) -> None:
+            if self.database.path and self.database.path.exists():
+                QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.database.path)))
 
         def shutdown(self) -> None:
             self.unregister_hotkey()
-            self.services.pool.waitForDone(2000)
+            self.services.speech.stop()             # silence speech first: no lingering child process
+            self.services.pool.waitForDone(1000)
+            try:
+                duration = int(time.monotonic() - self._session_start)
+                self.telemetry.emit("session_events", {"event": "stop", "duration_s": duration})
+            finally:
+                self.telemetry.stop(timeout=1.0)    # bounded: offline never delays exit by more than 1 s
+                self.session_guard.end()            # reached only on a clean exit
 
     def replace_existing_instance(app: QApplication):
         """Ask a running instance to quit so that only one tray icon / hotkey exists."""

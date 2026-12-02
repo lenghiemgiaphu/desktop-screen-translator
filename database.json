@@ -2,14 +2,14 @@
   "UI_001": {
     "en": "task manager",
     "zh": "任务管理器",
-    "pinyin": "rèn wu guǎn lǐ qì",
+    "pinyin": "rèn wù guǎn lǐ qì",
     "vi": "Trình quản lý tác vụ",
     "context": "browser"
   },
   "UI_002": {
     "en": "New tab",
     "zh": "打开新的标签页",
-    "pinyin": "Dǎkāi xīn de biāoqiān yè",
+    "pinyin": "dǎ kāi xīn de biāo qiān yè",
     "vi": "Thẻ mới",
     "context": "browser"
   },
@@ -44,7 +44,7 @@
   "UI_007": {
     "en": "Downloads",
     "zh": "下载内容",
-    "pinyin": "Xiàzài nèiróng",
+    "pinyin": "xià zài nèi róng",
     "vi": "Tệp đã tải xuống",
     "context": "global"
   },
@@ -173,11 +173,6 @@
   "UI_029": {
     "en": "File",
     "vi": "Tệp tin",
-    "context": "global"
-  },
-  "UI_030": {
-    "en": "Save",
-    "vi": "Lưu",
     "context": "global"
   },
   "UI_031": {

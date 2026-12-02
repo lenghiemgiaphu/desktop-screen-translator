@@ -139,19 +139,27 @@ def stem_spacing(left: str, right: str) -> Optional[bool]:
     return None
 
 
-def pinyin_side(raw: str, translated: str, pinyin: str) -> Optional[str]:
-    """Which text a Pinyin line annotates: ``"source"``, ``"translation"`` or ``None``.
+def chinese_side(raw: str, translated: str) -> Optional[str]:
+    """Which side of a card is Chinese: ``"source"``, ``"translation"`` or ``None``.
 
-    Pinyin belongs under the Chinese side of a card: the source when the captured
-    text is Chinese, otherwise the translation when *that* is Chinese.
+    The source wins when the captured text is Chinese, otherwise the translation
+    when *that* is Chinese.
     """
-    if not pinyin:
-        return None
     if has_han(raw):
         return "source"
     if has_han(translated):
         return "translation"
     return None
+
+
+def pinyin_side(raw: str, translated: str, pinyin: str) -> Optional[str]:
+    """Which text a Pinyin line annotates: ``"source"``, ``"translation"`` or ``None``.
+
+    Pinyin belongs under the Chinese side of a card (see :func:`chinese_side`).
+    """
+    if not pinyin:
+        return None
+    return chinese_side(raw, translated)
 
 
 @dataclass(frozen=True)
@@ -203,6 +211,34 @@ def decompose_ui_text(text: str) -> UiText:
         ellipsis = "\u2026"
         work = work[:m.start()]
     return UiText(core=work.rstrip(" .\u00b7").strip(), ellipsis=ellipsis, shortcut=shortcut)
+
+
+_PAREN_SHORTCUT_RE = re.compile(r"\s*\(([^()]+)\)\s*$")
+SENTENCE_MIN_WORDS = 4      # from this many words on, a trailing period is part of the text
+
+
+def clean_for_glossary(text: str) -> str:
+    """The storable form of one side of a saved pair.
+
+    Always removes a trailing keyboard shortcut (also in the ``"Mở…  (Ctrl+O)"`` form the
+    Local-DB path renders) and a trailing ellipsis. A trailing period is removed only when the
+    text has three words or fewer (a UI label such as ``"Print."``); a full sentence keeps it.
+    """
+    work = (text or "").strip()
+    m = _PAREN_SHORTCUT_RE.search(work)
+    if m and is_shortcut(m.group(1)):
+        work = work[:m.start()]
+    work = collapse_ws(clean_cjk_spaces(nfkc(work)))
+    m = _SHORTCUT_RE.search(work)
+    if m:
+        work = work[:m.start()]
+    m = _ELLIPSIS_RE.search(work)
+    if m:                                           # "Print..." -> "Print"
+        return work[:m.start()].rstrip(" .\u00b7").strip()
+    stripped = work.rstrip(" .\u00b7").strip()
+    if work.rstrip().endswith(".") and len(stripped.split()) >= SENTENCE_MIN_WORDS:
+        return stripped + "."                       # "This is a sentence." stays as written
+    return stripped
 
 
 def normalize_for_match(text: str) -> str:

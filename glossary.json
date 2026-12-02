@@ -1,0 +1,53 @@
+{
+  "GL_0001": {
+    "en": "Passwords and autofill",
+    "vi": "Mật khẩu và tự động điền",
+    "context": "browser",
+    "src_lang": "en",
+    "created": "2026-12-01T13:57:03",
+    "updated": "2026-12-01T13:58:35",
+    "origin": "scan",
+    "app": "chrome.exe",
+    "uses": 2,
+    "starred": false
+  },
+  "GL_0002": {
+    "en": "Bookmarks and lists",
+    "vi": "Dấu trang và danh sách",
+    "context": "browser",
+    "src_lang": "en",
+    "created": "2026-12-01T13:57:16",
+    "updated": "2026-12-01T13:57:16",
+    "origin": "scan",
+    "app": "chrome.exe",
+    "uses": 2,
+    "note": "",
+    "starred": false
+  },
+  "GL_0003": {
+    "en": "History",
+    "vi": "Lịch sử",
+    "context": "browser",
+    "src_lang": "en",
+    "created": "2026-12-01T13:57:51",
+    "updated": "2026-12-01T13:57:51",
+    "origin": "scan",
+    "app": "chrome.exe",
+    "uses": 2,
+    "note": "",
+    "starred": false
+  },
+  "GL_0004": {
+    "en": "Downloads",
+    "vi": "Tệp đã tải xuống",
+    "context": "browser",
+    "src_lang": "en",
+    "created": "2026-12-01T13:57:51",
+    "updated": "2026-12-01T13:57:51",
+    "origin": "scan",
+    "app": "chrome.exe",
+    "uses": 2,
+    "note": "",
+    "starred": false
+  }
+}

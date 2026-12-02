@@ -52,6 +52,7 @@ DEFAULT_PSMS = (6, 7, 11)          # superset; the engine picks two of them per 
 
 MIN_WEAK_LINE_ALNUM = 4            # a low-confidence line must spell at least this many characters
 SPACE_GAP_RATIO = 0.3              # gap < 0.3 x average glyph width => no space between tokens
+OCR_TIMEOUT_S = 30                 # a hung tesseract.exe must not block a worker thread forever
 FAST_PATH_CONF = 88.0              # first pass at least this confident => skip the other passes
 
 # layout-grouping tunables (all relative to the median line height)
@@ -731,7 +732,7 @@ class OcrEngine:
     # one OCR pass -----------------------------------------------------------
     def _run_pass(self, image: Image.Image, psm: int) -> Tuple[int, List[OcrWord]]:
         data = pytesseract.image_to_data(image, lang=self.lang, config=f"--psm {psm}",
-                                         output_type=Output.DICT)
+                                         output_type=Output.DICT, timeout=OCR_TIMEOUT_S)
         return psm, words_from_tesseract_data(data, self.keep_conf)
 
     def _run_passes(self, image: Image.Image, psms: Sequence[int]) -> List[Tuple[int, List[OcrWord]]]:

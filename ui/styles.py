@@ -250,6 +250,23 @@ QPushButton#DangerBtn:hover { background-color: $danger_hover_bg; }
 QPushButton#CloseBtn { background-color: transparent; color: $close_text; border: none; border-radius: 5px;
                        font-size: 11pt; font-weight: bold; }
 QPushButton#CloseBtn:hover { background-color: $close_hover_bg; color: $close_hover_text; }
+QPushButton#HeaderBtn:disabled { background-color: transparent; color: $text_hint; border: 1px solid $btn_border; }
+QPushButton#SplitArrow { background-color: $btn_bg; color: $btn_text; border: 1px solid $btn_border; border-left: none;
+                         border-top-left-radius: 0; border-bottom-left-radius: 0; border-top-right-radius: 5px;
+                         border-bottom-right-radius: 5px; padding: 3px 4px; font-size: 7pt; }
+QPushButton#SplitArrow:hover { background-color: $btn_hover_bg; color: $btn_hover_text; }
+QPushButton#SplitArrow:disabled { background-color: transparent; color: $text_hint; }
+QPushButton#SaveAllBtn { background-color: $accent; color: $accent_text; border: 1px solid $accent; border-radius: 5px;
+                         padding: 3px 12px; font-family: "Segoe UI"; font-size: 8.5pt; font-weight: 600; }
+QPushButton#SaveAllBtn:hover { background-color: $accent_hover; border-color: $accent_hover; }
+QPushButton#SaveAllBtn:disabled { background-color: transparent; color: $text_hint; border: 1px solid $btn_border; }
+QLabel#StatusLine { color: $text_hint; font-family: "Segoe UI"; font-size: 8pt; padding: 0 2px; }
+QLabel#StatusLine[kind="error"] { color: $text_warn; }
+QLabel#GripGlyph { color: $text_hint; font-family: "Segoe UI"; font-size: 9pt; }
+QMenu { background-color: $popup_bg; color: $popup_text; border: 1px solid $popup_border; padding: 3px; }
+QMenu::item { padding: 4px 18px; border-radius: 4px; }
+QMenu::item:selected { background-color: $popup_select_bg; color: $popup_text; }
+QMenu::item:disabled { color: $text_hint; }
 QScrollArea { border: none; background: transparent; }
 QScrollBar:vertical { background: transparent; width: 6px; margin: 2px 0; }
 QScrollBar::handle:vertical { background: $scrollbar; border-radius: 3px; min-height: 20px; }
@@ -276,15 +293,35 @@ QPushButton#CopyTransBtn { background-color: $copy_trans_bg; color: $copy_trans_
 QPushButton#CopyTransBtn:hover { background-color: $copy_trans_hover_bg; color: $copy_trans_hover_text; }
 QPushButton#CopyTransBtn:disabled { background-color: $copy_trans_off_bg; color: $copy_trans_off_text;
                                     border-color: $copy_trans_off_border; }
+QPushButton#SpeakRawBtn { background-color: $copy_raw_bg; color: $copy_raw_text; border: 1px solid $copy_raw_border;
+                          border-radius: 4px; font-family: "Segoe UI Emoji", "Segoe UI"; font-size: 9pt; }
+QPushButton#SpeakRawBtn:hover { background-color: $copy_raw_hover_bg; color: $copy_raw_hover_text; }
+QPushButton#SpeakRawBtn:disabled { background-color: $copy_trans_off_bg; color: $copy_trans_off_text;
+                                   border-color: $copy_trans_off_border; }
+QPushButton#SpeakTransBtn { background-color: $copy_trans_bg; color: $copy_trans_text; border: 1px solid $copy_trans_border;
+                            border-radius: 4px; font-family: "Segoe UI Emoji", "Segoe UI"; font-size: 9pt; }
+QPushButton#SpeakTransBtn:hover { background-color: $copy_trans_hover_bg; color: $copy_trans_hover_text; }
+QPushButton#SpeakTransBtn:disabled { background-color: $copy_trans_off_bg; color: $copy_trans_off_text;
+                                     border-color: $copy_trans_off_border; }
 QPushButton#SaveBtn { background-color: $teal_bg; color: $teal; border: 1px solid $teal_border; border-radius: 4px;
                       font-family: "Segoe UI"; font-size: 8pt; font-weight: 600; padding: 0 8px; }
 QPushButton#SaveBtn:hover { background-color: $teal_hover_bg; }
 """
 
 _DIALOG = """
-QDialog { background-color: $container_bg; }
+QDialog, QWidget#ManagerWindow { background-color: $container_bg; }
 QToolTip { background-color: $popup_bg; color: $popup_text; border: 1px solid $popup_border; padding: 3px 6px; }
 QLabel { color: $text_source; font-family: "Segoe UI"; font-size: 9pt; }
+QCheckBox { color: $text_source; font-family: "Segoe UI"; font-size: 9pt; }
+QListWidget { background-color: $card_bg; color: $text_source; border: 1px solid $card_border; border-radius: 6px;
+              selection-background-color: $accent; selection-color: $accent_text; outline: none; }
+QMenu { background-color: $popup_bg; color: $popup_text; border: 1px solid $popup_border; padding: 3px; }
+QMenu::item { padding: 4px 18px; border-radius: 4px; }
+QMenu::item:selected { background-color: $popup_select_bg; color: $popup_text; }
+QMenu::item:disabled { color: $text_hint; }
+QPushButton:disabled { background-color: transparent; color: $text_hint; border: 1px solid $btn_border; }
+QPushButton#PinBtn { padding: 5px 9px; }
+QPushButton#PinBtn[active="true"] { background-color: $accent; border-color: $accent; color: $accent_text; }
 QLabel#Section { color: $text_header; font-size: 8.5pt; font-weight: 600; }
 QLabel#Status { color: $text_hint; font-size: 8.5pt; }
 QLineEdit { background-color: $input_bg; color: $input_text; border: 1px solid $input_border; border-radius: 5px;
@@ -305,6 +342,39 @@ QPushButton:default:hover { background-color: $accent_hover; border-color: $acce
 """
 
 
+_GLOSSARY = """
+QDialog { background-color: $container_bg; }
+QToolTip { background-color: $popup_bg; color: $popup_text; border: 1px solid $popup_border; padding: 3px 6px; }
+QLabel { color: $text_source; font-family: "Segoe UI"; font-size: 9pt; }
+QLabel#Section { color: $text_header; font-size: 8.5pt; font-weight: 600; }
+QLabel#Status { color: $text_hint; font-size: 8.5pt; }
+QTableWidget { background-color: $card_bg; color: $text_source; border: 1px solid $card_border; border-radius: 6px;
+               gridline-color: $divider; selection-background-color: $accent; selection-color: $accent_text;
+               alternate-background-color: $card_hover_bg; }
+QTableWidget::item { padding: 4px 6px; border: none; }
+QTableWidget::item:selected { background-color: $accent; color: $accent_text; }
+QHeaderView::section { background-color: $card_bg; color: $text_meta; border: none;
+                        border-bottom: 1px solid $divider; padding: 6px 8px; font-weight: 600; }
+QComboBox, QLineEdit { background-color: $input_bg; color: $input_text; border: 1px solid $input_border;
+                       border-radius: 5px; padding: 5px 8px; font-family: "Segoe UI"; font-size: 9pt; }
+QComboBox:hover, QComboBox:focus, QLineEdit:focus { border-color: $input_focus; }
+QComboBox::drop-down { border: none; width: 20px; }
+QComboBox QAbstractItemView { background-color: $popup_bg; color: $popup_text; border: 1px solid $popup_border;
+                              selection-background-color: $popup_select_bg; selection-color: $popup_text; outline: none; }
+QPushButton { background-color: $btn_bg; color: $btn_text; border: 1px solid $btn_border; border-radius: 5px;
+              padding: 5px 14px; }
+QPushButton:hover { background-color: $btn_hover_bg; color: $btn_hover_text; }
+QPushButton:default { background-color: $accent; border-color: $accent; color: $accent_text; }
+QPushButton:default:hover { background-color: $accent_hover; border-color: $accent_hover; }
+QPushButton#DangerBtn { background-color: $danger_bg; color: $danger_text; border: 1px solid $danger_border;
+                        border-radius: 5px; padding: 5px 14px; }
+QPushButton#DangerBtn:hover { background-color: $danger_hover_bg; }
+QScrollBar:vertical { background: transparent; width: 6px; margin: 2px 0; }
+QScrollBar::handle:vertical { background: $scrollbar; border-radius: 3px; min-height: 20px; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0px; }
+"""
+
+
 def overlay_qss(theme: str = DEFAULT_THEME) -> str:
     """Style sheet of the translation overlay window (container, header, controls)."""
     return _render(_OVERLAY, theme)
@@ -318,6 +388,11 @@ def card_qss(theme: str = DEFAULT_THEME) -> str:
 def dialog_qss(theme: str = DEFAULT_THEME) -> str:
     """Style sheet of the settings dialog."""
     return _render(_DIALOG, theme)
+
+
+def glossary_qss(theme: str = DEFAULT_THEME) -> str:
+    """Style sheet of the glossary manager dialog."""
+    return _render(_GLOSSARY, theme)
 
 
 def copied_qss(theme: str = DEFAULT_THEME) -> str:

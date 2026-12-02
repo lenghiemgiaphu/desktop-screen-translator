@@ -1,13 +1,15 @@
 """Theme engine (ui/styles.py is Qt-free) and the ``theme`` config key."""
 import json
 import tempfile
+import re
 import unittest
 from pathlib import Path
 
 import config as cfg
 from ui import styles
 from ui.styles import (ACADEMIC_LIGHT, BADGE_KINDS, CONTRAST_PAIRS, STUDIO_DARK, THEMES, WCAG_AA, badge_qss,
-                       card_qss, contrast_ratio, copied_qss, dialog_qss, overlay_qss, palette, saved_qss)
+                       card_qss, contrast_ratio, copied_qss, dialog_qss, glossary_qss, overlay_qss, palette,
+                       saved_qss)
 
 LIGHT, DARK = cfg.THEME_ACADEMIC_LIGHT, cfg.THEME_STUDIO_DARK
 
@@ -123,7 +125,7 @@ class AcademicDaylightSpecTests(unittest.TestCase):
 class StylesheetGenerationTests(unittest.TestCase):
     def test_every_function_renders_for_every_theme_without_leftover_placeholders(self):
         for theme in THEMES:
-            for fn in (overlay_qss, card_qss, dialog_qss, copied_qss, saved_qss):
+            for fn in (overlay_qss, card_qss, dialog_qss, glossary_qss, copied_qss, saved_qss):
                 out = fn(theme)
                 self.assertTrue(out.strip(), (fn.__name__, theme))
                 self.assertNotIn("$", out, (fn.__name__, theme))
@@ -131,9 +133,13 @@ class StylesheetGenerationTests(unittest.TestCase):
                 self.assertNotIn("$", badge_qss(kind, theme))
 
     def test_themes_produce_different_output(self):
-        for fn in (overlay_qss, card_qss, dialog_qss, copied_qss, saved_qss):
+        for fn in (overlay_qss, card_qss, dialog_qss, glossary_qss, copied_qss, saved_qss):
             self.assertNotEqual(fn(LIGHT), fn(DARK), fn.__name__)
         self.assertNotEqual(badge_qss("google", LIGHT), badge_qss("google", DARK))
+
+    def test_glossary_qss_unknown_theme_falls_back_to_the_default(self):
+        self.assertEqual(glossary_qss("nope"), glossary_qss(cfg.DEFAULT_THEME))
+        self.assertEqual(glossary_qss(), glossary_qss(cfg.DEFAULT_THEME))
 
     def test_studio_dark_keeps_the_original_look(self):
         self.assertIn("QWidget#MainContainer { background-color: #1D1E23; border: 1px solid #3A3D47;", overlay_qss(DARK))
@@ -202,6 +208,51 @@ class WcagContrastTests(unittest.TestCase):
         for fg, bg in CONTRAST_PAIRS:
             self.assertIn(fg, tokens)
             self.assertIn(bg, tokens)
+
+
+class SpeakButtonStyleTests(unittest.TestCase):
+    """The 🔊 buttons are styled only through the Copy-button tokens, so both themes keep their audit."""
+
+    RULE = r"QPushButton#%s(?::hover|:disabled)? \{[^}]*\}"
+
+    def rules(self, theme, name):
+        return re.findall(self.RULE % name, card_qss(theme))
+
+    def test_selectors_exist_for_every_state_in_both_themes(self):
+        for theme in THEMES:
+            for name in ("SpeakRawBtn", "SpeakTransBtn"):
+                self.assertEqual(len(self.rules(theme, name)), 3, (theme, name))      # normal, hover, disabled
+
+    def test_colours_come_only_from_palette_tokens(self):
+        for theme, palette_ in THEMES.items():
+            allowed = {v.upper() for v in palette_.tokens().values() if isinstance(v, str) and v.startswith("#")}
+            for name in ("SpeakRawBtn", "SpeakTransBtn"):
+                for rule in self.rules(theme, name):
+                    for colour in re.findall(r"#[0-9A-Fa-f]{6}\b", rule):
+                        self.assertIn(colour.upper(), allowed, f"{theme} {name}: {colour}")
+
+    def test_speak_buttons_match_the_copy_buttons(self):
+        for theme, palette_ in THEMES.items():
+            t = palette_.tokens()
+            raw = " ".join(self.rules(theme, "SpeakRawBtn"))
+            trans = " ".join(self.rules(theme, "SpeakTransBtn"))
+            for token in ("copy_raw_bg", "copy_raw_text", "copy_raw_border", "copy_raw_hover_bg", "copy_raw_hover_text"):
+                self.assertIn(t[token], raw, (theme, token))
+            for token in ("copy_trans_bg", "copy_trans_text", "copy_trans_hover_bg", "copy_trans_hover_text"):
+                self.assertIn(t[token], trans, (theme, token))
+
+    def test_every_speak_state_meets_wcag_aa_in_both_themes(self):
+        pairs = (("copy_raw_text", "copy_raw_bg"), ("copy_raw_hover_text", "copy_raw_hover_bg"),
+                 ("copy_trans_text", "copy_trans_bg"), ("copy_trans_hover_text", "copy_trans_hover_bg"))
+        for theme, palette_ in THEMES.items():
+            t = palette_.tokens()
+            for fg, bg in pairs:
+                self.assertGreaterEqual(contrast_ratio(t[fg], t[bg]), WCAG_AA, f"{theme}: {fg} on {bg}")
+
+    def test_overlay_module_still_has_no_hard_coded_hex(self):
+        from pathlib import Path
+        source = (Path(__file__).resolve().parent.parent / "ui" / "overlay.py").read_text(encoding="utf-8")
+        self.assertNotRegex(source, r"#[0-9a-fA-F]{6}\b")
 
 
 if __name__ == "__main__":

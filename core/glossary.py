@@ -1,38 +1,164 @@
-"""Context-weighted fuzzy glossary backed by ``database.json``.
+"""Context-weighted fuzzy glossary stores (``database.json`` and ``glossary.json``).
 
-* 100 % backward compatible: entries without a ``"context"`` field behave as
-  before (neutral, valid everywhere).
-* An entry may carry ``"context": "ide"`` (or a list such as
-  ``["browser", "ide"]``). When the active application's domain matches, the
-  fuzzy score gets a **+10** boost (capped at 100); when it conflicts, the
-  score gets a **-10** penalty.
-* A boost never creates a match on its own: an entry must reach the similarity
-  threshold on text alone (``base_score >= threshold``). The boost only
-  re-ranks candidates; the penalty can reject a borderline match.
+Two stores share this class, told apart by ``kind``:
+
+* ``"database"`` -- the bundled / seed data (``database.json``). Read-mostly; edited only
+  through the Database Manager. IDs are ``UI_001``...
+* ``"glossary"`` -- what the user stored with *Save* (``glossary.json``). IDs are
+  ``GL_0001``... and every entry carries metadata (``created``, ``origin``, ``uses``...).
+
+Behaviour that is common to both:
+
+* 100 % backward compatible: entries without a ``"context"`` field behave as before
+  (neutral, valid everywhere) and entries without metadata keep loading as they are.
+* An entry may carry ``"context": "ide"`` (or a list such as ``["browser", "ide"]``). When
+  the active application's domain matches, the fuzzy score gets a **+10** boost (capped at
+  100); when it conflicts, the score gets a **-10** penalty.
+* A boost never creates a match on its own: an entry must reach the similarity threshold on
+  text alone (``base_score >= threshold``). The boost only re-ranks candidates; the penalty
+  can reject a borderline match.
+
+The schema rules (which keys are metadata and which are languages) live **only** here:
+``NON_LANGUAGE_KEYS``, :func:`entry_languages` and :func:`entry_pair`.
 """
 from __future__ import annotations
 
+import copy
 import json
 import logging
 import os
 import re
+import shutil
 import tempfile
 import threading
-from dataclasses import dataclass, field
+from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
-from typing import Dict, FrozenSet, List, Optional, Tuple
+from typing import Callable, Dict, FrozenSet, Iterable, List, NamedTuple, Optional, Sequence, Tuple, Union
 
 from .context_detector import GENERAL, GLOBAL_CONTEXT
-from .text_utils import has_han, normalize_for_match
+from .langguess import UNDETERMINED
+from .text_utils import has_han, is_shortcut, normalize_for_match
 
 log = logging.getLogger(__name__)
 
 CONTEXT_BOOST = 10
 CONTEXT_PENALTY = 10
 DEFAULT_THRESHOLD = 80
-_RESERVED_KEYS = {"pinyin", "context"}
+
+# ----------------------------------------------------------------- store kinds
+KIND_DATABASE = "database"
+KIND_GLOSSARY = "glossary"
+STORE_KINDS = (KIND_DATABASE, KIND_GLOSSARY)
+# D1: the user's Glossary is consulted before the bundled Database; on an equal score the
+# earlier store wins. (Named constant so the decision can be changed in one place.)
+LOOKUP_ORDER = (KIND_GLOSSARY, KIND_DATABASE)
+# entry id prefix and zero-padding per store
+ID_FORMAT = {KIND_DATABASE: ("UI_", 3), KIND_GLOSSARY: ("GL_", 4)}
+BACKUP_COUNT = 3                       # <file>.bak1 .. <file>.bak3
+
+# ------------------------------------------------------------------ the schema
+# Every string field of an entry that is NOT in this set (and looks like a language code) is a
+# language. Adding a metadata field therefore means adding it here, nowhere else.
+NON_LANGUAGE_KEYS = frozenset({"pinyin", "context", "src_lang", "created", "updated", "origin",
+                               "app", "note", "tags", "starred", "uses"})
+_LANG_CODE_RE = re.compile(r"^[a-z]{2,3}(-[A-Za-z]+)?$")
+_TEXT_META_KEYS = frozenset({"pinyin", "src_lang", "created", "updated", "origin", "app", "note"})
 
 
+def is_language_key(key) -> bool:
+    """True when ``key`` is a language code (``en``, ``zh``, ``zh-CN``) and not metadata."""
+    return isinstance(key, str) and key not in NON_LANGUAGE_KEYS and bool(_LANG_CODE_RE.match(key))
+
+
+def entry_languages(entry) -> Dict[str, str]:
+    """``{language code: text}`` of an entry, in file order; blank and non-string values dropped."""
+    if not isinstance(entry, dict):
+        return {}
+    return {k: v.strip() for k, v in entry.items()
+            if is_language_key(k) and isinstance(v, str) and v.strip()}
+
+
+def entry_pinyin(entry) -> str:
+    value = entry.get("pinyin", "") if isinstance(entry, dict) else ""
+    return value if isinstance(value, str) else ""
+
+
+def entry_pair(entry, prefer_target: Optional[str] = None) -> Tuple[str, str, str, str]:
+    """``(src_lang, src_text, tgt_lang, tgt_text)`` for display and export.
+
+    The source language is the entry's ``src_lang`` when present, else the first language key
+    in file order (which is how new entries are written). ``prefer_target`` selects the
+    translation shown; when the entry has no explicit ``src_lang`` and its first language *is*
+    the preferred target, the next language is used as the source instead. Missing parts are
+    empty strings.
+    """
+    langs = entry_languages(entry)
+    if not langs:
+        return "", "", "", ""
+    declared = entry.get("src_lang")
+    if isinstance(declared, str) and declared in langs:
+        src = declared
+    else:
+        src = next(iter(langs))
+        if prefer_target and src == prefer_target and len(langs) > 1:
+            src = next(k for k in langs if k != prefer_target)
+    others = [k for k in langs if k != src]
+    if prefer_target and prefer_target in others:
+        tgt = prefer_target
+    else:
+        tgt = others[0] if others else ""
+    return src, langs[src], tgt, langs.get(tgt, "")
+
+
+def entry_pairs(entry) -> List[Tuple[str, str, str, str]]:
+    """Every ``(src_lang, src_text, tgt_lang, tgt_text)`` of an entry (source = :func:`entry_pair`'s)."""
+    langs = entry_languages(entry)
+    src, src_text, _t, _tt = entry_pair(entry)
+    return [(src, src_text, tgt, text) for tgt, text in langs.items() if tgt != src] if src else []
+
+
+# ------------------------------------------------------------------- contexts
+def parse_contexts(raw) -> FrozenSet[str]:
+    """Normalise an entry's ``context`` value. Empty set means *global*."""
+    if raw is None:
+        return frozenset()
+    values = [raw] if isinstance(raw, str) else list(raw)
+    cleaned = {str(v).strip().lower() for v in values if str(v).strip()}
+    if not cleaned or cleaned & {GLOBAL_CONTEXT, GENERAL}:
+        return frozenset()
+    return frozenset(cleaned)
+
+
+def context_value(raw) -> Union[str, List[str]]:
+    """The value stored in ``"context"``: a lower-case string, a list, or ``"global"``."""
+    if raw is None:
+        return GLOBAL_CONTEXT
+    if isinstance(raw, str):
+        return raw.strip().lower() or GLOBAL_CONTEXT
+    cleaned: List[str] = []
+    for item in raw:
+        value = str(item).strip().lower()
+        if value and value not in cleaned:
+            cleaned.append(value)
+    if not cleaned or set(cleaned) & {GLOBAL_CONTEXT, GENERAL}:
+        return GLOBAL_CONTEXT
+    return cleaned
+
+
+def context_adjustment(entry_contexts: FrozenSet[str], active_domain: Optional[str]) -> int:
+    """+10 when the entry targets the active domain, -10 when it targets others."""
+    if not entry_contexts or not active_domain or active_domain == GENERAL:
+        return 0
+    return CONTEXT_BOOST if active_domain in entry_contexts else -CONTEXT_PENALTY
+
+
+def dedupe_key(source_lang: str, text: str, target_lang: str, context=GLOBAL_CONTEXT) -> tuple:
+    """D4: de-duplication key ``(source_lang, normalised source text, target_lang, context set)``."""
+    return (source_lang, normalize_for_match(text), target_lang, parse_contexts(context))
+
+
+# ------------------------------------------------------------------ similarity
 def indel_ratio(a: str, b: str) -> int:
     """Pure-Python equivalent of ``fuzz.ratio`` (0-100, indel-distance based)."""
     if a == b:
@@ -65,24 +191,7 @@ except ImportError:  # pragma: no cover - depends on the environment
         ratio = indel_ratio
 
 
-def parse_contexts(raw) -> FrozenSet[str]:
-    """Normalise an entry's ``context`` value. Empty set means *global*."""
-    if raw is None:
-        return frozenset()
-    values = [raw] if isinstance(raw, str) else list(raw)
-    cleaned = {str(v).strip().lower() for v in values if str(v).strip()}
-    if not cleaned or cleaned & {GLOBAL_CONTEXT, GENERAL}:
-        return frozenset()
-    return frozenset(cleaned)
-
-
-def context_adjustment(entry_contexts: FrozenSet[str], active_domain: Optional[str]) -> int:
-    """+10 when the entry targets the active domain, -10 when it targets others."""
-    if not entry_contexts or not active_domain or active_domain == GENERAL:
-        return 0
-    return CONTEXT_BOOST if active_domain in entry_contexts else -CONTEXT_PENALTY
-
-
+# --------------------------------------------------------------------- results
 @dataclass(frozen=True)
 class GlossaryMatch:
     translated: str
@@ -93,6 +202,8 @@ class GlossaryMatch:
     contexts: FrozenSet[str] = frozenset()
     context_matched: bool = False
     matched_term: str = ""
+    origin: str = KIND_DATABASE    # which store the match came from ("glossary" | "database")
+    matched_lang: str = ""         # language of the entry's text that matched (= source language)
 
     @property
     def context_label(self) -> str:
@@ -103,10 +214,25 @@ class GlossaryMatch:
         first = sorted(self.contexts)[0]
         return DOMAIN_LABELS.get(first, first.upper())
 
+    @property
+    def origin_label(self) -> str:
+        return "Glossary" if self.origin == KIND_GLOSSARY else "Local DB"
+
     def as_tuple(self) -> Tuple[str, str, str, int]:
         """``(translated_text, source_badge, pinyin, confidence_score)``."""
-        badge = f"Local DB ({self.score}%" + (f" \u2022 {self.context_label})" if self.context_matched else ")")
-        return self.translated, badge, self.pinyin, self.score
+        tail = f" \u2022 {self.context_label})" if self.context_matched else ")"
+        return self.translated, f"{self.origin_label} ({self.score}%{tail}", self.pinyin, self.score
+
+
+class SaveOutcome(NamedTuple):
+    """Result of :meth:`Glossary.save_translation` (unpacks like ``(entry_id, action)``).
+
+    ``action`` is ``"added"`` (new entry), ``"updated"`` (an existing entry gained a target
+    language), ``"overwritten"`` (an existing translation was replaced) or ``"skipped"``
+    (it was already stored and was kept).
+    """
+    entry_id: str
+    action: str
 
 
 @dataclass
@@ -119,15 +245,29 @@ class _Term:
     contexts: FrozenSet[str]
 
 
+def _now() -> str:
+    return datetime.now().replace(microsecond=0).isoformat()
+
+
+# ----------------------------------------------------------------------- store
 class Glossary:
     def __init__(self, path: Optional[os.PathLike] = None, threshold: int = DEFAULT_THRESHOLD,
-                 data: Optional[dict] = None):
+                 data: Optional[dict] = None, kind: str = KIND_DATABASE):
+        if kind not in STORE_KINDS:
+            raise ValueError(f"kind must be one of {STORE_KINDS}, not {kind!r}")
+        self.kind = kind
         self.path = Path(path) if path else None
         self.threshold = threshold
         self._lock = threading.RLock()
         self._raw: Dict[str, dict] = {}
         self._terms: List[_Term] = []
         self._mtime: Optional[float] = None
+        self._changed = False
+        self._listeners: List[Callable[[], None]] = []
+        # "ok" | "unreadable" (transient I/O error) | "corrupt" (not valid JSON). Anything but
+        # "ok" means the in-memory copy is NOT known to contain what is on disk, so save()
+        # must not blindly overwrite the file.
+        self._load_state = "ok"
         if data is not None:
             self._raw = dict(data)
             self._rebuild()
@@ -136,22 +276,42 @@ class Glossary:
 
     # ------------------------------------------------------------------ io
     def reload(self) -> None:
-        raw: Dict[str, dict] = {}
-        mtime = None
-        if self.path and self.path.exists():
-            try:
-                mtime = self.path.stat().st_mtime
-                with open(self.path, "r", encoding="utf-8") as fh:
-                    loaded = json.load(fh)
-                if isinstance(loaded, dict):
-                    raw = loaded
-                else:
-                    log.warning("%s must contain a JSON object; ignoring it", self.path)
-            except (OSError, ValueError) as exc:
-                log.warning("Could not read glossary %s: %s", self.path, exc)
+        """Re-read the JSON file. A missing file is an empty store (and is *not* created here).
+
+        The whole read-then-swap runs under the (re-entrant) lock. Without it a
+        ``save_translation`` from another thread could slip in between the file read and the
+        swap, and the stale copy would later overwrite the new entry on disk (lost update).
+        """
         with self._lock:
+            raw: Dict[str, dict] = {}
+            mtime = None
+            if self.path and self.path.exists():
+                try:
+                    mtime = self.path.stat().st_mtime
+                    with open(self.path, "r", encoding="utf-8") as fh:
+                        loaded = json.load(fh)
+                except OSError as exc:
+                    # A transient read failure (file locked by AV, mid-write) must NOT wipe the
+                    # in-memory entries: the next save() would otherwise persist an empty file.
+                    log.warning("Could not read %s: %s (keeping in-memory copy)", self.path, exc)
+                    if not self._raw:
+                        self._load_state = "unreadable"
+                    return
+                except ValueError as exc:
+                    log.warning("Could not parse %s: %s (keeping in-memory copy)", self.path, exc)
+                    if not self._raw:
+                        self._load_state = "corrupt"
+                    return
+                if not isinstance(loaded, dict):
+                    log.warning("%s must contain a JSON object; keeping the in-memory copy", self.path)
+                    self._mtime = mtime
+                    if not self._raw:
+                        self._load_state = "corrupt"
+                    return
+                raw = loaded
             self._raw = raw
             self._mtime = mtime
+            self._load_state = "ok"
             self._rebuild()
 
     def refresh_if_changed(self) -> bool:
@@ -164,18 +324,78 @@ class Glossary:
             return False
         if mtime != self._mtime:
             self.reload()
+            self._notify()
             return True
         return False
 
-    def save(self) -> None:
+    # ------------------------------------------------------------- listeners
+    def add_listener(self, callback: Callable[[], None]) -> None:
+        """Call ``callback()`` after every successful save / update / delete / reload.
+
+        The callback may run on any thread (the translation worker saves too): a GUI must
+        bridge it to its own thread with a signal. Exceptions in a callback are logged only.
+        """
+        with self._lock:
+            if callback not in self._listeners:
+                self._listeners.append(callback)
+
+    def remove_listener(self, callback: Callable[[], None]) -> None:
+        with self._lock:
+            if callback in self._listeners:
+                self._listeners.remove(callback)
+
+    def _notify(self) -> None:
+        with self._lock:
+            listeners = list(self._listeners)
+        for callback in listeners:
+            try:
+                callback()
+            except Exception:  # noqa: BLE001 - a broken listener must never break saving
+                log.exception("glossary listener failed")
+
+    def _bak(self, n: int) -> Path:
+        return self.path.with_name(f"{self.path.name}.bak{n}")
+
+    def _rotate_backups(self) -> None:
+        """Keep the last ``BACKUP_COUNT`` versions as ``<file>.bak1`` (newest) .. ``.bak3``."""
+        if not self.path or not self.path.exists():
+            return
+        try:
+            for n in range(BACKUP_COUNT, 1, -1):
+                if self._bak(n - 1).exists():
+                    os.replace(self._bak(n - 1), self._bak(n))
+            shutil.copy2(self.path, self._bak(1))
+        except OSError as exc:         # a failed backup must never block saving the entry
+            log.warning("could not rotate backups of %s: %s", self.path, exc)
+
+    def save(self, backup: bool = True) -> None:
+        """Atomically write the store (temp file + ``os.replace``) under the lock.
+
+        The file and its folder are created on the first successful save, never at startup.
+        """
         if not self.path:
             return
         with self._lock:
+            if self._load_state == "unreadable":
+                self.reload()
+            if self._load_state == "unreadable":
+                raise OSError(f"{self.path.name} could not be read; not overwriting it")
+            if self._load_state == "corrupt":
+                aside = self.path.with_name(self.path.name + ".corrupt")
+                try:
+                    os.replace(self.path, aside)       # keep the unreadable file, never destroy it
+                    log.warning("moved unreadable %s to %s", self.path.name, aside.name)
+                except OSError as exc:
+                    raise OSError(f"{self.path.name} is not valid JSON and could not be moved aside: {exc}")
+                self._load_state = "ok"
             payload = json.dumps(self._raw, ensure_ascii=False, indent=2)
+            self.path.parent.mkdir(parents=True, exist_ok=True)
             fd, tmp = tempfile.mkstemp(dir=str(self.path.parent), suffix=".tmp")
             try:
                 with os.fdopen(fd, "w", encoding="utf-8") as fh:
                     fh.write(payload)
+                if backup:
+                    self._rotate_backups()
                 os.replace(tmp, self.path)
             except Exception:
                 if os.path.exists(tmp):
@@ -183,14 +403,37 @@ class Glossary:
                 raise
             self._mtime = self.path.stat().st_mtime
 
+    def _transaction(self, mutate: Callable[[], object]):
+        """Run ``mutate`` and persist when it changed something.
+
+        If saving fails the in-memory change is rolled back, so a card that says "Not saved"
+        really is not in the store; if nothing changed (an idempotent Save) the file is not
+        rewritten and the backups are not rotated.
+        """
+        with self._lock:
+            snapshot = copy.deepcopy(self._raw)
+            self._changed = False
+            try:
+                result = mutate()
+                changed = self._changed
+                if changed:
+                    self._rebuild()
+                    self.save()
+            except Exception:
+                self._raw = snapshot
+                self._rebuild()
+                raise
+        if changed:
+            self._notify()
+        return result
+
     def _rebuild(self) -> None:
         terms: List[_Term] = []
         for entry_id, entry in self._raw.items():
             if not isinstance(entry, dict):
                 continue
-            translations = {k: v for k, v in entry.items()
-                            if isinstance(v, str) and k not in _RESERVED_KEYS and v.strip()}
-            pinyin = entry.get("pinyin", "") if isinstance(entry.get("pinyin", ""), str) else ""
+            translations = entry_languages(entry)
+            pinyin = entry_pinyin(entry)
             contexts = parse_contexts(entry.get("context"))
             for lang, text in translations.items():
                 norm = normalize_for_match(text)
@@ -201,7 +444,163 @@ class Glossary:
     def __len__(self) -> int:
         return len(self._raw)
 
-    # -------------------------------------------------------------- lookup
+    def entries(self) -> List[Tuple[str, dict]]:
+        """Return ``(entry_id, entry)`` pairs in stable insertion order."""
+        with self._lock:
+            return list(self._raw.items())
+
+    # ------------------------------------------------------------------ CRUD
+    def list_entries(self) -> List[Tuple[str, dict]]:
+        """Return a snapshot list of ``(entry_id, entry_dict)`` pairs.
+
+        Thread-safe: acquires the internal lock and returns a shallow copy
+        of each entry dict so callers can iterate without holding the lock.
+        """
+        with self._lock:
+            return [(eid, dict(entry)) for eid, entry in self._raw.items() if isinstance(entry, dict)]
+
+    def get_entry(self, entry_id: str) -> Optional[dict]:
+        with self._lock:
+            entry = self._raw.get(entry_id)
+            return dict(entry) if isinstance(entry, dict) else None
+
+    def update_entry(self, entry_id: str, **fields) -> bool:
+        """Update fields of an existing entry. Returns True if the entry existed.
+
+        * a language code (``en="..."``) sets that translation; an empty string removes it
+          when at least two languages remain;
+        * ``pinyin`` / ``note`` / ``src_lang`` / ``app`` ... accept a string, and an **empty
+          string clears the field**;
+        * ``context`` accepts a string or a list (``["browser", "ide"]``); empty / ``"global"``
+          makes the entry global;
+        * ``starred`` (bool), ``uses`` (int) and ``tags`` (list of str) are typed;
+        * anything else (unknown keys, wrong types) is ignored.
+
+        Thread-safe and atomically persisted; the in-memory entry is rolled back if the save
+        fails.
+        """
+        if not entry_id:
+            return False
+        with self._lock:
+            entry = self._raw.get(entry_id)
+            if not isinstance(entry, dict):
+                return False
+
+            def mutate() -> None:
+                changed = False
+                for key, value in fields.items():
+                    changed = self._apply_field(entry, key, value) or changed
+                if changed:
+                    if self.kind == KIND_GLOSSARY and "updated" not in fields:
+                        entry["updated"] = _now()
+                    self._changed = True
+            self._transaction(mutate)
+            return True
+
+    @staticmethod
+    def _apply_field(entry: dict, key: str, value) -> bool:
+        """Apply one ``update_entry`` field; True when the entry changed."""
+        if key == "context":
+            if value is None:
+                return False
+            new = context_value(value)
+            if parse_contexts(entry.get("context")) == parse_contexts(new) and "context" in entry:
+                return False                              # same meaning: leave the entry untouched
+            entry["context"] = new
+            return True
+        if key in _TEXT_META_KEYS:
+            if not isinstance(value, str):
+                return False
+            value = value.strip()
+            if not value:
+                return entry.pop(key, None) is not None          # clearing removes the key
+            if entry.get(key) == value:
+                return False
+            entry[key] = value
+            return True
+        if key == "starred":
+            if not isinstance(value, bool) or entry.get(key) == value:
+                return False
+            entry[key] = value
+            return True
+        if key == "uses":
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0 or entry.get(key) == value:
+                return False
+            entry[key] = value
+            return True
+        if key == "tags":
+            if not isinstance(value, (list, tuple)):
+                return False
+            tags = [str(t).strip() for t in value if str(t).strip()]
+            if entry.get(key) == tags:
+                return False
+            entry[key] = tags
+            return True
+        if is_language_key(key) and isinstance(value, str):
+            value = value.strip()
+            if value:
+                if entry.get(key) == value:
+                    return False
+                entry[key] = value
+                return True
+            remaining = [k for k in entry_languages(entry) if k != key]
+            if key in entry and len(remaining) >= 2:
+                del entry[key]
+                return True
+        return False
+
+    def delete_entry(self, entry_id: str) -> bool:
+        """Remove an entry by ID. Returns True if the entry existed and was removed.
+
+        Thread-safe and atomically persisted.
+        """
+        return bool(self.delete_many([entry_id])) if entry_id else False
+
+    def delete_many(self, entry_ids: Iterable[str]) -> int:
+        """Remove several entries with a single save. Returns how many existed."""
+        wanted = [i for i in dict.fromkeys(entry_ids) if i]
+        with self._lock:
+            present = [i for i in wanted if i in self._raw]
+            if not present:
+                return 0
+
+            def mutate() -> int:
+                for entry_id in present:
+                    del self._raw[entry_id]
+                self._changed = True
+                return len(present)
+            return self._transaction(mutate)
+
+    def contains(self, source_lang: str, text: str, target_lang: str,
+                 context=GLOBAL_CONTEXT) -> bool:
+        """True when this store already holds that translation (see :func:`dedupe_key`)."""
+        norm = normalize_for_match(text or "")
+        if not norm:
+            return False
+        with self._lock:
+            found = self._find(norm, (source_lang, target_lang), parse_contexts(context))
+            return bool(found and target_lang in entry_languages(found[1]))
+
+    def touch(self, entry_ids: Union[str, Iterable[str]]) -> int:
+        """Count a use of one or several entries (glossary store only). Returns how many.
+
+        Persisted without a backup rotation. Callers on the translation path must treat an
+        ``OSError`` as non-fatal.
+        """
+        if self.kind != KIND_GLOSSARY:
+            return 0
+        ids = [entry_ids] if isinstance(entry_ids, str) else list(entry_ids)
+        with self._lock:
+            hit = [i for i in dict.fromkeys(ids) if isinstance(self._raw.get(i), dict)]
+            if not hit:
+                return 0
+            for entry_id in hit:
+                uses = self._raw[entry_id].get("uses")
+                self._raw[entry_id]["uses"] = (uses if isinstance(uses, int) and not isinstance(uses, bool) else 0) + 1
+            self.save(backup=False)
+            return len(hit)
+
+    # ---------------------------------------------------------------- lookup
     def lookup(self, text: str, target_code: str,
                active_domain: Optional[str] = GENERAL) -> Optional[GlossaryMatch]:
         query = normalize_for_match(text)
@@ -232,48 +631,197 @@ class Glossary:
                 best = GlossaryMatch(
                     translated=term.translations[target_code], score=adjusted, base_score=base,
                     pinyin=pinyin, entry_id=term.entry_id, contexts=term.contexts,
-                    context_matched=matched, matched_term=term.norm)
+                    context_matched=matched, matched_term=term.norm,
+                    origin=self.kind, matched_lang=term.lang)
         return best
 
-    # ---------------------------------------------------------- persistence
+    # ----------------------------------------------------------- persistence
     def add_entry(self, source_text: str, source_lang: str, target_lang: str,
                   translated: str, context: str = GLOBAL_CONTEXT, pinyin: str = "") -> str:
-        """Store a translation the user approved ("+ Save"). Returns the entry id.
+        """Store a translation the user approved. Returns the entry id (thin wrapper).
 
-        If an entry with the same source text already exists, the target
-        language is added to it (an existing translation is never overwritten).
+        An entry with the same source text **and the same context set** gets the target
+        language added; an existing translation is never overwritten. The action taken is
+        lost here -- use :meth:`save_translation` when the caller needs it.
         """
-        source_text, translated = source_text.strip(), translated.strip()
+        return self.save_translation(source_text, source_lang, target_lang, translated,
+                                     context=context, pinyin=pinyin).entry_id
+
+    def merge_entry(self, source_text: str, source_lang: str, target_lang: str,
+                    translated: str, context: Union[str, List[str]] = GLOBAL_CONTEXT,
+                    pinyin: str = "", overwrite: bool = False) -> Tuple[str, str]:
+        """Merge a single translation; returns ``(entry_id, action)`` (thin wrapper)."""
+        return self.save_translation(source_text, source_lang, target_lang, translated,
+                                     context=context, pinyin=pinyin, overwrite=overwrite)
+
+    def save_translation(self, source_text: str, source_lang: str, target_lang: str,
+                         translated: str, context: Union[str, List[str]] = GLOBAL_CONTEXT,
+                         pinyin: str = "", *, overwrite: bool = False, app: str = "",
+                         origin: str = "scan") -> SaveOutcome:
+        """Store one translation and say what happened (:class:`SaveOutcome`).
+
+        Entries are matched on the source text (in the source *or* target language, so the
+        reverse direction does not create a duplicate) **and an equal context set**: "Branch"
+        in the IDE and "Branch" in Office are two entries. ``overwrite=True`` replaces an
+        existing translation; otherwise it is kept (``"skipped"``). Saving the same thing
+        twice is idempotent and does not touch the file the second time.
+
+        Raises ``ValueError`` for empty text, identical languages or text that is only a
+        shortcut. Raises ``OSError`` when the file cannot be written (the in-memory store is
+        then left unchanged).
+        """
+        return self._transaction(lambda: self._merge_locked(
+            source_text, source_lang, target_lang, translated, context, pinyin,
+            overwrite, app, origin))
+
+    def save_many(self, rows: Iterable[tuple]) -> List[Union[SaveOutcome, ValueError]]:
+        """Save several translations with ONE file write.
+
+        ``rows`` are ``(source_text, source_lang, target_lang, translated, context, pinyin, app,
+        origin)`` tuples (missing trailing items default). Returns one :class:`SaveOutcome` per
+        row, or the ``ValueError`` that made that row invalid (it does not stop the others).
+        An ``OSError`` rolls the whole batch back and is raised.
+        """
+        prepared = [tuple(r) for r in rows]
+        outcomes: List[Union[SaveOutcome, ValueError]] = []
+
+        def mutate() -> None:
+            for row in prepared:
+                source_text, source_lang, target_lang, translated = row[:4]
+                context = row[4] if len(row) > 4 else GLOBAL_CONTEXT
+                pinyin = row[5] if len(row) > 5 else ""
+                app = row[6] if len(row) > 6 else ""
+                origin = row[7] if len(row) > 7 else "scan"
+                try:
+                    outcomes.append(self._merge_locked(source_text, source_lang, target_lang, translated,
+                                                       context, pinyin, False, app, origin))
+                except ValueError as exc:
+                    outcomes.append(exc)
+        if prepared:
+            self._transaction(mutate)
+        return outcomes
+
+    def snapshot(self) -> Dict[str, dict]:
+        """A deep copy of all entries (undo / redo, "Reset to bundled" backups)."""
+        with self._lock:
+            return copy.deepcopy(self._raw)
+
+    def restore(self, data: Dict[str, dict]) -> None:
+        """Replace ALL entries with ``data`` (atomic, rolled back if the save fails)."""
+        new = copy.deepcopy(dict(data))
+
+        def mutate() -> None:
+            self._raw = new
+            self._changed = True
+        self._transaction(mutate)
+
+    def pairs(self) -> Dict[Tuple[str, str], int]:
+        """``{(source_lang, target_lang): entries}`` for every pair that exists (see entry_pairs)."""
+        counts: Dict[Tuple[str, str], int] = {}
+        with self._lock:
+            for entry in self._raw.values():
+                for src, _s, tgt, _t in entry_pairs(entry):
+                    counts[(src, tgt)] = counts.get((src, tgt), 0) + 1
+        return counts
+
+    def import_entries(self, other: "Glossary", entry_ids: Optional[Iterable[str]] = None,
+                       overwrite: bool = False) -> Dict[str, int]:
+        """Copy entries of another store into this one with a single save (D3).
+
+        Every language pair of an entry is merged with the entry's own context, so an
+        ``en / zh / vi`` database entry becomes one glossary entry. Returns the number of
+        ``added`` / ``updated`` / ``overwritten`` / ``skipped`` merges and of ``errors``.
+        """
+        wanted = None if entry_ids is None else set(entry_ids)
+        counts = {"added": 0, "updated": 0, "overwritten": 0, "skipped": 0, "errors": 0}
+        rows = [(eid, entry) for eid, entry in other.list_entries() if wanted is None or eid in wanted]
+
+        def mutate() -> None:
+            for _eid, entry in rows:
+                src, src_text, _tgt, _tgt_text = entry_pair(entry)
+                for tgt, tgt_text in entry_languages(entry).items():
+                    if tgt == src:
+                        continue
+                    try:
+                        _id, action = self._merge_locked(
+                            src_text, src, tgt, tgt_text, entry.get("context", GLOBAL_CONTEXT),
+                            entry_pinyin(entry), overwrite, "", "import")
+                    except ValueError:
+                        counts["errors"] += 1
+                    else:
+                        counts[action] += 1
+        if rows:
+            self._transaction(mutate)
+        return counts
+
+    def _find(self, norm: str, langs: Sequence[str],
+              contexts: FrozenSet[str]) -> Optional[Tuple[str, dict]]:
+        for entry_id, entry in self._raw.items():
+            if not isinstance(entry, dict) or parse_contexts(entry.get("context")) != contexts:
+                continue
+            for lang, text in entry_languages(entry).items():
+                # "und" (language not determined) matches whatever the other side calls it
+                if (lang in langs or lang == UNDETERMINED or UNDETERMINED in langs) \
+                        and normalize_for_match(text) == norm:
+                    return str(entry_id), entry
+        return None
+
+    def _merge_locked(self, source_text, source_lang, target_lang, translated, context, pinyin,
+                      overwrite, app, origin) -> SaveOutcome:
+        """Mutate ``_raw`` (no save). Runs inside :meth:`_transaction`, i.e. under the lock."""
+        source_text, translated = (source_text or "").strip(), (translated or "").strip()
         if not source_text or not translated:
             raise ValueError("source text and translation must not be empty")
         if source_lang == target_lang:
             raise ValueError("source and target language are identical")
         norm = normalize_for_match(source_text)
-        with self._lock:
-            for entry_id, entry in self._raw.items():
-                if not isinstance(entry, dict):
-                    continue
-                for key, value in entry.items():
-                    if key in _RESERVED_KEYS or not isinstance(value, str):
-                        continue
-                    if normalize_for_match(value) == norm:
-                        entry.setdefault(target_lang, translated)
-                        if pinyin and not entry.get("pinyin"):
-                            entry["pinyin"] = pinyin
-                        self._rebuild()
-                        self.save()
-                        return str(entry_id)
-            entry: Dict[str, str] = {source_lang: source_text, target_lang: translated}
-            if pinyin:
+        if not norm or is_shortcut(source_text):
+            raise ValueError("source text has nothing to translate")
+        stored_context = context_value(context)
+        pinyin = (pinyin or "").strip()
+        is_user_store = self.kind == KIND_GLOSSARY
+
+        found = self._find(norm, (source_lang, target_lang), parse_contexts(stored_context))
+        if found is not None:
+            entry_id, entry = found
+            existing = entry_languages(entry).get(target_lang)
+            changed = False
+            action = "skipped"
+            if existing is None:
+                entry[target_lang] = translated
+                action, changed = "updated", True
+            elif overwrite:
+                action = "overwritten"
+                if existing != translated:
+                    entry[target_lang] = translated
+                    changed = True
+            if pinyin and not entry_pinyin(entry):
                 entry["pinyin"] = pinyin
-            entry["context"] = context or GLOBAL_CONTEXT
-            entry_id = self._next_id()
-            self._raw[entry_id] = entry
-            self._rebuild()
-            self.save()
-            return entry_id
+                changed = True
+            if changed:
+                if is_user_store:
+                    entry["updated"] = _now()
+                self._changed = True
+            return SaveOutcome(entry_id, action)
+
+        entry: Dict[str, object] = {source_lang: source_text, target_lang: translated}
+        if pinyin:
+            entry["pinyin"] = pinyin
+        entry["context"] = stored_context
+        if is_user_store:
+            now = _now()
+            entry.update({"src_lang": source_lang, "created": now, "updated": now,
+                          "origin": origin or "scan"})
+            if app:
+                entry["app"] = app
+            entry.update({"uses": 1, "note": "", "starred": False})
+        entry_id = self._next_id()
+        self._raw[entry_id] = entry                                  # type: ignore[assignment]
+        self._changed = True
+        return SaveOutcome(entry_id, "added")
 
     def _next_id(self) -> str:
-        nums = [int(m.group(1)) for k in self._raw
-                if (m := re.fullmatch(r"UI_(\d+)", str(k)))]
-        return f"UI_{(max(nums) if nums else 0) + 1:03d}"
+        prefix, width = ID_FORMAT[self.kind]
+        pattern = re.compile(re.escape(prefix) + r"(\d+)")
+        nums = [int(m.group(1)) for k in self._raw if (m := pattern.fullmatch(str(k)))]
+        return f"{prefix}{(max(nums) if nums else 0) + 1:0{width}d}"

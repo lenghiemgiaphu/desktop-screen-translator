@@ -8,9 +8,33 @@ import tempfile
 import threading
 from datetime import datetime
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 log = logging.getLogger(__name__)
+
+HISTORY_TIME_FORMAT = "%Y-%m-%d %H:%M"      # v2.4: with the year
+LEGACY_TIME_FORMAT = "%d/%m %H:%M"          # v2.3 and older records are still read
+DUPLICATE_WINDOW_SECONDS = 60
+
+
+def parse_history_time(text: str, today: Optional[datetime] = None) -> Optional[datetime]:
+    """Parse a record's ``time`` in the new or the legacy format (legacy: the year is inferred)."""
+    text = (text or "").strip()
+    try:
+        return datetime.strptime(text, HISTORY_TIME_FORMAT)
+    except ValueError:
+        pass
+    try:
+        parsed = datetime.strptime(text, LEGACY_TIME_FORMAT)
+    except ValueError:
+        return None
+    today = today or datetime.now()
+    guess = parsed.replace(year=today.year)
+    return guess.replace(year=today.year - 1) if guess > today else guess
+
+
+def _signature(items: List[dict]) -> list:
+    return [(str(i.get("raw", "")), str(i.get("translated", ""))) for i in items if isinstance(i, dict)]
 
 
 class HistoryStore:
@@ -30,14 +54,27 @@ class HistoryStore:
             log.warning("Could not read history %s: %s", self.path, exc)
             return []
 
-    def add(self, target_lang: str, items: List[dict], context: str = "") -> None:
+    def add(self, target_lang: str, items: List[dict], context: str = "",
+            now: Optional[datetime] = None) -> bool:
+        """Insert a record. Returns ``False`` (nothing written) when it repeats the most recent
+        record (same language, same texts and translations) within 60 s: changing the domain lock
+        used to write one duplicate row per change."""
         if not items:
-            return
+            return False
+        now = now or datetime.now()
         with self._lock:
             history = self.load()
-            history.insert(0, {"time": datetime.now().strftime("%d/%m %H:%M"),
+            if history and isinstance(history[0], dict):
+                latest = history[0]
+                ts = latest.get("ts")
+                if (isinstance(ts, (int, float)) and 0 <= now.timestamp() - ts <= DUPLICATE_WINDOW_SECONDS
+                        and latest.get("target_lang") == target_lang
+                        and _signature(latest.get("items") or []) == _signature(items)):
+                    return False
+            history.insert(0, {"time": now.strftime(HISTORY_TIME_FORMAT), "ts": int(now.timestamp()),
                                "target_lang": target_lang, "context": context, "items": items})
             self._write(history[: self.max_entries])
+            return True
 
     def clear(self) -> None:
         with self._lock:
