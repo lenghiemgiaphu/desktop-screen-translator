@@ -178,6 +178,7 @@ class OcrResult:
     scale: float = 1.0
     elapsed_ms: float = 0.0
     passes: List[PassSummary] = field(default_factory=list)
+    backend: str = ""               # id of the OCR backend that produced this result ("" = legacy Tesseract path)
 
     @property
     def texts(self) -> List[str]:

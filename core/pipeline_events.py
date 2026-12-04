@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections import Counter
 from typing import Optional, Sequence
 
-from .context_detector import GENERAL
+from .context_detector import DOMAIN_OVERRIDE_CHOICES, DOMAINS, GENERAL
 from .languages import lang_codes
 from .translator import Source
 
@@ -34,7 +34,9 @@ def translation_event(results: Sequence, ocr, *, target_lang_name: str, context_
         "api_ms": api_ms,
         "line_count": len(sources),
         "glossary_hit": any(r.source is Source.GLOSSARY for r in results),
-        "context_domain": context_domain or GENERAL,
+        # user-defined domains are local-only: the telemetry enum knows the built-in ones
+        "context_domain": context_domain if context_domain in (set(DOMAINS) | {d for d, _ in DOMAIN_OVERRIDE_CHOICES if d})
+        else GENERAL,
         "target_lang": lang_codes(target_lang_name)["db"],
     }
     if sources:

@@ -36,7 +36,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable, Dict, FrozenSet, Iterable, List, NamedTuple, Optional, Sequence, Tuple, Union
 
-from .context_detector import GENERAL, GLOBAL_CONTEXT
+from .context_detector import GENERAL, GLOBAL_CONTEXT, domain_adjustments
 from .langguess import UNDETERMINED
 from .text_utils import has_han, is_shortcut, normalize_for_match
 
@@ -60,10 +60,11 @@ BACKUP_COUNT = 3                       # <file>.bak1 .. <file>.bak3
 # ------------------------------------------------------------------ the schema
 # Every string field of an entry that is NOT in this set (and looks like a language code) is a
 # language. Adding a metadata field therefore means adding it here, nowhere else.
+SRS_KEYS = frozenset({"due", "interval", "ease", "reps", "lapses", "last_review"})   # spaced-repetition state
 NON_LANGUAGE_KEYS = frozenset({"pinyin", "context", "src_lang", "created", "updated", "origin",
-                               "app", "note", "tags", "starred", "uses"})
+                               "app", "note", "tags", "starred", "uses", "example"}) | SRS_KEYS
 _LANG_CODE_RE = re.compile(r"^[a-z]{2,3}(-[A-Za-z]+)?$")
-_TEXT_META_KEYS = frozenset({"pinyin", "src_lang", "created", "updated", "origin", "app", "note"})
+_TEXT_META_KEYS = frozenset({"pinyin", "src_lang", "created", "updated", "origin", "app", "note", "example"})
 
 
 def is_language_key(key) -> bool:
@@ -150,7 +151,8 @@ def context_adjustment(entry_contexts: FrozenSet[str], active_domain: Optional[s
     """+10 when the entry targets the active domain, -10 when it targets others."""
     if not entry_contexts or not active_domain or active_domain == GENERAL:
         return 0
-    return CONTEXT_BOOST if active_domain in entry_contexts else -CONTEXT_PENALTY
+    boost, penalty = domain_adjustments(active_domain)
+    return boost if active_domain in entry_contexts else -penalty
 
 
 def dedupe_key(source_lang: str, text: str, target_lang: str, context=GLOBAL_CONTEXT) -> tuple:
@@ -488,10 +490,14 @@ class Glossary:
 
             def mutate() -> None:
                 changed = False
+                content_changed = False
                 for key, value in fields.items():
-                    changed = self._apply_field(entry, key, value) or changed
+                    did = self._apply_field(entry, key, value)
+                    changed = did or changed
+                    content_changed = (did and key not in SRS_KEYS) or content_changed
                 if changed:
-                    if self.kind == KIND_GLOSSARY and "updated" not in fields:
+                    # study progress alone must not look like an edit (it would churn sync / "recently edited")
+                    if self.kind == KIND_GLOSSARY and "updated" not in fields and content_changed:
                         entry["updated"] = _now()
                     self._changed = True
             self._transaction(mutate)
@@ -525,6 +531,33 @@ class Glossary:
             return True
         if key == "uses":
             if isinstance(value, bool) or not isinstance(value, int) or value < 0 or entry.get(key) == value:
+                return False
+            entry[key] = value
+            return True
+        if key in ("interval", "reps", "lapses"):
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0 or entry.get(key) == value:
+                return False
+            entry[key] = value
+            return True
+        if key == "ease":
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not 1.3 <= float(value) <= 5.0:
+                return False
+            value = round(float(value), 3)
+            if entry.get(key) == value:
+                return False
+            entry[key] = value
+            return True
+        if key in ("due", "last_review"):
+            if not isinstance(value, str):
+                return False
+            value = value.strip()
+            if not value:
+                return entry.pop(key, None) is not None
+            try:
+                datetime.fromisoformat(value)
+            except ValueError:
+                return False
+            if entry.get(key) == value:
                 return False
             entry[key] = value
             return True
@@ -634,6 +667,38 @@ class Glossary:
                     context_matched=matched, matched_term=term.norm,
                     origin=self.kind, matched_lang=term.lang)
         return best
+
+    def term_hints(self, texts: Sequence[str], target_code: str, active_domain: Optional[str] = GENERAL,
+                   limit: int = 12) -> List[Tuple[str, str]]:
+        """``[(source term, translation)]`` of stored terms that occur as whole words inside ``texts``.
+
+        Used as hard constraints in context-aware LLM prompts. Terms for another context are skipped;
+        a term that matches the active domain ranks first, then longer terms (more specific).
+        """
+        hay = " ".join(normalize_for_match(t) for t in texts if t)
+        if not hay:
+            return []
+        found: Dict[str, Tuple[int, int, str, str]] = {}
+        for term in self._terms:
+            if len(term.norm) < 3 or term.norm not in hay:
+                continue
+            target = term.translations.get(target_code)
+            if not target or term.lang == target_code:
+                continue
+            adjust = context_adjustment(term.contexts, active_domain)
+            if adjust < 0:
+                continue
+            if term.norm not in hay:                        # cheap substring test first: the regex runs on hits only
+                continue
+            if not re.search(r"(?<!\w)" + re.escape(term.norm) + r"(?!\w)", hay):
+                continue
+            source = term.translations.get(term.lang, term.norm)
+            key = term.norm
+            rank = (adjust, len(term.norm))
+            if key not in found or rank > found[key][:2]:
+                found[key] = (adjust, len(term.norm), source, target)
+        ordered = sorted(found.values(), key=lambda v: (-v[0], -v[1], v[2]))
+        return [(src, tgt) for _a, _l, src, tgt in ordered[:limit]]
 
     # ----------------------------------------------------------- persistence
     def add_entry(self, source_text: str, source_lang: str, target_lang: str,

@@ -129,3 +129,50 @@ python main.py --check
 - [ ] **Rate limit:** scan a page with ~20 lines, press Re-scan five times quickly: no `5 requests per second` error in `app.log`; if one appears the card says `Rate limited - retrying in N s`, retries once by itself, and `Retry` re-sends only the failed lines
 - [ ] Changing the domain lock three times does not add three identical rows to History
 - [ ] Cause an exception (e.g. break a file under the data folder) -> ONE tray message `Something went wrong - details in app.log` per session
+
+## v3.0 (Windows 10 and 11) - everything below is UNVERIFIED until you tick it
+
+v3.0 was written in a sandbox without a Windows desktop and without PyQt5. Run `python -m pytest tests/ui -q` first
+(offscreen Qt tests), then walk this list. Report anything that fails; do not tick what you did not see.
+
+### Core flow still works (run before anything else)
+- [ ] F8 -> drag -> OCR -> translate -> popup (Notepad, Chrome, an IDE). Save, Export, Glossary, Database, pin / move / resize, Re-scan on Notepad and on a Chrome menu (v2.4 lists above).
+- [ ] `python main.py --check` prints no key, no device id, no user name.
+
+### Look and feel
+- [ ] Themes: Academic Light, Studio Dark, Midnight Glass, Sepia Paper, System. Switch Windows light / dark while the app runs with *System* selected: the popup / tray icon follow within a few seconds.
+- [ ] *Use Windows accent colour* changes the buttons; text on them stays readable.
+- [ ] Visual effects *Full*: cards slide in with a stagger, Save pops, skeletons shimmer while loading and stop (CPU ~0 %) when results arrive. *Reduced* / *Off*: nothing animates. Turn Windows "Animation effects" off: the app behaves as *Off*.
+- [ ] 100 / 125 / 150 / 200 % scaling and two monitors with different scales: icons are sharp, nothing is clipped at the minimum popup width.
+- [ ] Windows 11: dark title bar follows the theme in the manager / Settings / Study windows. Windows 10: nothing breaks (no backdrop).
+- [ ] Compact mode (`Ctrl+M`): one line per result. Opacity slider changes an unpinned popup only. Auto-hide closes an unpinned popup that is not under the mouse.
+- [ ] Optional: *Show card buttons only on hover / focus*: buttons appear on hover and when tabbing to them.
+
+### Keyboard, palette, hotkeys
+- [ ] Tab order is sane; focus ring visible in every theme; `Ctrl+K` opens the palette (type, arrows, Enter, Esc); in the manager, typing a word jumps to that entry.
+- [ ] Settings -> Hotkeys: click a field, press a combination; a duplicate shows the conflict instantly; a bare letter is refused.
+- [ ] Default (*Automatic*) hotkeys work **without administrator rights**. Another program already using `Ctrl+Shift+L` -> a clear message, no double firing. Switch the method to *Keyboard hook* and back.
+- [ ] Hotkeys work when the foreground window is Chrome / an elevated window (native hotkeys are expected to; report if not).
+
+### Selection, Lens, hover
+- [ ] Click / Ctrl-click / Shift-click cards: *Save selected*, Export and Copy use only those; `Esc` clears the selection first.
+- [ ] Lens (`Ctrl+Shift+L` or the palette): the translated text sits over the original within a pixel or two at 100 / 125 / 150 %, on a light and a dark page; clicks pass through; `Esc` dismisses. **Re-scan while the Lens is open never reads the Lens.** (Needs *Keep the last capture in memory* for accurate colours.)
+- [ ] Hover translate (off by default): enable, hold Alt, rest the cursor on a word: a small card appears; CPU stays low (Task Manager) while idle and while holding Alt.
+
+### Engines (each needs its own account / pack; test what you use)
+- [ ] Default: only Google on; badge says Google. Enable MyMemory below it, unplug the network: error cards show a specific message and Retry works.
+- [ ] Settings -> Translation engines: drag to reorder; *Test connection* for DeepL / Azure / LibreTranslate / AI shows OK or a clear failure; the key box is empty after reopening ("stored in Credential Manager" placeholder); `cmdkey /list` shows the entry; **grep `%APPDATA%\ContextualUITranslator` for the key: nothing.**
+- [ ] AI engine: with Anthropic or a local OpenAI-compatible server, "Branch" in an IDE gives the IDE term; a stored glossary term is respected; the cost counter grows.
+- [ ] Offline (needs `pip install argostranslate` and a pack): with the network off, an unresolved line still translates.
+- [ ] OCR engine *Windows*: Windows OCR installed languages only; *ONNX* (needs rapidocr-onnxruntime): Chinese menu reads better than Tesseract? Report numbers with `scripts/benchmark_backends.py`.
+
+### Study, tools, sync
+- [ ] Tray -> Study...: Space reveals, 1-4 grade, a failed card returns, summary at the end, statistics tab, quiz with keys 1-4; entries show `due` after studying; the Glossary window's "Added / updated" does not change.
+- [ ] Manager: duplicates (Branch IDE vs Office are **not** duplicates), bulk edit then Undo, find & replace preview, import a CSV / XLSX / Anki .txt / TMX with the preview, star / today chips, detail panel, empty state.
+- [ ] Sync: point *Sync folder* at a OneDrive folder, edit the glossary on two computers, check the merge and the `glossary.conflicts-*.json` file; a corrupt remote file is not overwritten.
+- [ ] Backups: a zip appears in `<data>/backups`; *Open backup folder* works.
+- [ ] Settings -> Advanced: autostart creates / removes the Run value; update check (opt-in) reports; Copy diagnostics has no user name; *Run the welcome guide again* works. A new profile shows the guide once.
+- [ ] Portable: `portable.flag` next to the exe -> data in `data/`.
+
+### Installer
+- [ ] `python scripts/build_exe.py` then `python scripts/build_installer.py`; install per-user, start menu entry, optional autostart, uninstall removes the Run value; the exe starts on a clean profile; checksums match `SHA256SUMS.txt`.

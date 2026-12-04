@@ -34,10 +34,9 @@ BACKOFF_BASE_SECONDS = 0.6        # 0.6 s, 1.2 s ... each multiplied by a random
 FAILURE_CACHE_SECONDS = 30.0      # a failed (text, target) is not re-sent for this long
 
 
-class ErrorKind(str, Enum):
-    RATE_LIMIT = "rate_limit"
-    NETWORK = "network"
-    BAD_RESPONSE = "bad_response"
+from .engines.base import EngineError, ErrorKind  # noqa: E402,F401  (shared taxonomy, re-exported)
+from .engines.chain import ChainOutcome  # noqa: E402
+from .engines.ratelimit import RateLimiter  # noqa: E402,F401  (re-exported)
 
 
 class BadResponse(RuntimeError):
@@ -56,32 +55,6 @@ def classify_error(exc: BaseException) -> ErrorKind:
     if isinstance(exc, BadResponse) or "empty translation" in text:
         return ErrorKind.BAD_RESPONSE
     return ErrorKind.NETWORK
-
-
-class RateLimiter:
-    """Thread-safe request spacer shared by every call of one translator (a token bucket with a
-    burst of one): consecutive requests start at least ``1 / rate`` seconds apart, so in any
-    one-second window there are at most ``rate`` of them. ``clock`` / ``sleep`` are injectable."""
-
-    def __init__(self, rate: float = MAX_REQUESTS_PER_SECOND, clock: Callable[[], float] = time.monotonic,
-                 sleep: Callable[[float], None] = time.sleep):
-        self.interval = 1.0 / max(rate, 0.1)
-        self.clock, self.sleep = clock, sleep
-        self._next = 0.0
-        self._lock = threading.Lock()
-
-    def acquire(self, max_wait: Optional[float] = None) -> bool:
-        """Wait for a free slot. ``False`` (without waiting) when it would take longer than ``max_wait``."""
-        with self._lock:
-            now = self.clock()
-            start = max(now, self._next)
-            wait = start - now
-            if max_wait is not None and wait > max_wait:
-                return False
-            self._next = start + self.interval
-        if wait > 0:
-            self.sleep(wait)
-        return True
 
 
 class Source(str, Enum):
@@ -107,6 +80,9 @@ class TranslationResult:
     clean_translated: str = ""
     error_kind: str = ""        # Source.ERROR only: an ErrorKind value
     retry_after: float = 0.0    # Source.ERROR only: seconds until a new request is allowed (failure cache)
+    engine: str = ""            # id of the engine that answered ("google", "deepl", "offline" ...); "" = legacy path
+    engine_label: str = ""      # its display name, shown in the badge
+    detected_lang: str = ""     # source language reported by the engine (app code, e.g. "zh-CN"); "" = unknown
 
     @property
     def error_message(self) -> str:
@@ -118,6 +94,10 @@ class TranslationResult:
             return f"Rate limited - retrying in {wait} s" if wait else "Rate limited - try again in a moment"
         if self.error_kind == ErrorKind.BAD_RESPONSE.value:
             return "Translation service sent an unusable answer - try again"
+        if self.error_kind == ErrorKind.AUTH.value:
+            return "A translation engine rejected its API key - check Settings > Translation engines"
+        if self.error_kind == ErrorKind.QUOTA.value:
+            return "A translation engine's quota is used up - try another engine or wait"
         return "Translation unavailable. Check your connection and try again."
 
     def __post_init__(self) -> None:
@@ -139,7 +119,7 @@ class TranslationResult:
             label = "Glossary" if self.origin == KIND_GLOSSARY else "Local DB"
             return f"{label} \u2022 {self.score}%{tail}"
         if self.source is Source.GOOGLE:
-            return "Google"
+            return self.engine_label or "Google"
         if self.source is Source.CACHE:
             return "Cached"
         if self.source is Source.ERROR:
@@ -244,7 +224,7 @@ class HybridTranslator:
                  batch_char_limit: int = 3500, limiter: Optional[RateLimiter] = None,
                  classifier: Callable[[BaseException], ErrorKind] = classify_error,
                  clock: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep,
-                 rng: Callable[[], float] = random.random):
+                 rng: Callable[[], float] = random.random, chain=None):
         stores = [glossaries] if isinstance(glossaries, Glossary) else list(glossaries)
         # D1: user Glossary before bundled Database (stable: equal kinds keep the given order)
         self.glossaries: List[Glossary] = sorted(stores, key=_store_rank)
@@ -255,6 +235,9 @@ class HybridTranslator:
         self.clock, self.sleep, self.rng = clock, sleep, rng
         self.limiter = limiter or RateLimiter(MAX_REQUESTS_PER_SECOND, clock, sleep)
         self.classifier = classifier
+        # Optional ordered engine chain (core.engines.chain.EngineChain). ``None`` keeps the proven
+        # single-backend path below (the default: only Google enabled).
+        self.chain = chain
         self._failures: Dict[tuple, Tuple[float, str, str]] = {}   # (text, target) -> (until, kind, message)
         self._failures_lock = threading.Lock()
 
@@ -326,7 +309,10 @@ class HybridTranslator:
             pending.setdefault(_source_bucket(text, gt_code), []).append((i, text))
 
         for bucket, items in pending.items():
-            self._translate_pending(bucket, items, gt_code, results)
+            if self.chain is not None:
+                self._translate_with_chain(bucket, items, gt_code, db_code, context, results)
+            else:
+                self._translate_pending(bucket, items, gt_code, results)
 
         for store, entry_ids in used.values():
             try:
@@ -396,6 +382,53 @@ class HybridTranslator:
                 log.info("rate limited (try %d/%d), backing off %.1fs", attempt + 1, MAX_ATTEMPTS, delay)
                 self.sleep(delay)
         raise RuntimeError("Server Error: too many requests (rate limiter budget exhausted)")
+
+    def _engine_context(self, texts: Sequence[str], db_code: str, context: Optional[AppContext]):
+        """Text-only hints for the engines: app, domain and the stored terms found in these lines."""
+        from .engines.base import EngineContext
+        domain = context.domain if context else GENERAL
+        terms: List[Tuple[str, str]] = []
+        for store in self.glossaries:
+            try:
+                terms.extend(store.term_hints(texts, db_code, domain))
+            except Exception:  # noqa: BLE001 - hints are optional
+                log.debug("term hints failed", exc_info=True)
+        seen, unique = set(), []
+        for pair in terms:
+            if pair[0].lower() not in seen:
+                seen.add(pair[0].lower())
+                unique.append(pair)
+        kind = "ui" if all(len(t) < 60 and "\n" not in t for t in texts) else "sentence"
+        label = getattr(context, "app_label", "") or getattr(context, "process_name", "") or ""
+        return EngineContext(app_label=str(label), domain=domain if domain != GENERAL else "",
+                             block_kind=kind, glossary_terms=tuple(unique[:12]))
+
+    def _translate_with_chain(self, source: str, items: List[Tuple[int, str]], gt_code: str, db_code: str,
+                              context: Optional[AppContext],
+                              results: List[Optional[TranslationResult]]) -> None:
+        from .langguess import detect_source_lang
+        for chunk in self._chunks(items):
+            texts = [t for _, t in chunk]
+            outcomes = self.chain.translate_batch(texts, source, gt_code, self._engine_context(texts, db_code, context))
+            for (idx, text), outcome in zip(chunk, outcomes):
+                if isinstance(outcome, ChainOutcome):
+                    self.cache.put((text, gt_code), outcome.text)
+                    detected = outcome.detected_lang or ""
+                    if not detected:
+                        guess = detect_source_lang(text)
+                        detected = guess.code if guess.code and guess.code != "und" else ""
+                    results[idx] = TranslationResult(
+                        text, outcome.text, Source.GOOGLE, pinyin=pinyin_for_pair(text, outcome.text),
+                        engine=outcome.engine_id, engine_label=outcome.engine_label, detected_lang=detected,
+                        src_lang=(detected.split("-")[0] if detected else ""))
+                else:
+                    kind = self.classifier(outcome).value if not isinstance(outcome, EngineError) else outcome.kind.value
+                    message = (str(outcome)[:120] or type(outcome).__name__)
+                    retry = getattr(outcome, "retry_after", 0.0) or FAILURE_CACHE_SECONDS
+                    with self._failures_lock:
+                        self._failures[(text, gt_code)] = (self.clock() + FAILURE_CACHE_SECONDS, kind, message)
+                    results[idx] = TranslationResult(text, "", Source.ERROR, error=message, error_kind=kind,
+                                                     retry_after=retry)
 
     def _translate_pending(self, source: str, items: List[Tuple[int, str]], gt_code: str,
                            results: List[Optional[TranslationResult]]) -> None:

@@ -17,6 +17,36 @@ manager, a private message), do not translate it. Glossary hits are answered loc
 The released `.exe` ships with **no** Supabase project configured, so by default no statistics are
 sent at all.
 
+### 1.1 Translation engines (v3.0)
+
+The first row above describes the default (Google only). Every other engine is **off** until you enable it in
+*Settings -> Translation engines*, where each engine shows whether it sends text off the computer. Lines are tried
+on the enabled engines in order; the glossary, the database and the cache are always asked first and never leave the machine.
+
+| Engine | Text leaves the computer? | What is sent | Key |
+| :-- | :-- | :-- | :-- |
+| Offline (Argos) | no | nothing; a downloaded language pack runs locally | none |
+| Google | yes | the line text | none |
+| MyMemory | yes | the line text and language pair (and the e-mail you typed, if any) | none |
+| LibreTranslate | only if the server is not yours | the line text to the endpoint you configured | optional |
+| DeepL | yes | the line text; the application name as DeepL's `context` | yours |
+| Azure Translator | yes | the line text | yours |
+| AI (Anthropic / OpenAI-compatible) | yes, unless the endpoint is `localhost` | the line text, the application name, the domain, the text kind and the stored glossary terms found in the lines (as hard constraints) | yours |
+
+* **Screenshots are never sent to any engine.** The AI engine receives recognised text only, and the OCR text is
+  marked as data in the prompt (it cannot instruct the model).
+* **API keys** are kept in the Windows Credential Manager through `keyring`. Without `keyring` they live in memory
+  for the session. They are never written to `config.json`, the log, telemetry or the diagnostics report; error
+  messages and log lines pass through a redaction that removes every registered key and common key formats
+  (tests grep for this).
+* **Update check** (opt-in, off): one HTTPS GET to `api.github.com` for the latest release. Nothing is downloaded or installed.
+* **Sync folder** (opt-in): a copy of `glossary.json` is written to the folder you choose; what that folder's provider
+  (OneDrive, Dropbox ...) does with it is outside this app.
+* **Study log** (`study_log.json`): entry ids, dates and grades only; no text. Examples of scanned sentences are
+  stored with a term only if you enable *Keep the scanned sentence as an example*.
+* **Diagnostics** (Copy diagnostics): redacted; no device id, no text, no keys or endpoints, the Windows user name is replaced by `<user>`.
+* **Telemetry** is unchanged: no new field or enum value was added in v3.0. A user-defined domain is reported as `general`.
+
 Local files (plain JSON in `%APPDATA%\ContextualUITranslator`, or the project folder when run from
 source): `config.json`, `database.json` (glossary), `history.json` (the recognised text of your last
 100 captures), `app.log`, `session.lock`. Switch history off in *Settings -> Privacy* or erase it with

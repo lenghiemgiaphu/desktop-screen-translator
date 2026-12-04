@@ -1,3 +1,56 @@
+# Change log (v2.0 - v3.0)
+
+## v3.0.0 - "Heavyweight" release (delivered as one package)
+
+Written without a Windows desktop and without PyQt5 in the build sandbox: everything Qt-free is covered by tests
+that run (see `docs/PERFORMANCE.md` for what was measured); the Qt layer and every Windows behaviour are listed as
+unverified in `docs/MANUAL_QA.md` ("v3.0"). Old `config.json`, `database.json`, `glossary.json` and `history.json`
+files load unchanged (new keys fall back to defaults; no schema migration was needed).
+
+### Design system and UI
+- `ui/styles.py`: spacing / radius / elevation / motion / type tokens; themes Midnight Glass, Sepia Paper and *System*
+  (follows Windows live); `derive_accent()` for the Windows accent colour with AA clamping; new component styles
+  (chip, banner, toast, palette, study, key capture); non-text contrast pairs (focus ring, 3:1).
+- New UI modules: `icons` / `icon_data` (vector set), `skeleton`, `illustrations`, `toast`, `effects`, `dwm`, `palette_dialog`,
+  `key_capture`, `onboarding`, `detail_panel`, `tools_dialogs`, `study_window`, `lens`, `app_extras`, `hotkeys_native`.
+- Popup: compact mode, multi-select cards (Save / Export / Copy act on the selection), card "more" menu (copy source,
+  copy both, web search), glossary-hit highlight and tooltip, kind-specific error text, `Ctrl+K` / `Ctrl+R` / `Ctrl+E` /
+  `Ctrl+M` / `Ctrl+A`, opacity for an unpinned popup, auto-hide, shimmer + staged loading, staggered entry (effects Full only).
+- Settings rewritten with left navigation, live theme preview, per-section reset, engine list (drag to reorder, Test
+  connection off the GUI thread, keys to the Credential Manager), custom domains, app rules, sync, backups.
+- Glossary / Database manager: star / today filter chips, density toggle, detail panel, empty state, Tools menu
+  (duplicates, bulk edit, find & replace), command palette incl. entries, import with preview.
+
+### Engines and OCR
+- `core/engines/`: `TranslationEngine` interface, chain with pacing / jittered back-off / circuit breaker / fallback,
+  Google, MyMemory, LibreTranslate, DeepL, Azure, offline (Argos, pack management), AI engine with context-aware prompts and
+  strict JSON validation; `core/secrets.py`; error taxonomy now `RATE_LIMIT / NETWORK / BAD_RESPONSE / AUTH / QUOTA`.
+- `HybridTranslator` keeps its legacy path while only Google is enabled; with other engines it uses the chain and fills
+  `engine`, `engine_label` and `detected_lang` on `TranslationResult` (the badge shows the engine; `Source` is unchanged so telemetry is too).
+- `Glossary.term_hints()` feeds stored terms to engines as constraints (1.9 ms for 30 lines against 5 000 entries).
+- `core/ocr/`: backend interface, Tesseract, Windows OCR (WinRT), RapidOCR (ONNX), `AutoOcr` selector with fallback on
+  empty / weak results, experimental UI Automation text. `OcrResult.backend` names the backend used.
+
+### Features
+- Lens, hover translate, card selection (`core/lens_layout.py`, `ui/lens.py`).
+- Study: `core/srs.py` (SM-2), `core/study.py` (cards, log, statistics, quiz), `ui/study_window.py`; SRS fields are registered
+  as non-language keys; studying does not bump `updated`.
+- Glossary tools (`core/glossary_tools.py`), sync + backups (`core/sync.py`), exports (`core/exporter_extra.py`: full JSON, `.apkg`).
+- App-level: native hotkeys (`core/winhotkey.py`), i18n (`core/i18n.py`), updates, diagnostics, autostart, portable mode, installer.
+
+### Fixes found on the way
+- `Glossary.term_hints` was 127 ms; a substring pre-check made it 1.9 ms.
+- `sanitize_app_rules` validated against a global registry instead of the config being sanitised (caught by a config test).
+- The accent derivation first produced a focus ring below 3:1 for some colours (caught by the new contrast test).
+
+### Tests
+New: `test_engines`, `test_engine_chain`, `test_ocr_backends`, `test_srs_study`, `test_glossary_tools`, `test_sync_backup`,
+`test_v3_core`, `test_lens_icons_dwm`, `test_import_smoke`, extended `test_ui_themes`; offscreen `tests/ui/test_qt_v3.py` and
+`tests/ui/test_golden.py` (need PyQt5 + pytest-qt). Updated on purpose: `test_ui_themes` (14 px window radius, new font stack,
+11 pt translation), `test_repo_hygiene` (the hotkey-callback test now reads `_hotkey_actions`).
+
+---
+
 # v2.0 change log
 
 Each batch of the v2.0 upgrade keeps the invariants: `core/` stays Qt-free (enforced by

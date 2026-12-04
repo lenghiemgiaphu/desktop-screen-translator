@@ -29,6 +29,71 @@ DOMAIN_OVERRIDE_CHOICES: Tuple[Tuple[Optional[str], str], ...] = (
     ("browser", "Browser"), ("design", "Design"), ("gaming", "Gaming"), (GENERAL, "General"),
 )
 
+# --------------------------------------------------------- user-defined domains / per-app rules
+# {"medical": {"label": "Medical", "boost": 12, "penalty": 8}}; filled from config by ``set_custom_domains``.
+CUSTOM_DOMAINS: Dict[str, Dict[str, object]] = {}
+_CUSTOM_NAME_RE = re.compile(r"^[a-z][a-z0-9_]{1,23}$")
+BUILTIN_DOMAIN_NAMES = frozenset(set(DOMAINS) | {"academic"})
+MAX_CUSTOM_DOMAINS = 12
+
+
+def sanitize_custom_domains(raw) -> Dict[str, Dict[str, object]]:
+    """Valid ``{name: {"label", "boost", "penalty"}}``; built-in names, bad names and junk are dropped."""
+    out: Dict[str, Dict[str, object]] = {}
+    if not isinstance(raw, dict):
+        return out
+    for name, spec in raw.items():
+        key = str(name).strip().lower()
+        if not _CUSTOM_NAME_RE.match(key) or key in BUILTIN_DOMAIN_NAMES or not isinstance(spec, dict):
+            continue
+        def clamp(value, default):
+            return value if isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 30 else default
+        label = str(spec.get("label") or key.title()).strip()[:24] or key.title()
+        out[key] = {"label": label, "boost": clamp(spec.get("boost"), 10), "penalty": clamp(spec.get("penalty"), 10)}
+        if len(out) >= MAX_CUSTOM_DOMAINS:
+            break
+    return out
+
+
+def set_custom_domains(raw) -> None:
+    CUSTOM_DOMAINS.clear()
+    CUSTOM_DOMAINS.update(sanitize_custom_domains(raw))
+
+
+def domain_adjustments(domain: Optional[str]) -> Tuple[int, int]:
+    """``(boost, penalty)`` for a domain (the global constants unless the user customised it)."""
+    spec = CUSTOM_DOMAINS.get(domain or "")
+    return (int(spec["boost"]), int(spec["penalty"])) if spec else (10, 10)
+
+
+def all_domain_choices() -> Tuple[Tuple[Optional[str], str], ...]:
+    return DOMAIN_OVERRIDE_CHOICES + tuple((n, str(s["label"])) for n, s in CUSTOM_DOMAINS.items())
+
+
+def sanitize_app_rules(raw, custom: Optional[Dict[str, Dict[str, object]]] = None) -> Dict[str, str]:
+    """``{process.exe: domain}`` - the domain must be built-in or a custom domain; names are lower-cased."""
+    out: Dict[str, str] = {}
+    if not isinstance(raw, dict):
+        return out
+    valid = BUILTIN_DOMAIN_NAMES | set(CUSTOM_DOMAINS if custom is None else custom)
+    for proc, domain in raw.items():
+        name = process_basename(str(proc))
+        dom = str(domain).strip().lower()
+        if name and len(name) <= 80 and dom in valid:
+            out[name] = dom
+        if len(out) >= 100:
+            break
+    return out
+
+
+def apply_app_rules(ctx: "AppContext", rules: Dict[str, str]) -> "AppContext":
+    """The user's per-application rule replaces the detected domain (the label and process are kept)."""
+    domain = rules.get(ctx.process_name) if ctx.process_name else None
+    if not domain or domain == ctx.domain:
+        return ctx
+    return replace(ctx, domain=domain)
+
+
 # process image name (lower case) -> (domain, friendly application name)
 PROCESS_MAP: Dict[str, Tuple[str, str]] = {
     # browsers
@@ -88,6 +153,9 @@ class AppContext:
 
     @property
     def domain_label(self) -> str:
+        custom = CUSTOM_DOMAINS.get(self.domain)
+        if custom:
+            return str(custom["label"])
         return DOMAIN_LABELS.get(self.domain, self.domain.title())
 
     @property
@@ -105,7 +173,7 @@ def normalize_domain_override(value: Optional[str]) -> Optional[str]:
     if not isinstance(value, str):
         return None
     key = value.strip().lower()
-    return key if key in {d for d, _ in DOMAIN_OVERRIDE_CHOICES if d} else None
+    return key if key in {d for d, _ in all_domain_choices() if d} else None
 
 
 def resolve_context(detected: Optional[AppContext], override: Optional[str] = None) -> AppContext:
