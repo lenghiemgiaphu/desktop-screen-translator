@@ -5,6 +5,8 @@
 **Press a hotkey, drag over any text on screen, and get a translation that knows *which application* you are looking at.**
 Adaptive computer-vision OCR · context-weighted glossary · non-blocking hybrid translation · academic light / dark UI
 
+*(Enhanced version of the original submission)*
+
 Python · PyQt5 · Tesseract OCR · Win32 API (ctypes)
 
 [![Python](https://img.shields.io/badge/Python-3.9%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
