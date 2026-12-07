@@ -183,7 +183,7 @@ class QtContractTests(unittest.TestCase):
     def test_hotkey_callbacks_only_emit_signals(self):
         """keyboard calls back on its hook thread; touching widgets there is a Qt violation."""
         source = (ROOT / "main.py").read_text(encoding="utf-8")
-        body = source[source.index("def register_hotkey"):source.index("def unregister_hotkey")]
+        body = source[source.index("def _hotkey_actions"):source.index("def unregister_hotkey")]
         for signal in ("snip_requested.emit", "retranslate_requested.emit", "clipboard_requested.emit"):
             self.assertIn(signal, body)
         self.assertNotIn("self.do_retranslate,", body)

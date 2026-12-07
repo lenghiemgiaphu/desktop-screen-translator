@@ -11,6 +11,42 @@ from types import SimpleNamespace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+
+def _provide_fonts_to_offscreen_qt() -> None:
+    """Give Qt's ``offscreen`` platform real fonts.
+
+    The offscreen plugin does NOT use the operating system's font engine: it looks for font files in
+    ``<PyQt5>/Qt5/lib/fonts`` (or ``QT_QPA_FONTDIR``). On Windows that folder does not exist, so Qt prints
+    ``QFontDatabase: Cannot find font directory ...`` over and over and measures every widget with a
+    fallback font (a toolbar that is 300 px wide with Segoe UI measures 480 px). So on Windows a private
+    folder with the UI fonts the app actually uses is created and handed to Qt through ``QT_QPA_FONTDIR``.
+    Linux / macOS use fontconfig and need nothing. Set ``QT_QPA_FONTDIR`` yourself to override.
+    """
+    if os.environ.get("QT_QPA_FONTDIR") or sys.platform != "win32":
+        return
+    import atexit
+    import shutil
+    import tempfile
+
+    target = tempfile.mkdtemp(prefix="qt-offscreen-fonts-")
+    atexit.register(shutil.rmtree, target, True)
+    os.environ["QT_QPA_FONTDIR"] = target            # an (even empty) existing folder silences the warning
+    windir = os.environ.get("WINDIR") or os.environ.get("SystemRoot") or r"C:\Windows"
+    source = os.path.join(windir, "Fonts")
+    wanted = ("segoeui.ttf", "segoeuib.ttf", "segoeuii.ttf", "segoeuiz.ttf", "seguisb.ttf", "seguisbi.ttf",
+              "SegUIVar.ttf", "seguisym.ttf", "seguiemj.ttf",                  # Segoe UI (+ Variable, symbols, emoji)
+              "msyh.ttc", "msyhbd.ttc", "malgun.ttf", "malgunbd.ttf",           # CJK fallbacks named in ui/styles.py
+              "YuGothR.ttc", "YuGothM.ttc", "YuGothB.ttc", "meiryo.ttc",
+              "arial.ttf", "arialbd.ttf", "consola.ttf")
+    for name in wanted:
+        try:
+            shutil.copy2(os.path.join(source, name), target)
+        except OSError:
+            pass                                      # not installed on this edition of Windows
+
+
+_provide_fonts_to_offscreen_qt()
+
 import pytest  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -130,6 +166,8 @@ def fake_zorder(monkeypatch):
 
 
 class RecordingTelemetry:
+    enabled = True                      # the real Telemetry has this property; the pipeline worker reads it
+
     def __init__(self):
         self.events = []
 

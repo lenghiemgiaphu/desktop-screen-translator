@@ -80,6 +80,7 @@ def test_window_is_a_non_modal_top_level_window_with_maximize(qtbot, glossary, c
 
 def test_glossary_window_lists_only_saved_entries_and_database_window_the_seed(qtbot, glossary, database, config):
     window = make(qtbot, glossary, config, database=database)
+    window.show()                       # the live-refresh listener is registered while the window is shown
     assert window.table.rowCount() == 0
     glossary.save_translation("历史记录", "zh", "en", "History", pinyin="lì shǐ jì lù", context="browser")
     qtbot.waitUntil(lambda: window.table.rowCount() == 1, timeout=3000)   # live refresh, no reopen
@@ -167,7 +168,8 @@ def test_edit_keeps_every_other_language_and_clears_pinyin(qtbot, monkeypatch, g
 
 def test_edit_works_for_a_global_entry_of_the_database(qtbot, monkeypatch, database, config):
     window = make(qtbot, database, config, mode="database")
-    window.table.selectRow(0)
+    row = next(r for r in range(window.table.rowCount()) if window.table.item(r, gd.COL_ID).text() == "UI_001")
+    window.table.selectRow(row)         # by id, not "row 0": the table may be sorted any way
     accept_editor(monkeypatch, lambda e: e.translation_edit.setText("Thiết lập"))
     window.edit_selected()
     assert database.get_entry("UI_001")["vi"] == "Thiết lập"
@@ -293,3 +295,10 @@ def test_manager_geometry_is_remembered_per_mode(qtbot, glossary, database, conf
     window.resize(840, 520)
     window.save_geometry()
     assert config.get("glossary_geometry") and not config.get("database_geometry")
+
+
+def test_rows_start_in_id_order(qtbot, database, config):
+    """Qt's default sort indicator is descending; the manager must open with the first id on top."""
+    window = make(qtbot, database, config, mode="database")
+    ids = [window.table.item(r, gd.COL_ID).text() for r in range(window.table.rowCount())]
+    assert ids == sorted(ids)

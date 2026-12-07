@@ -4,9 +4,10 @@ import pytest
 pytest.importorskip("PyQt5.QtWidgets")
 
 from PIL import Image, ImageDraw  # noqa: E402
-from PyQt5.QtCore import QPoint, Qt  # noqa: E402
-from PyQt5.QtGui import QGuiApplication  # noqa: E402
+from PyQt5.QtCore import QEvent, QPoint, QPointF, Qt  # noqa: E402
+from PyQt5.QtGui import QGuiApplication, QMouseEvent  # noqa: E402
 from PyQt5.QtTest import QTest  # noqa: E402
+from PyQt5.QtWidgets import QApplication  # noqa: E402
 
 from core.context_detector import AppContext  # noqa: E402
 from core.rescan import MODE_SMART  # noqa: E402
@@ -80,10 +81,14 @@ def test_save_label_shows_the_pending_count_and_resets(qtbot, services):
 
 
 def test_ctrl_s_saves(qtbot, services, glossary):
+    """Ctrl+S is a window shortcut. A synthetic key press only reaches a QShortcut when the OS has made the
+    window ACTIVE, which the offscreen platform does not do reliably, so the wiring is tested through the
+    shortcut object itself (the real key press is in docs/MANUAL_QA.md)."""
+    from PyQt5.QtWidgets import QShortcut
     overlay = make(qtbot, services, texts=["hello world"])
-    overlay.show()
-    qtbot.waitExposed(overlay)
-    QTest.keyClick(overlay, Qt.Key_S, Qt.ControlModifier)
+    shortcuts = [s for s in overlay.findChildren(QShortcut) if s.key().toString() == "Ctrl+S"]
+    assert len(shortcuts) == 1 and shortcuts[0].context() == Qt.WindowShortcut
+    shortcuts[0].activated.emit()
     assert len(glossary) == 1
 
 
@@ -273,7 +278,11 @@ def test_dragging_the_bottom_right_corner_resizes_the_popup(qtbot, services):
     grip = next(g for g in overlay.grips.grips if g.edges == int(Qt.RightEdge) | int(Qt.BottomEdge))
     before = overlay.size()
     QTest.mousePress(grip, Qt.LeftButton, Qt.NoModifier, QPoint(3, 3))
-    QTest.mouseMove(grip, QPoint(43, 33))
+    # QTest.mouseMove() only moves the OS cursor (QCursor.setPos) in Qt 5: it delivers no MouseMove event to the
+    # widget, so the move is sent explicitly.
+    target = QPoint(43, 33)
+    QApplication.sendEvent(grip, QMouseEvent(QEvent.MouseMove, QPointF(target), QPointF(grip.mapToGlobal(target)),
+                                             Qt.NoButton, Qt.LeftButton, Qt.NoModifier))
     QTest.mouseRelease(grip, Qt.LeftButton, Qt.NoModifier, QPoint(43, 33))
     assert overlay.width() > before.width() and overlay.height() > before.height()
     assert overlay.width() >= 360 and overlay.height() >= 140

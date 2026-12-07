@@ -52,7 +52,7 @@ class ThemeConfigTests(unittest.TestCase):
                          cfg.DEFAULTS["last_target_lang"])
 
     def test_config_and_palettes_list_the_same_themes(self):
-        self.assertEqual(set(THEMES), set(cfg.THEME_NAMES))
+        self.assertEqual(set(THEMES) | {"system"}, set(cfg.THEME_NAMES))
         self.assertEqual(cfg.DEFAULT_THEME, "academic_light")
 
 
@@ -62,7 +62,7 @@ class AcademicDaylightSpecTests(unittest.TestCase):
     def test_main_container(self):
         qss = overlay_qss(LIGHT)
         self.assertIn("QWidget#MainContainer { background-color: #F8FAFC; border: 1px solid #CBD5E1; "
-                      "border-radius: 10px; }", qss)
+                      "border-radius: 14px; }", qss)
 
     def test_result_card_surface_and_hover(self):
         qss = card_qss(LIGHT)
@@ -87,10 +87,11 @@ class AcademicDaylightSpecTests(unittest.TestCase):
 
     def test_typography(self):
         card = card_qss(LIGHT)
-        self.assertIn('QLabel#SourceText { color: #475569; font-family: "Segoe UI"; font-size: 9pt; }', card)
-        self.assertIn('QLabel#PinyinText { color: #0F766E; font-family: "Segoe UI"; font-size: 8.5pt; }', card)
-        self.assertIn('QLabel#TransText { color: #0F172A; font-family: "Segoe UI"; font-size: 10.5pt; '
-                      "font-weight: 600; }", card)
+        ui = '"Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI", "Yu Gothic UI", "Malgun Gothic"'
+        self.assertIn('QLabel#SourceText { color: #475569; font-family: %s; font-size: 9pt; }' % ui, card)
+        self.assertIn('QLabel#PinyinText { color: #0F766E; font-family: %s; font-size: 8.5pt; }' % ui, card)
+        self.assertIn('QLabel#TransText { color: #0F172A; font-family: %s; font-size: 11.0pt; '
+                      "font-weight: 600; }" % ui, card)
 
     def test_semantic_pastel_badges(self):
         expected = {
@@ -176,7 +177,9 @@ class StylesheetGenerationTests(unittest.TestCase):
                 p.accent = "#000000"
 
     def test_labels_for_the_settings_dropdown(self):
-        self.assertEqual(styles.THEME_LABELS, {"academic_light": "Academic Light", "studio_dark": "Studio Dark"})
+        self.assertEqual(styles.THEME_LABELS, {"academic_light": "Academic Light", "studio_dark": "Studio Dark",
+                                               "midnight_glass": "Midnight Glass", "sepia_paper": "Sepia Paper",
+                                               "system": "System (follow Windows)"})
 
 
 class WcagContrastTests(unittest.TestCase):
@@ -257,3 +260,101 @@ class SpeakButtonStyleTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class V3ThemeTests(unittest.TestCase):
+    """Midnight Glass, Sepia Paper, System, accent derivation, design tokens and component styles."""
+
+    def tearDown(self):
+        styles.set_system_dark(False)
+        styles.set_accent_override(None)
+
+    def test_new_themes_exist_and_are_dark_or_light_as_declared(self):
+        self.assertTrue(styles.MIDNIGHT_GLASS.is_dark)
+        self.assertFalse(styles.SEPIA_PAPER.is_dark)
+        self.assertLess(styles.MIDNIGHT_GLASS.glass_alpha, 255)
+
+    def test_every_theme_meets_aa_for_text_pairs_badges_and_3_to_1_for_non_text(self):
+        for theme, pal in THEMES.items():
+            t = pal.tokens()
+            for fg, bg in styles.CONTRAST_PAIRS:
+                self.assertGreaterEqual(contrast_ratio(t[fg], t[bg]), WCAG_AA, f"{theme}: {fg} on {bg}")
+            for fg, bg in styles.NON_TEXT_PAIRS:
+                self.assertGreaterEqual(contrast_ratio(t[fg], t[bg]), styles.WCAG_NON_TEXT, f"{theme}: {fg} vs {bg}")
+            for kind, (bg, fg, _border) in pal.badges.items():
+                self.assertGreaterEqual(contrast_ratio(fg, bg), WCAG_AA, f"{theme}: badge {kind}")
+
+    def test_system_theme_follows_windows_live(self):
+        styles.set_system_dark(False)
+        self.assertEqual(styles.resolve_theme("system"), "academic_light")
+        self.assertFalse(styles.palette("system").is_dark)
+        styles.set_system_dark(True)
+        self.assertEqual(styles.resolve_theme("system"), "studio_dark")
+        self.assertTrue(styles.theme_is_dark("system"))
+        self.assertIn(styles.STUDIO_DARK.container_bg, styles.overlay_qss("system"))
+        self.assertEqual(styles.resolve_theme("midnight_glass"), "midnight_glass")
+
+    def test_accent_override_is_clamped_to_aa_for_any_colour_in_every_theme(self):
+        import itertools
+        candidates = ["#FFFF00", "#FFFFFF", "#000000", "#00FF00", "#FF69B4", "#0078D4", "#E81123", "#767676", "#808000"]
+        for hexcol, (theme, pal) in itertools.product(candidates, THEMES.items()):
+            derived = styles.derive_accent(pal, hexcol)
+            t = derived.tokens()
+            self.assertGreaterEqual(contrast_ratio(t["accent_text"], t["accent"]), WCAG_AA, (hexcol, theme))
+            self.assertGreaterEqual(contrast_ratio(t["accent_text"], t["accent_hover"]), WCAG_AA, (hexcol, theme))
+            self.assertGreaterEqual(contrast_ratio(t["toast_text"], t["toast_bg"]), WCAG_AA, (hexcol, theme))
+            self.assertGreaterEqual(contrast_ratio(t["focus_ring"], t["container_bg"]), styles.WCAG_NON_TEXT, (hexcol, theme))
+            self.assertGreaterEqual(contrast_ratio(t["focus_ring"], t["card_bg"]), styles.WCAG_NON_TEXT, (hexcol, theme))
+
+    def test_accent_override_changes_the_rendered_sheets_and_can_be_cleared(self):
+        before = styles.card_qss(LIGHT)
+        styles.set_accent_override("#0F766E")
+        self.assertNotEqual(before, styles.card_qss(LIGHT))
+        self.assertNotEqual(styles.palette(LIGHT).accent, "#1E3A8A")
+        styles.set_accent_override(None)
+        self.assertEqual(before, styles.card_qss(LIGHT))
+        styles.set_accent_override("not a colour")
+        self.assertEqual(before, styles.card_qss(LIGHT))
+
+    def test_design_token_scales(self):
+        self.assertEqual(styles.SPACING, (4, 8, 12, 16, 24))
+        self.assertEqual(styles.RADIUS, {"control": 6, "card": 10, "window": 14})
+        self.assertEqual(sorted({styles.MOTION_MS[k] for k in ("fast", "base", "slow")}), [90, 160, 240])
+        self.assertEqual(styles.MOTION_EASING["success"], "OutBack")
+        self.assertEqual(styles.TYPE_PT["translation"], 11.0)
+        self.assertEqual(styles.FONT_UI[0], "Segoe UI Variable")
+        for cjk in ("Microsoft YaHei UI", "Yu Gothic UI", "Malgun Gothic"):
+            self.assertIn(cjk, styles.design_tokens()["font_ui"])
+
+    def test_components_and_all_qss_render_for_every_theme_and_theme_ids_without_placeholders(self):
+        for theme in list(THEMES) + ["system"]:
+            for fn in (styles.components_qss, styles.all_qss):
+                out = fn(theme)
+                self.assertNotIn("$", out, (fn.__name__, theme))
+            for selector in ("LangChip", "Banner", "Toast", "PaletteBox", "StudyPrompt", "GradeGood", "KeyCapture"):
+                self.assertIn(selector, styles.components_qss(theme))
+
+    def test_components_only_use_palette_colours(self):
+        for theme, pal in THEMES.items():
+            allowed = {v.upper() for v in pal.tokens().values() if isinstance(v, str) and v.startswith("#")}
+            for colour in re.findall(r"#[0-9A-Fa-f]{6}\b", styles.components_qss(theme)):
+                self.assertIn(colour.upper(), allowed, f"{theme}: {colour}")
+
+    def test_glass_makes_the_container_translucent_only_where_defined(self):
+        self.assertIn("rgba(", styles.overlay_qss("midnight_glass", glass=True))
+        self.assertNotIn("rgba(", styles.overlay_qss("midnight_glass", glass=False))
+        self.assertNotIn("rgba(", styles.overlay_qss(LIGHT, glass=True))
+
+    def test_no_widget_module_contains_a_hex_colour(self):
+        from pathlib import Path
+        ui_dir = Path(__file__).resolve().parent.parent / "ui"
+        for path in ui_dir.glob("*.py"):
+            if path.name == "styles.py":
+                continue
+            self.assertNotRegex(path.read_text(encoding="utf-8"), r"[\"']#[0-9a-fA-F]{6}\b", path.name)
+
+    def test_helpers(self):
+        self.assertEqual(styles.mix("#000000", "#FFFFFF", 0.5), "#808080")
+        self.assertEqual(styles.with_alpha("#102030", 128), "rgba(16, 32, 48, 128)")
+        self.assertEqual(styles.readable_text_on("#000000"), "#FFFFFF")
+        self.assertEqual(styles.readable_text_on("#FFFFFF"), "#0B0F1A")

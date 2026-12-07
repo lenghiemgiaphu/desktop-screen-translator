@@ -1,0 +1,224 @@
+"""v3.1 offscreen tests: card corrections, OCR fixes, sensitive apps, placement near the cursor, Lens pairing,
+Settings > Context, domain packs window, delayed animations on deleted widgets."""
+import json
+from types import SimpleNamespace
+
+import pytest
+
+pytest.importorskip("PyQt5.QtWidgets")
+
+from PyQt5.QtCore import QPoint  # noqa: E402
+from PyQt5.QtWidgets import QApplication, QFileDialog, QLineEdit, QMessageBox  # noqa: E402
+
+from core import packs as pk  # noqa: E402
+from core.context_detector import AppContext  # noqa: E402
+from core.corrections import Corrections  # noqa: E402
+from core.tm import TranslationMemory  # noqa: E402
+from core.translator import Source  # noqa: E402
+from ui.overlay import MultiLineOverlay  # noqa: E402
+
+
+def make(qtbot, services, **kw):
+    overlay = MultiLineOverlay(services, **kw)
+    qtbot.addWidget(overlay)
+    return overlay
+
+
+@pytest.fixture
+def corrections(services, tmp_path):
+    services.corrections = Corrections(tmp_path / "corrections.json")
+    services.translator.tm = TranslationMemory(None)
+    return services.corrections
+
+
+def card_of(overlay, index=0):
+    return overlay._cards()[index]
+
+
+# ------------------------------------------------------------------------------------ corrections
+def test_edit_translation_updates_the_card_the_memory_and_the_counter(qtbot, services, corrections):
+    overlay = make(qtbot, services, texts=["hello world"])
+    card = card_of(overlay)
+    overlay._apply_translation_fix(card, "xin chào thế giới")
+    assert overlay.results[0].translated == "xin chào thế giới"
+    assert overlay.results[0].badge == "Edited"
+    assert services.translator.tm.lookup("hello world", "vi", "general").text == "xin chào thế giới"
+    assert overlay.correction_bar.isVisibleTo(overlay) and len(overlay.correction_bar._buttons) == 1
+    assert corrections.pending("hello world", "general", "vi") == ("xin chào thế giới", 1)
+
+
+def test_same_correction_twice_shows_the_suggestion_and_save_writes_the_glossary(qtbot, services, corrections, glossary):
+    """"Settings" is answered by the bundled Database each time (it wins over the memory), so the user has to make
+    the same correction on two different scans - exactly the case the suggestion is for."""
+    first = make(qtbot, services, texts=["Settings"])
+    first._apply_translation_fix(card_of(first), "Thiết lập")
+    assert len(first.correction_bar._buttons) == 1                           # first time: only "Always use this"
+    second = make(qtbot, services, texts=["Settings"])
+    assert second.results[0].translated == "Cài đặt"
+    second._apply_translation_fix(card_of(second), "Thiết lập")
+    assert len(second.correction_bar._buttons) == 3                          # Save / Not now / Never for this term
+    second.correction_bar._buttons[0].click()
+    assert len(glossary) == 1 and glossary.get_entry("GL_0001")["vi"] == "Thiết lập"
+
+
+def test_different_corrections_never_trigger_the_suggestion(qtbot, services, corrections):
+    for fix in ("Thiết lập", "Tùy chọn", "Cấu hình"):
+        overlay = make(qtbot, services, texts=["Settings"])
+        overlay._apply_translation_fix(card_of(overlay), fix)
+        assert len(overlay.correction_bar._buttons) == 1
+
+
+def test_never_for_this_term(qtbot, services, corrections):
+    for _ in range(2):
+        overlay = make(qtbot, services, texts=["Settings"])
+        overlay._apply_translation_fix(card_of(overlay), "Thiết lập")
+    overlay.correction_bar._buttons[2].click()
+    assert corrections.is_never("Settings", "general", "vi")
+
+
+def test_inline_editor_enter_accepts_and_esc_cancels(qtbot, services, corrections):
+    overlay = make(qtbot, services, texts=["hello world"])
+    card = card_of(overlay)
+    seen = []
+    card.begin_edit("abc", seen.append)
+    editor = card.findChild(QLineEdit, "InlineEdit")
+    editor.setText("new text")
+    editor.returnPressed.emit()
+    assert seen == ["new text"]
+    card2 = card_of(overlay)
+    card2.begin_edit("abc", seen.append)
+    qtbot.keyClick(card2.findChild(QLineEdit, "InlineEdit"), 0x01000000)   # Qt.Key_Escape
+    assert seen == ["new text"]
+
+
+def test_edit_recognised_text_remembers_the_fix_and_retranslates_one_line(qtbot, services, corrections, backend):
+    overlay = make(qtbot, services, texts=["Sav e", "hello world"])
+    overlay._apply_source_fix(card_of(overlay, 0), "Save")
+    assert corrections.list_ocr_fixes() == [("Sav e", "Save")]
+    assert [r.source_text for r in overlay.results] == ["Save", "hello world"]
+    assert overlay.results[0].translated.startswith("VI:Save") or overlay.results[0].source is Source.GLOSSARY
+
+
+def test_ocr_fix_is_applied_to_the_next_scan_with_a_marker(qtbot, services, corrections):
+    corrections.record_ocr_fix("Sav e", "Save")
+    overlay = make(qtbot, services, texts=["hello world"])
+    overlay.on_ocr_done(overlay.job_id, SimpleNamespace(texts=["Sav e", "other"], blocks=[]))
+    assert overlay.texts == ["Save", "other"] and overlay._autocorrected == {"Save": "Sav e"}
+
+
+# ---------------------------------------------------------------------------------------- sensitive
+def test_sensitive_context_writes_no_history_and_shows_the_shield(qtbot, services):
+    services.config.update(save_history=True)
+    ctx = AppContext("1password.exe", "x", "general", "1Password", sensitive=True)
+    overlay = make(qtbot, services, texts=["hello world"], context=ctx)
+    assert services.history.load() == []
+    assert "sensitive" in overlay.ctx_pill.text().lower()
+    normal = make(qtbot, services, texts=["hello world"])
+    assert len(services.history.load()) == 1 and "sensitive" not in normal.ctx_pill.text().lower()
+
+
+# ------------------------------------------------------------------------------------ placement/lens
+def test_popup_opens_next_to_the_cursor_and_stays_on_screen(qtbot, services):
+    screen = QApplication.primaryScreen().availableGeometry()
+    overlay = make(qtbot, services, texts=["hello world"], anchor=QPoint(screen.right() - 3, screen.bottom() - 3))
+    g = overlay.geometry()
+    assert screen.left() <= g.left() and g.right() <= screen.right() + 1
+    assert screen.top() <= g.top() and g.bottom() <= screen.bottom() + 1
+
+
+def test_history_marks_selected_text_popups(qtbot, services):
+    services.config.update(save_history=True)
+    make(qtbot, services, texts=["hello world"], origin="selection")
+    assert "selection" in services.history.load()[0]["context"]
+
+
+def test_lens_payload_pairs_results_with_blocks_after_empty_results_are_dropped(qtbot, services):
+    overlay = make(qtbot, services, texts=["hello world"])
+    blocks = [SimpleNamespace(text="a", bbox=(0, 0, 10, 10)), SimpleNamespace(text="b", bbox=(0, 20, 10, 30)),
+              SimpleNamespace(text="c", bbox=(0, 40, 10, 50))]
+    overlay.snapshot_image = object()
+    overlay.last_ocr = SimpleNamespace(blocks=blocks, texts=["a", "b", "c"])
+    overlay._ocr_line_texts = ["a", "b", "c"]
+    results = overlay.results
+    from core.translator import TranslationResult
+    mid_empty = [TranslationResult("a", "A", Source.GOOGLE), TranslationResult("", "", Source.EMPTY),
+                 TranslationResult("c", "C", Source.GOOGLE)]
+    overlay.loading = True
+    overlay.job_id = 5
+    overlay._job_domain = overlay.effective_context().domain
+    overlay.on_finished(5, mid_empty)
+    snapshot, pairs = overlay.lens_payload()
+    assert [t for _bbox, t in pairs] == ["A", "C"]
+    assert [b for b, _t in pairs] == [(0, 0, 10, 10), (0, 40, 10, 50)]
+    assert results is not overlay.results
+
+
+# ---------------------------------------------------------------------------------------- settings
+def test_context_page_round_trip_and_test_box(qtbot, config):
+    from ui.context_settings import ContextPage
+    config.update(web_rules=[{"kind": "host", "pattern": "example.org", "domain": "academic", "label": "Ex"}],
+                  app_profiles={"acrobat.exe": {"target_lang": "Vietnamese", "domain": "academic", "compact": True}})
+    page = ContextPage(config)
+    qtbot.addWidget(page)
+    values = page.values()
+    assert values["web_rules"] == [{"kind": "host", "pattern": "example.org", "domain": "academic", "label": "Ex"}]
+    assert values["app_profiles"]["acrobat.exe"]["domain"] == "academic"
+    page.test_edit.setText("example.org")
+    assert "Academic" in page.test_result.text() or "academic" in page.test_result.text().lower()
+    page.test_edit.setText("arXiv:2401.01234")
+    assert "arXiv" in page.test_result.text() or "academic" in page.test_result.text().lower()
+    page.rules.setRowCount(0)
+    page._add_rule_row({"kind": "regex-like", "pattern": "(a+)+", "domain": "ide"})
+    assert page.values()["web_rules"][0]["pattern"] == "(a+)+"            # plain text, never compiled
+
+
+def test_sensitive_lists_are_editable(qtbot, config):
+    from ui.context_settings import ContextPage
+    page = ContextPage(config)
+    qtbot.addWidget(page)
+    page.procs_edit.setPlainText("MyVault.exe\n")
+    assert page.values()["sensitive_processes"] == ["myvault.exe"]
+
+
+# ------------------------------------------------------------------------------------------- packs
+def test_packs_dialog_imports_enables_and_removes(qtbot, config, glossary, tmp_path, monkeypatch):
+    from ui.packs_dialog import PacksDialog
+    manifest = pk.Manifest(id="demo", name="Demo", domain="ide", source_lang="en", target_langs=["vi"], license="MIT")
+    raw = pk.build_pack(manifest, {"P_1": {"en": "Commit", "vi": "Ghi nhận"}})
+    file = tmp_path / "demo.cutpack.json"
+    file.write_bytes(raw)
+    dialog = PacksDialog(pk.PackStore(tmp_path / "packs"), config, glossary)
+    qtbot.addWidget(dialog)
+    changed = []
+    dialog.changed.connect(lambda: changed.append(1))
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: (str(file), "")))
+    monkeypatch.setattr(QMessageBox, "question", staticmethod(lambda *a, **k: QMessageBox.Yes))
+    dialog.import_pack()
+    assert config.get("pack_order") == ["demo"] and dialog.list.count() == 1 and changed
+    assert (tmp_path / "packs" / "demo.cutpack.json").exists()
+    dialog.list.setCurrentRow(0)
+    dialog.remove_pack()
+    assert config.get("pack_order") == [] and dialog.list.count() == 0
+
+
+def test_packs_dialog_refuses_a_tampered_pack(qtbot, config, glossary, tmp_path, monkeypatch):
+    from ui.packs_dialog import PacksDialog
+    manifest = pk.Manifest(id="demo", name="Demo", domain="ide", license="MIT")
+    raw = pk.build_pack(manifest, {"P_1": {"en": "Commit", "vi": "Ghi nhận"}}).replace("Ghi nhận".encode(), "Xóa".encode())
+    file = tmp_path / "bad.cutpack.json"
+    file.write_bytes(raw)
+    dialog = PacksDialog(pk.PackStore(tmp_path / "packs"), config, glossary)
+    qtbot.addWidget(dialog)
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: (str(file), "")))
+    dialog.import_pack()
+    assert dialog.list.count() == 0 and "checksum" in dialog.status.text().lower()
+
+
+# ---------------------------------------------------------------------------------- delayed effects
+def test_delayed_animations_never_touch_a_deleted_widget(qtbot, services):
+    """Regression: cards replaced within the stagger delay raised 'wrapped C/C++ object ... has been deleted'."""
+    overlay = make(qtbot, services, texts=["one", "two", "three"])
+    overlay.show()
+    overlay.render_results()
+    overlay.render_results()                                    # the first cards are deleted before their timers fire
+    qtbot.wait(400)
