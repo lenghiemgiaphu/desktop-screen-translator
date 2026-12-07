@@ -1,5 +1,41 @@
 # Change log (v2.0 - v3.0)
 
+## v3.1.0 - "Smarter context, translation memory, accuracy and a correction loop"
+
+Phase 0 (defects found while reading v3.0):
+- **Digit-blind fuzzy match fixed.** "Step 2" / "Page 12" / "Python 3.12" no longer match the stored "Step 1" / "Page 1" /
+  "Python 3.11" (`numeric_tokens`: ASCII + full-width digits, decimals, versions, Chinese numerals). `term_hints` got the same guard.
+- **Translation cache key** is now (text, target, domain, engine fingerprint); the cached value keeps the engine label and the
+  detected language; replacing the engine chain clears the cache.
+- **Lens payload** pairs results with OCR blocks by block index (an EMPTY result no longer makes the Lens "unavailable").
+- Clipboard / history sessions remember their lines (Re-scan, domain lock and language change work for them) and delayed
+  animations / timers never touch a deleted widget (the two failures of the last test run).
+
+New: site-level context (A1), translation memory with learned templates (A2), selected text without OCR (A3), corrections and
+OCR-fix memory (A4), shareable domain packs (A5), sensitive applications and per-application profiles (A6). See README 2.1.
+
+Not verified on a real Windows desktop: see `docs/MANUAL_QA.md` "v3.1".
+
+## v3.0.1 - first run of the offscreen Qt tests on a real Windows machine (12 failures fixed)
+
+Real defects found by `pytest tests/ui` and fixed in the code:
+- **Clipboard sessions could not be re-scanned or re-translated.** `MultiLineOverlay.start_job(texts=...)` never stored
+  the lines, so Re-scan was disabled, the domain lock and the language box had nothing to re-translate. It now keeps them.
+- **Manager window: the detail panel did not follow the selection** (it only refreshed on reload). Fixed.
+- **Manager window opened sorted by id DESCENDING** (Qt's default indicator), so "row 0" was the newest entry. It now opens
+  id-ascending; a saved header state still wins.
+- Popup toolbar: spacing 6 -> 4 px and Save padding 12 -> 10 px so long Save labels ("Saved 2 - 1 failed") fit at 360 px.
+- Study summary said "N cards" but counted answers (a failed card is asked twice): the label now says "reviews".
+- `PipelineJob` no longer assumes the telemetry sink has an `enabled` attribute.
+
+Test-layer fixes (the tests were wrong, not the app):
+- `tests/ui/conftest.py` gives Qt's `offscreen` platform real fonts on Windows (`QT_QPA_FONTDIR`): without them Qt printed
+  `QFontDatabase: Cannot find font directory` for every test and measured widgets with a fallback font (toolbar 483 px
+  instead of ~280 px). **Golden images made before this change must be regenerated** (see `docs/MANUAL_QA.md`).
+- Live-refresh test now shows the window (the listener is registered in `showEvent`); the edit test selects by id;
+  Ctrl+S is tested through its `QShortcut` (offscreen windows are not reliably "active"); the resize test sends a real
+  `MouseMove` event (`QTest.mouseMove` only moves the OS cursor in Qt 5); `RecordingTelemetry` has `enabled`.
+
 ## v3.0.0 - "Heavyweight" release (delivered as one package)
 
 Written without a Windows desktop and without PyQt5 in the build sandbox: everything Qt-free is covered by tests

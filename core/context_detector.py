@@ -150,6 +150,8 @@ class AppContext:
     window_title: str = ""
     domain: str = GENERAL
     app_label: str = ""
+    site_label: str = ""         # display only ("GitHub"); never sent to telemetry, logs or AI engines by default
+    sensitive: bool = False      # a password manager etc.: no history, no memory persistence, no online engine
 
     @property
     def domain_label(self) -> str:
@@ -164,7 +166,8 @@ class AppContext:
         if self.domain == GENERAL:
             return self.app_label or "General"
         if self.app_label and self.app_label != self.domain_label:
-            return f"{self.app_label} ({self.domain_label})"
+            where = f"{self.app_label} - {self.site_label}" if self.site_label else self.app_label
+            return f"{where} ({self.domain_label})"
         return self.domain_label
 
 
@@ -199,6 +202,10 @@ def classify(process_name: str, window_title: str = "") -> AppContext:
     exe = process_basename(process_name or "")
     if exe in PROCESS_MAP:
         domain, label = PROCESS_MAP[exe]
+        if domain == "browser":
+            # v3.1: a browser is not "just a browser": the page (host / title) decides, e.g. arXiv -> academic
+            from . import web_context
+            return web_context.resolve(exe, window_title).context
         return AppContext(exe, window_title or "", domain, label)
     if exe not in IGNORED_PROCESSES:
         for pattern, domain, label in TITLE_HINTS:
@@ -215,6 +222,26 @@ def get_foreground_context() -> AppContext:
         return _win32_foreground()
     except Exception:  # never let context detection break a capture
         return AppContext()
+
+
+def get_foreground_hwnd() -> int:
+    """Handle of the foreground window (0 when unknown / not Windows / it is our own window)."""
+    if sys.platform != "win32":
+        return 0
+    try:  # pragma: no cover - Windows only
+        import ctypes
+        from ctypes import wintypes
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        user32.GetForegroundWindow.restype = wintypes.HWND
+        user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+        hwnd = user32.GetForegroundWindow()
+        if not hwnd:
+            return 0
+        pid = wintypes.DWORD(0)
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        return 0 if pid.value == os.getpid() else int(hwnd)
+    except Exception:  # noqa: BLE001
+        return 0
 
 
 def _win32_foreground() -> AppContext:  # pragma: no cover - Windows only

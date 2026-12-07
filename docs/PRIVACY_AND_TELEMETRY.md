@@ -17,6 +17,17 @@ manager, a private message), do not translate it. Glossary hits are answered loc
 The released `.exe` ships with **no** Supabase project configured, so by default no statistics are
 sent at all.
 
+### 1.0 What v3.1 stores and what it never sends
+
+| Data | Where | Notes |
+| :-- | :-- | :-- |
+| Translation memory `tm.sqlite` | your computer only | *Templates* of translated UI lines (`{0} files changed` -> its translation), language, domain, engine id. Concrete numbers, file names and paths are **not** stored. On disk only when `tm_persist` allows it (default: follows *Keep a local history*). Never stored while a sensitive application is in front. Clear it in Settings > Privacy. |
+| `corrections.json` | your computer only | Your corrections and OCR fixes; counters are keyed by a hash of the normalised text. Clear it in Settings > Privacy. |
+| Window title, address-bar host, URL | **nowhere** | Used only to pick the domain; not logged, not stored, not in telemetry. The optional address-bar read (`web_context_uia`, off) keeps only the host name for 2 seconds. |
+| Site name (e.g. "GitHub") | AI engines **only** if *Share the short site name with AI engines* is ticked (off) | AI engines otherwise receive the domain only. |
+| Selected text | the translation engines you enabled, like any other recognised text | The copy fallback sends Ctrl+C to the foreground application, which may leave an entry in Windows clipboard history; the app restores your clipboard and marks the restore so that it stays out of history. *UI Automation only* never touches the clipboard. |
+| Sensitive applications (password managers) | - | No history record, no translation-memory file, **no online engine** (only the Glossary / Packs / Database / an offline engine answer). Telemetry gets no new field in v3.1 (the `Source` enum is unchanged: a memory answer reports `cache`). |
+
 ### 1.1 Translation engines (v3.0)
 
 The first row above describes the default (Google only). Every other engine is **off** until you enable it in

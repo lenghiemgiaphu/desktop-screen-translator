@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from dataclasses import dataclass
-from typing import Optional
+from typing import Optional, Tuple
 
 # CJK ideographs, kana, hangul, CJK punctuation and full-width forms
 CJK_CHAR_CLASS = r"\u4e00-\u9fff\u3040-\u30ff\uac00-\ud7af\u3000-\u303f\uff00-\uffef"
@@ -261,3 +261,49 @@ def guess_lang_code(text: str) -> str:
     if _VIET_RE.search(text):
         return "vi"
     return "en"
+
+
+# ----------------------------------------------------------------- numbers (digit guard for fuzzy matching)
+_NUM_RE = re.compile(r"\d+(?:[.,:]\d+)*")
+_CJK_NUM_RUN = re.compile(r"[\u3007\u96f6\u4e00\u4e8c\u4e24\u4e09\u56db\u4e94\u516d\u4e03\u516b\u4e5d\u5341\u767e\u5343\u4e07]+")
+_CJK_DIGIT = {"\u3007": 0, "\u96f6": 0, "\u4e00": 1, "\u4e8c": 2, "\u4e24": 2, "\u4e09": 3, "\u56db": 4, "\u4e94": 5,
+              "\u516d": 6, "\u4e03": 7, "\u516b": 8, "\u4e5d": 9}
+_CJK_UNIT = {"\u5341": 10, "\u767e": 100, "\u5343": 1000}
+
+
+def _cjk_number(run: str) -> Optional[str]:
+    """Value of a run of Chinese numerals as a decimal string (``\u4e09`` -> ``3``, ``\u5341\u4e8c`` -> ``12``,
+    ``\u4e8c\u4e09`` (positional) -> ``23``); ``None`` when the run is not a number."""
+    if not run:
+        return None
+    if "\u4e07" in run:                                  # 10 000: rare in UI text; keep the literal run as a token
+        return run
+    if not any(ch in _CJK_UNIT for ch in run):
+        if all(ch in _CJK_DIGIT for ch in run):
+            return str(int("".join(str(_CJK_DIGIT[ch]) for ch in run)))
+        return None
+    total, current = 0, None
+    for ch in run:
+        if ch in _CJK_DIGIT:
+            current = _CJK_DIGIT[ch]
+        else:
+            unit = _CJK_UNIT[ch]
+            total += (1 if current is None else current) * unit
+            current = None
+    return str(total + (current or 0))
+
+
+def numeric_tokens(text: str) -> Tuple[str, ...]:
+    """Every number of ``text`` in order (ASCII and full-width digits, decimals, versions, times, Chinese numerals).
+
+    ``"Python 3.12"`` -> ``("3.12",)``; ``"Page 12 of 30"`` -> ``("12", "30")``; ``"\u7b2c\u4e09\u9875"`` -> ``("3",)``.
+    The fuzzy glossary match refuses a candidate whose numbers differ from the query's: "Step 2" must never be
+    answered with the stored translation of "Step 1".
+    """
+    work = nfkc(text or "")
+    found = [(m.start(), m.group(0).replace(",", ".")) for m in _NUM_RE.finditer(work)]
+    for m in _CJK_NUM_RUN.finditer(work):
+        value = _cjk_number(m.group(0))
+        if value is not None and len(m.group(0)) <= 6:
+            found.append((m.start(), value))
+    return tuple(v for _pos, v in sorted(found))

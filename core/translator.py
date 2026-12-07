@@ -17,7 +17,7 @@ from enum import Enum
 from typing import Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 from .context_detector import AppContext, GENERAL
-from .glossary import KIND_GLOSSARY, LOOKUP_ORDER, Glossary, GlossaryMatch
+from .glossary import KIND_GLOSSARY, KIND_PACK, LOOKUP_ORDER, Glossary, GlossaryMatch
 from .languages import lang_codes
 from .pronunciation import pinyin_for_pair
 from .text_utils import clean_cjk_spaces, clean_for_glossary, collapse_ws, decompose_ui_text, has_han
@@ -57,6 +57,11 @@ def classify_error(exc: BaseException) -> ErrorKind:
     return ErrorKind.NETWORK
 
 
+BLOCKED_SENSITIVE = "sensitive"     # TranslationResult.error_kind: online engines are off for a sensitive app
+USER_ENGINE = "user"                # TranslationResult.engine of a translation the user corrected in the popup
+MEMORY_ENGINE = "memory"            # TranslationResult.engine of a translation-memory answer (Source stays CACHE)
+
+
 class Source(str, Enum):
     GLOSSARY = "glossary"
     GOOGLE = "google"
@@ -89,6 +94,8 @@ class TranslationResult:
         """What an error card says (kind-specific, never just "check your connection")."""
         if self.source is not Source.ERROR:
             return ""
+        if self.error_kind == BLOCKED_SENSITIVE:
+            return "Online translation is off for this app (sensitive) - use an offline engine or the glossary"
         if self.error_kind == ErrorKind.RATE_LIMIT.value:
             wait = max(1, int(math.ceil(self.retry_after))) if self.retry_after else 0
             return f"Rate limited - retrying in {wait} s" if wait else "Rate limited - try again in a moment"
@@ -116,12 +123,12 @@ class TranslationResult:
     def badge(self) -> str:
         if self.source is Source.GLOSSARY:
             tail = f" \u2022 {self.entry_context}" if self.entry_context else ""
-            label = "Glossary" if self.origin == KIND_GLOSSARY else "Local DB"
+            label = {KIND_GLOSSARY: "Glossary", KIND_PACK: "Pack"}.get(self.origin, "Local DB")
             return f"{label} \u2022 {self.score}%{tail}"
         if self.source is Source.GOOGLE:
             return self.engine_label or "Google"
         if self.source is Source.CACHE:
-            return "Cached"
+            return {MEMORY_ENGINE: "Memory", USER_ENGINE: "Edited"}.get(self.engine, "Cached")
         if self.source is Source.ERROR:
             return "Offline / Error"
         return ""
@@ -149,18 +156,32 @@ class LRUCache:
             self._data.move_to_end(key)
             return self._data[key]
 
-    def put(self, key, value: str) -> None:
+    def put(self, key, value) -> None:
         with self._lock:
             self._data[key] = value
             self._data.move_to_end(key)
             while len(self._data) > self.maxsize:
                 self._data.popitem(last=False)
 
+    def clear(self) -> None:
+        with self._lock:
+            self._data.clear()
+
     def __len__(self) -> int:
         return len(self._data)
 
     def __contains__(self, key) -> bool:
         return key in self._data
+
+
+@dataclass(frozen=True)
+class CachedTranslation:
+    """What the in-memory cache remembers: the text AND who produced it (the badge / detected language of a
+    cached line must not be lost)."""
+    text: str
+    engine: str = ""
+    engine_label: str = ""
+    detected_lang: str = ""
 
 
 # Threads whose request outlived its timeout cannot be killed in Python. They are
@@ -224,7 +245,7 @@ class HybridTranslator:
                  batch_char_limit: int = 3500, limiter: Optional[RateLimiter] = None,
                  classifier: Callable[[BaseException], ErrorKind] = classify_error,
                  clock: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep,
-                 rng: Callable[[], float] = random.random, chain=None):
+                 rng: Callable[[], float] = random.random, chain=None, tm=None):
         stores = [glossaries] if isinstance(glossaries, Glossary) else list(glossaries)
         # D1: user Glossary before bundled Database (stable: equal kinds keep the given order)
         self.glossaries: List[Glossary] = sorted(stores, key=_store_rank)
@@ -237,9 +258,47 @@ class HybridTranslator:
         self.classifier = classifier
         # Optional ordered engine chain (core.engines.chain.EngineChain). ``None`` keeps the proven
         # single-backend path below (the default: only Google enabled).
+        self.tm = tm                                    # core.tm.TranslationMemory or None (no memory)
+        self.share_site_with_ai = False                 # setting: the short site label may go to AI engines
+        self.engine_filter: Optional[Tuple[str, ...]] = None   # application profile: only these engine ids
+        self._chain = None
+        self._fingerprint_cache: Tuple[int, str] = (-1, "")
         self.chain = chain
         self._failures: Dict[tuple, Tuple[float, str, str]] = {}   # (text, target) -> (until, kind, message)
         self._failures_lock = threading.Lock()
+
+    @property
+    def chain(self):
+        return self._chain
+
+    @chain.setter
+    def chain(self, value) -> None:
+        """Replacing the engine chain (Settings > Translation engines) drops every remembered translation: they
+        were produced by other engines / another order."""
+        self._chain = value
+        self._fingerprint_cache = (-1, "")
+        self.cache.clear()
+
+    def engine_fingerprint(self) -> str:
+        """Identifies the engine setup: part of the cache key, so reordering / enabling engines is effective at once."""
+        if self._chain is None:
+            return "legacy"
+        try:
+            ids = [str(getattr(e, "id", "?")) for e in self._chain.engines
+                   if getattr(e, "is_configured", lambda: True)()
+                   and (self.engine_filter is None or getattr(e, "id", "?") in self.engine_filter)]
+            return "|".join(ids)
+        except Exception:  # noqa: BLE001 - a broken engine must not break the cache
+            return "chain"
+
+    def _cache_key(self, text: str, gt_code: str, domain: str) -> tuple:
+        """(text, target, domain class, engine fingerprint): the same untranslated string in an IDE and in Office
+        is cached separately, and a changed engine setup never serves old answers."""
+        return (text, gt_code, domain or GENERAL, self.engine_fingerprint())
+
+    def set_stores(self, stores: Sequence[Glossary]) -> None:
+        """Replace the lookup stores (Glossary, enabled packs, Database): sorted by kind, given order kept inside a kind."""
+        self.glossaries = sorted(list(stores), key=_store_rank)
 
     @property
     def glossary(self) -> Optional[Glossary]:
@@ -268,8 +327,10 @@ class HybridTranslator:
         codes = lang_codes(target_lang_name)
         db_code, gt_code = codes["db"], codes["gt"]
         domain = context.domain if context else GENERAL
+        sensitive = bool(getattr(context, "sensitive", False))
         for store in self.glossaries:
             store.refresh_if_changed()
+        tm_lines = 0
 
         used: Dict[int, Tuple[Glossary, List[str]]] = {}      # user-store entries that won a lookup
         results: List[Optional[TranslationResult]] = [None] * len(texts)
@@ -296,9 +357,25 @@ class HybridTranslator:
                 if store.kind == KIND_GLOSSARY and match.entry_id:
                     used.setdefault(id(store), (store, []))[1].append(match.entry_id)
                 continue
-            cached = self.cache.get((text, gt_code))
+            if self.tm is not None:                       # translation memory: instant, no engine call
+                try:
+                    memo = self.tm.lookup(text, gt_code, domain)
+                except Exception:  # noqa: BLE001 - memory must never break a translation
+                    log.debug("translation memory lookup failed", exc_info=True)
+                    memo = None
+                if memo is not None:
+                    tm_lines += 1
+                    results[i] = TranslationResult(text, memo.text, Source.CACHE, pinyin=pinyin_for_pair(text, memo.text),
+                                                   engine=MEMORY_ENGINE, engine_label="Memory")
+                    continue
+            cached = self.cache.get(self._cache_key(text, gt_code, domain))
             if cached is not None:
-                results[i] = TranslationResult(text, cached, Source.CACHE, pinyin=pinyin_for_pair(text, cached))
+                if isinstance(cached, str):                       # an entry written by older code
+                    cached = CachedTranslation(cached)
+                results[i] = TranslationResult(
+                    text, cached.text, Source.CACHE, pinyin=pinyin_for_pair(text, cached.text),
+                    engine=cached.engine, engine_label=cached.engine_label, detected_lang=cached.detected_lang,
+                    src_lang=(cached.detected_lang.split("-")[0] if cached.detected_lang else ""))
                 continue
             failed = self._recent_failure(text, gt_code) if use_failure_cache else None
             if failed is not None:
@@ -308,11 +385,21 @@ class HybridTranslator:
                 continue
             pending.setdefault(_source_bucket(text, gt_code), []).append((i, text))
 
+        if tm_lines and self.tm is not None:
+            try:                                         # a batch fully answered from memory = one request saved
+                self.tm.count_answer(tm_lines, 1 if not pending else 0)
+            except Exception:  # noqa: BLE001
+                log.debug("translation memory counter failed", exc_info=True)
+
         for bucket, items in pending.items():
-            if self.chain is not None:
-                self._translate_with_chain(bucket, items, gt_code, db_code, context, results)
+            if sensitive and not (self.chain is not None and self.chain.has_offline()):
+                for idx, text in items:                  # nothing local can answer: say so, never go online
+                    results[idx] = TranslationResult(text, "", Source.ERROR, error="online translation is off",
+                                                     error_kind=BLOCKED_SENSITIVE)
+            elif self.chain is not None:
+                self._translate_with_chain(bucket, items, gt_code, db_code, context, results, domain, sensitive)
             else:
-                self._translate_pending(bucket, items, gt_code, results)
+                self._translate_pending(bucket, items, gt_code, results, domain)
 
         for store, entry_ids in used.values():
             try:
@@ -400,23 +487,39 @@ class HybridTranslator:
                 unique.append(pair)
         kind = "ui" if all(len(t) < 60 and "\n" not in t for t in texts) else "sentence"
         label = getattr(context, "app_label", "") or getattr(context, "process_name", "") or ""
+        site = getattr(context, "site_label", "") if self.share_site_with_ai else ""
+        if site:
+            label = f"{label} - {site}" if label else site
         return EngineContext(app_label=str(label), domain=domain if domain != GENERAL else "",
                              block_kind=kind, glossary_terms=tuple(unique[:12]))
 
+    def _learn(self, text: str, translated: str, gt_code: str, domain: str, engine: str) -> None:
+        if self.tm is None:
+            return
+        try:
+            self.tm.learn(text, translated, gt_code, domain, engine)
+        except Exception:  # noqa: BLE001 - learning is best effort
+            log.debug("translation memory learn failed", exc_info=True)
+
     def _translate_with_chain(self, source: str, items: List[Tuple[int, str]], gt_code: str, db_code: str,
                               context: Optional[AppContext],
-                              results: List[Optional[TranslationResult]]) -> None:
+                              results: List[Optional[TranslationResult]], domain: str = GENERAL,
+                              sensitive: bool = False) -> None:
         from .langguess import detect_source_lang
         for chunk in self._chunks(items):
             texts = [t for _, t in chunk]
-            outcomes = self.chain.translate_batch(texts, source, gt_code, self._engine_context(texts, db_code, context))
+            outcomes = self.chain.translate_batch(texts, source, gt_code, self._engine_context(texts, db_code, context),
+                                                  offline_only=sensitive, only=self.engine_filter)
             for (idx, text), outcome in zip(chunk, outcomes):
                 if isinstance(outcome, ChainOutcome):
-                    self.cache.put((text, gt_code), outcome.text)
                     detected = outcome.detected_lang or ""
                     if not detected:
                         guess = detect_source_lang(text)
                         detected = guess.code if guess.code and guess.code != "und" else ""
+                    self.cache.put(self._cache_key(text, gt_code, domain),
+                                   CachedTranslation(outcome.text, outcome.engine_id, outcome.engine_label, detected))
+                    if not sensitive:
+                        self._learn(text, outcome.text, gt_code, domain, outcome.engine_id)
                     results[idx] = TranslationResult(
                         text, outcome.text, Source.GOOGLE, pinyin=pinyin_for_pair(text, outcome.text),
                         engine=outcome.engine_id, engine_label=outcome.engine_label, detected_lang=detected,
@@ -431,7 +534,7 @@ class HybridTranslator:
                                                      retry_after=retry)
 
     def _translate_pending(self, source: str, items: List[Tuple[int, str]], gt_code: str,
-                           results: List[Optional[TranslationResult]]) -> None:
+                           results: List[Optional[TranslationResult]], domain: str = GENERAL) -> None:
         for chunk in self._chunks(items):
             translations = self._translate_chunk(source, [t for _, t in chunk], gt_code)
             for (idx, text), outcome in zip(chunk, translations):
@@ -440,7 +543,8 @@ class HybridTranslator:
                     results[idx] = TranslationResult(text, "", Source.ERROR, error=message, error_kind=kind,
                                                      retry_after=FAILURE_CACHE_SECONDS)
                 else:
-                    self.cache.put((text, gt_code), outcome)
+                    self.cache.put(self._cache_key(text, gt_code, domain), CachedTranslation(outcome))
+                    self._learn(text, outcome, gt_code, domain, "google")
                     results[idx] = TranslationResult(text, outcome, Source.GOOGLE, pinyin=pinyin_for_pair(text, outcome))
 
     def _translate_chunk(self, source: str, texts: List[str], gt_code: str):

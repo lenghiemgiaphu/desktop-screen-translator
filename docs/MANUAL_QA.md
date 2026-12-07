@@ -176,3 +176,35 @@ v3.0 was written in a sandbox without a Windows desktop and without PyQt5. Run `
 
 ### Installer
 - [ ] `python scripts/build_exe.py` then `python scripts/build_installer.py`; install per-user, start menu entry, optional autostart, uninstall removes the Run value; the exe starts on a clean profile; checksums match `SHA256SUMS.txt`.
+
+
+## v3.0.1 - after the offscreen test fixes
+- [ ] **Golden images**: delete `tests/ui/golden/*.png`, run `python -m pytest tests/ui/test_golden.py` once (it generates the
+      references and reports "skipped"), run it again (must be all green). Repeat only when the UI changes on purpose.
+- [ ] **Ctrl+S in the popup** (real key press, the popup active): saves the shown results ("Saved N" in the status line).
+- [ ] Clipboard session (`Ctrl+Shift+V` or the tray "Clipboard text"): **Re-scan** is enabled and re-translates the text;
+      changing the domain lock or the language box re-translates it too.
+- [ ] Glossary Manager: click a row -> the detail panel on the right shows that entry; the list opens with `GL_0001` / `UI_001` on top.
+
+
+## v3.1 (everything here is UNVERIFIED on a real Windows desktop)
+**Site context (A1)**
+- [ ] Chrome on arxiv.org -> the pill says *Chrome - arXiv (Academic)*; GitHub -> *(IDE)*; a PDF tab titled `2401.01234v2` -> Academic.
+- [ ] Settings > Context: add a host rule for a site you use, type its host in *Test* -> the rule is named. Reorder rules: the first match wins.
+- [ ] Tick *Read the browser address bar* (experimental) in Chrome, Edge and Firefox: the pill still appears in < 0.2 s after F8; with a page whose title says nothing, the host rule still applies. If it never works, leave it off (title rules remain).
+**Translation memory (A2)**
+- [ ] Translate a screen with "3 files changed", then one with "12 files changed" (same domain): the second card says *Memory* and no request is sent (watch app.log at DEBUG or disconnect the network).
+- [ ] Settings > Privacy: the counter grows; *Clear translation memory* empties it; with *Never* nothing appears in `%APPDATA%\ContextualUITranslator\tm.sqlite`.
+**Selected text (A3)**
+- [ ] Select text in Notepad, Chrome, VS Code and press `Ctrl+Shift+F10`: a popup opens next to the cursor. Chrome must NOT open DevTools (that would mean Ctrl+Shift+C was sent).
+- [ ] The clipboard content you had before is back afterwards (copy something, run the hotkey, paste).
+- [ ] An elevated window (Task Manager "Run as administrator" shell): the hotkey explains why it refuses. A password field: refused. With *UI Automation only* ticked, nothing is copied.
+- [ ] Popup placement at the screen edges and on a second monitor with a different scale.
+**Corrections (A4)**
+- [ ] Card menu *Edit translation*: Enter accepts, Esc cancels and does NOT close the popup. Do the same correction of a Database term on two scans -> the "corrected this twice" bar appears.
+- [ ] *Edit recognised text* re-translates only that line; the next scan shows *auto-corrected* with *Undo*.
+**Packs (A5)**
+- [ ] Tray > Domain Packs: import `starter_packs/starter-git-vscode.cutpack.json`, enable it, scan "Stage Changes" in VS Code -> badge *Pack*. Edit the JSON file by one letter and import again -> refused (checksum).
+**Guard rails (A6)**
+- [ ] Open a password manager and capture something: the pill shows the sensitive notice, nothing is added to History, and an online engine is not used.
+- [ ] Settings > Context > profiles: add `notepad.exe` with a different target language; a capture over Notepad uses it.

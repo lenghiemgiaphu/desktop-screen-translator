@@ -169,13 +169,26 @@ class EngineChain:
         for r in self.runners:
             r.breaker.reset()
 
+    def has_offline(self) -> bool:
+        """True when an enabled engine runs locally (nothing leaves the machine)."""
+        return any(getattr(r.engine.capabilities, "offline", False) and r.engine.is_configured() for r in self.runners)
+
     def translate_batch(self, texts: Sequence[str], source: str, target: str,
-                        context: Optional[EngineContext] = None) -> List[Union[ChainOutcome, Exception]]:
-        """One outcome per text. If every engine fails, every outcome is the last meaningful error."""
+                        context: Optional[EngineContext] = None,
+                        offline_only: bool = False,
+                        only: Optional[Sequence[str]] = None) -> List[Union[ChainOutcome, Exception]]:
+        """One outcome per text. If every engine fails, every outcome is the last meaningful error.
+
+        ``offline_only`` (sensitive contexts) skips every engine that sends text off the machine; ``only`` (an
+        application profile) restricts the chain to those engine ids, keeping the chain's order."""
         if not texts:
             return []
         last: Optional[EngineError] = None
         for runner in self.runners:
+            if offline_only and not getattr(runner.engine.capabilities, "offline", False):
+                continue
+            if only is not None and runner.engine.id not in only:
+                continue
             if not runner.usable:
                 if runner.engine.is_configured() and runner.breaker.remaining() > 0 and last is None:
                     last = runner.last_error or EngineError(f"{runner.engine.label} is paused after errors",

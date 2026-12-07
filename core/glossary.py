@@ -38,7 +38,7 @@ from typing import Callable, Dict, FrozenSet, Iterable, List, NamedTuple, Option
 
 from .context_detector import GENERAL, GLOBAL_CONTEXT, domain_adjustments
 from .langguess import UNDETERMINED
-from .text_utils import has_han, is_shortcut, normalize_for_match
+from .text_utils import has_han, is_shortcut, normalize_for_match, numeric_tokens
 
 log = logging.getLogger(__name__)
 
@@ -49,12 +49,13 @@ DEFAULT_THRESHOLD = 80
 # ----------------------------------------------------------------- store kinds
 KIND_DATABASE = "database"
 KIND_GLOSSARY = "glossary"
-STORE_KINDS = (KIND_DATABASE, KIND_GLOSSARY)
+KIND_PACK = "pack"                 # read-only domain pack (core/packs.py)
+STORE_KINDS = (KIND_DATABASE, KIND_GLOSSARY, KIND_PACK)
 # D1: the user's Glossary is consulted before the bundled Database; on an equal score the
 # earlier store wins. (Named constant so the decision can be changed in one place.)
-LOOKUP_ORDER = (KIND_GLOSSARY, KIND_DATABASE)
+LOOKUP_ORDER = (KIND_GLOSSARY, KIND_PACK, KIND_DATABASE)
 # entry id prefix and zero-padding per store
-ID_FORMAT = {KIND_DATABASE: ("UI_", 3), KIND_GLOSSARY: ("GL_", 4)}
+ID_FORMAT = {KIND_DATABASE: ("UI_", 3), KIND_GLOSSARY: ("GL_", 4), KIND_PACK: ("PK_", 4)}
 BACKUP_COUNT = 3                       # <file>.bak1 .. <file>.bak3
 
 # ------------------------------------------------------------------ the schema
@@ -62,7 +63,7 @@ BACKUP_COUNT = 3                       # <file>.bak1 .. <file>.bak3
 # language. Adding a metadata field therefore means adding it here, nowhere else.
 SRS_KEYS = frozenset({"due", "interval", "ease", "reps", "lapses", "last_review"})   # spaced-repetition state
 NON_LANGUAGE_KEYS = frozenset({"pinyin", "context", "src_lang", "created", "updated", "origin",
-                               "app", "note", "tags", "starred", "uses", "example"}) | SRS_KEYS
+                               "app", "note", "tags", "starred", "uses", "example", "template", "pack"}) | SRS_KEYS
 _LANG_CODE_RE = re.compile(r"^[a-z]{2,3}(-[A-Za-z]+)?$")
 _TEXT_META_KEYS = frozenset({"pinyin", "src_lang", "created", "updated", "origin", "app", "note", "example"})
 
@@ -218,7 +219,7 @@ class GlossaryMatch:
 
     @property
     def origin_label(self) -> str:
-        return "Glossary" if self.origin == KIND_GLOSSARY else "Local DB"
+        return {KIND_GLOSSARY: "Glossary", KIND_PACK: "Pack"}.get(self.origin, "Local DB")
 
     def as_tuple(self) -> Tuple[str, str, str, int]:
         """``(translated_text, source_badge, pinyin, confidence_score)``."""
@@ -245,6 +246,8 @@ class _Term:
     translations: Dict[str, str]
     pinyin: str
     contexts: FrozenSet[str]
+    nums: Tuple[str, ...] = ()           # the numbers of the term (digit guard); ignored for template entries
+    template: bool = False
 
 
 def _now() -> str:
@@ -263,6 +266,9 @@ class Glossary:
         self._lock = threading.RLock()
         self._raw: Dict[str, dict] = {}
         self._terms: List[_Term] = []
+        # (terms, {numbers: {length: [positions]}}, [template positions]): replaced as ONE tuple on rebuild so a
+        # lookup never mixes an old term list with a new index.
+        self._snap: Tuple[List[_Term], Dict[Tuple[str, ...], Dict[int, List[int]]], List[int]] = ([], {}, [])
         self._mtime: Optional[float] = None
         self._changed = False
         self._listeners: List[Callable[[], None]] = []
@@ -440,8 +446,17 @@ class Glossary:
             for lang, text in translations.items():
                 norm = normalize_for_match(text)
                 if norm:
-                    terms.append(_Term(norm, lang, str(entry_id), translations, pinyin, contexts))
+                    terms.append(_Term(norm, lang, str(entry_id), translations, pinyin, contexts,
+                                       numeric_tokens(norm), entry.get("template") is True))
+        index: Dict[Tuple[str, ...], Dict[int, List[int]]] = {}
+        template_positions: List[int] = []
+        for position, term in enumerate(terms):
+            if term.template:
+                template_positions.append(position)
+            else:
+                index.setdefault(term.nums, {}).setdefault(len(term.norm), []).append(position)
         self._terms = terms
+        self._snap = (terms, index, template_positions)
 
     def __len__(self) -> int:
         return len(self._raw)
@@ -639,13 +654,32 @@ class Glossary:
         query = normalize_for_match(text)
         if not query:
             return None
-        terms = self._terms  # snapshot (list is replaced atomically on rebuild)
+        terms, index, template_positions = self._snap   # one consistent snapshot (replaced atomically on rebuild)
         best: Optional[GlossaryMatch] = None
         best_key: Tuple[int, int, int] = (-1, -1, -1)
         lq = len(query)
-        for term in terms:
+        qnums = numeric_tokens(query)
+        # Candidate terms: same numbers as the query and a length that can still reach the threshold
+        # (ratio <= 2*min/(la+lb)), plus the rare template entries. This is exactly the set the checks below
+        # would let through, in the original order, so the result is identical to scanning every term.
+        low = int(self.threshold * lq / max(1, 200 - self.threshold))
+        while low > 0 and 200 * min(lq, low - 1) >= self.threshold * (lq + low - 1):
+            low -= 1
+        high = lq * (200 - self.threshold) // max(1, self.threshold) + 1
+        positions: List[int] = list(template_positions)
+        by_length = index.get(qnums)
+        if by_length:
+            for length in range(max(1, low), high + 1):
+                found = by_length.get(length)
+                if found:
+                    positions.extend(found)
+        positions.sort()
+        for position in positions:
+            term = terms[position]
             if target_code not in term.translations:
                 continue
+            if not term.template and term.nums != qnums:
+                continue                       # digit guard: "Step 2" is never answered with the entry of "Step 1"
             lt = len(term.norm)
             # cheap upper bound: ratio <= 2*min/(la+lb)
             if 200 * min(lq, lt) < self.threshold * (lq + lt):
@@ -690,7 +724,7 @@ class Glossary:
                 continue
             if term.norm not in hay:                        # cheap substring test first: the regex runs on hits only
                 continue
-            if not re.search(r"(?<!\w)" + re.escape(term.norm) + r"(?!\w)", hay):
+            if not re.search(r"(?<![\w.,:])" + re.escape(term.norm) + r"(?!\w)(?![.,:]\d)", hay):
                 continue
             source = term.translations.get(term.lang, term.norm)
             key = term.norm
