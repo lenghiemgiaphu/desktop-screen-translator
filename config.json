@@ -7,32 +7,131 @@
   "auto_group_paragraphs": true,
   "dark_mode_auto_invert": true,
   "ocr_languages": [],
-  "theme": "academic_light",
+  "theme": "midnight_glass",
   "save_history": true,
   "unpinned_behavior": "behind",
   "keep_rescan_snapshot": true,
+  "effects": "full",
+  "use_accent_colour": false,
+  "popup_opacity": 100,
+  "compact_mode": false,
+  "hover_actions": false,
+  "ui_language": "auto",
+  "translation_engines": [
+    {
+      "id": "google",
+      "enabled": true
+    },
+    {
+      "id": "offline",
+      "enabled": false
+    },
+    {
+      "id": "mymemory",
+      "enabled": false
+    },
+    {
+      "id": "libretranslate",
+      "enabled": false
+    },
+    {
+      "id": "deepl",
+      "enabled": false
+    },
+    {
+      "id": "azure",
+      "enabled": false
+    },
+    {
+      "id": "llm",
+      "enabled": false
+    }
+  ],
+  "engine_settings": {},
+  "llm_usage": {
+    "tokens_in": 0,
+    "tokens_out": 0
+  },
+  "ocr_engine": "auto",
+  "ocr_ui_automation": false,
+  "app_rules": {},
+  "custom_domains": {},
+  "web_rules": [],
+  "web_context_uia": false,
+  "share_site_with_ai": false,
+  "tm_persist": "auto",
+  "selection_hotkey": "ctrl+shift+f10",
+  "selection_uia_only": false,
+  "sensitive_guard": true,
+  "sensitive_processes": [
+    "1password.exe",
+    "bitwarden.exe",
+    "keepass.exe",
+    "keepassxc.exe",
+    "lastpass.exe",
+    "dashlane.exe",
+    "enpass.exe",
+    "nordpass.exe",
+    "roboform.exe",
+    "keeper.exe",
+    "protonpass.exe",
+    "psono.exe"
+  ],
+  "sensitive_titles": [
+    "1password",
+    "bitwarden",
+    "keepass",
+    "lastpass",
+    "dashlane",
+    "enpass",
+    "nordpass",
+    "password manager"
+  ],
+  "app_profiles": {},
+  "pack_order": [],
+  "corrections_suggest": true,
+  "sync_folder": "",
+  "backup_interval_hours": 24,
+  "backup_keep": 14,
+  "hotkey_backend": "auto",
+  "lens_hotkey": "ctrl+shift+l",
+  "autostart": false,
+  "update_check": false,
+  "update_repo": "lenghiemgiaphu/UI_Screen_Translator_Tool",
+  "last_update_check": "",
+  "auto_hide_seconds": 0,
+  "hover_translate": false,
+  "hover_modifier": "alt",
+  "keep_examples": false,
+  "study_new_per_day": 20,
+  "study_reviews_per_day": 200,
+  "study_mode": "term_to_translation",
+  "snap_to_edge": true,
+  "onboarding_done": true,
+  "study_geometry": {},
+  "settings_geometry": {},
   "overlay_geometry": {
     "\\\\.\\DISPLAY1": [
-      539,
-      238,
-      511,
-      301
+      549,
+      127,
+      583,
+      456
     ]
   },
   "glossary_geometry": {
     "\\\\.\\DISPLAY1": [
       190,
-      63,
+      56,
       900,
-      553
+      560
     ]
   },
   "database_geometry": {},
-  "glossary_header_state": "AAAA/wAAAAAAAAABAAAAAQAAAAABAAAAAAAAAAAAAAAAAAAAAAAABAYAAAAJAQEBAQAAAAAAAAAAAAAAAGQAAAA8AAAAhAAAAAAAAAAJAAAAUAAAAAEAAAAAAAAAvgAAAAEAAAAAAAAAvgAAAAEAAAAAAAAAWgAAAAEAAAAAAAAAggAAAAEAAAAAAAAAZAAAAAEAAAAAAAAAWgAAAAEAAAAAAAAAPAAAAAEAAAAAAAAAZAAAAAEAAAAAAAAD6AAAAABk",
+  "glossary_header_state": "AAAA/wAAAAAAAAABAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAABAYAAAAJAQEBAQAAAAAAAAAAAAAAAGQAAAA8AAAAhAAAAAAAAAAJAAAAUAAAAAEAAAAAAAAAvgAAAAEAAAAAAAAAvgAAAAEAAAAAAAAAWgAAAAEAAAAAAAAAggAAAAEAAAAAAAAAZAAAAAEAAAAAAAAAWgAAAAEAAAAAAAAAPAAAAAEAAAAAAAAAZAAAAAEAAAAAAAAD6AAAAABk",
   "database_header_state": "",
-  "device_uuid": "715fafcc-d5cf-4027-871a-20daacea9678",
-  "telemetry_enabled": false,
-  "telemetry_prompted": false,
+  "device_uuid": "66d9cda8-9a5e-4127-b977-63d60b595d9e",
+  "telemetry_enabled": true,
+  "telemetry_prompted": true,
   "supabase_url": "",
   "supabase_anon_key": ""
 }

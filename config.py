@@ -1,6 +1,7 @@
 """Persistent user settings (``config.json``) and Tesseract auto-discovery."""
 from __future__ import annotations
 
+import copy
 import json
 import logging
 import os
@@ -13,11 +14,18 @@ import uuid
 from pathlib import Path
 from typing import Dict, List, Optional
 
+from core.context_detector import BUILTIN_DOMAIN_NAMES, sanitize_app_rules, sanitize_custom_domains
+from core.sensitive import (BUILTIN_PROCESSES, BUILTIN_TITLE_KEYWORDS, sanitize_app_profiles, sanitize_process_list,
+                            sanitize_text_list)
+from core.web_context import sanitize_web_rules
+from core.engines.registry import DEFAULT_ORDER, sanitize_engine_list, sanitize_engine_settings
+from core.integration import is_portable, portable_data_dir
 from core.languages import DEFAULT_TARGET_LANG, LANG_MAP, PREFERRED_OCR_LANGS  # noqa: F401 (re-export)
+from core.updates import DEFAULT_REPO, valid_repo
 
 log = logging.getLogger(__name__)
 
-APP_VERSION = "2.4.0"
+APP_VERSION = "3.1.0"
 
 APP_NAME = "Contextual UI Screen Translator"
 APP_SERVER_NAME = "ContextualUITranslatorSingleInstance_v3"
@@ -29,7 +37,10 @@ DATA_DIR_NAME = "ContextualUITranslator"
 # UI themes (palettes live in ``ui/styles.py``; a unit test keeps both lists in sync)
 THEME_ACADEMIC_LIGHT = "academic_light"
 THEME_STUDIO_DARK = "studio_dark"
-THEME_NAMES = (THEME_ACADEMIC_LIGHT, THEME_STUDIO_DARK)
+THEME_MIDNIGHT_GLASS = "midnight_glass"
+THEME_SEPIA_PAPER = "sepia_paper"
+THEME_SYSTEM = "system"          # follows Windows light / dark; resolved to a palette by ui/styles.py
+THEME_NAMES = (THEME_ACADEMIC_LIGHT, THEME_STUDIO_DARK, THEME_MIDNIGHT_GLASS, THEME_SEPIA_PAPER, THEME_SYSTEM)
 DEFAULT_THEME = THEME_ACADEMIC_LIGHT
 
 DEFAULTS: Dict[str, object] = {
@@ -45,6 +56,53 @@ DEFAULTS: Dict[str, object] = {
     "save_history": True,         # keep the last captures in history.json (local only)
     "unpinned_behavior": "behind",   # unpinned popup: "behind" other windows when it loses focus | "ontop"
     "keep_rescan_snapshot": True,    # keep the last capture IN MEMORY for Re-scan (never written to disk)
+    # --- v3.0 ---------------------------------------------------------------------------------
+    "effects": "full",               # visual effects: "full" | "reduced" | "off" (off = no animation / translucency)
+    "use_accent_colour": False,      # derive the accent from the Windows accent colour (contrast is clamped to AA)
+    "popup_opacity": 100,            # unpinned popup opacity, 85-100 %
+    "compact_mode": False,           # single-line result rows
+    "hover_actions": False,          # result-card buttons appear on hover / focus only (still keyboard reachable)
+    "ui_language": "auto",           # "auto" | "en" | "vi"
+    "translation_engines": [dict(e) for e in DEFAULT_ORDER],   # ordered [{"id", "enabled"}]; only Google is on
+    "engine_settings": {},           # non-secret per-engine settings (endpoint, model, region); keys live in the vault
+    "llm_usage": {"tokens_in": 0, "tokens_out": 0},
+    "ocr_engine": "auto",            # "auto" | "tesseract" | "windows" | "onnx"
+    "ocr_ui_automation": False,      # EXPERIMENTAL: read native controls through UI Automation
+    "app_rules": {},                 # {"acrobat.exe": "academic"}: per-application domain lock
+    "custom_domains": {},            # {"medical": {"label": "Medical", "boost": 12, "penalty": 8}}
+    # --- v3.1 ---
+    "web_rules": [],                 # [{"kind": "host"|"title_contains"|"title_starts", "pattern", "domain", "label"?}]
+    "web_context_uia": False,        # EXPERIMENTAL: read the browser's address-bar HOST through UI Automation
+    "share_site_with_ai": False,     # OFF: AI engines only ever see the domain; ON adds the short site label
+    "tm_persist": "auto",            # translation memory on disk: "auto" (= save_history) | "on" | "off"
+    "selection_hotkey": "ctrl+shift+f10",   # translate the selected text at the cursor (no OCR); empty = off
+    "selection_uia_only": False,     # selected text: UI Automation only, never send Ctrl+C (clipboard untouched)
+    "sensitive_guard": True,         # password managers: no history, no memory persistence, no online engine
+    "sensitive_processes": list(BUILTIN_PROCESSES),
+    "sensitive_titles": list(BUILTIN_TITLE_KEYWORDS),
+    "app_profiles": {},              # {"acrobat.exe": {"target_lang", "engines", "ocr_engine", "compact", "domain"}}
+    "pack_order": [],                # ids of the enabled domain packs, lookup order
+    "corrections_suggest": True,     # offer "always use this" after the same correction is made twice
+    "sync_folder": "",               # "" = off; a OneDrive / Dropbox / share folder holding the glossary copy
+    "backup_interval_hours": 24,     # 0 = no scheduled backups
+    "backup_keep": 14,
+    "hotkey_backend": "auto",        # "auto" (RegisterHotKey, falls back) | "native" | "keyboard" (old hook)
+    "lens_hotkey": "ctrl+shift+l",   # toggle the in-place Lens overlay; empty = disabled
+    "autostart": False,              # start with Windows (HKCU Run key)
+    "update_check": False,           # OPT-IN: ask GitHub for the latest release (never downloads)
+    "update_repo": DEFAULT_REPO,
+    "last_update_check": "",
+    "auto_hide_seconds": 0,          # unpinned popup closes itself after N seconds (0 = never)
+    "hover_translate": False,        # hold the modifier and hover text to translate it (off by default)
+    "hover_modifier": "alt",         # "alt" | "ctrl" | "shift"
+    "keep_examples": False,          # OPT-IN: store the scanned sentence as an example with a saved term
+    "study_new_per_day": 20,
+    "study_reviews_per_day": 200,
+    "study_mode": "term_to_translation",
+    "snap_to_edge": True,
+    "onboarding_done": False,
+    "study_geometry": {},
+    "settings_geometry": {},
     # Window geometry per screen {"<screen name>": [x, y, width, height]} and table header layouts
     "overlay_geometry": {},
     "glossary_geometry": {},
@@ -65,7 +123,9 @@ _HOTKEY_RE = re.compile(r"^[a-z0-9]+(\+[a-z0-9]+)*$")
 # (config key, human label) in priority order: earlier keys win a conflict
 HOTKEY_KEYS = (("hotkey", "Capture hotkey"),
                ("retranslate_hotkey", "Re-translate hotkey"),
-               ("clipboard_hotkey", "Clipboard text hotkey"))
+               ("clipboard_hotkey", "Clipboard text hotkey"),
+               ("lens_hotkey", "Lens hotkey"),
+               ("selection_hotkey", "Selected text hotkey"))
 
 
 def data_dir() -> Path:
@@ -79,6 +139,8 @@ def data_dir() -> Path:
     override = os.environ.get("CUT_DATA_DIR")
     if override:
         path = Path(override)
+    elif getattr(sys, "frozen", False) and is_portable(Path(sys.executable).resolve().parent):
+        path = portable_data_dir(Path(sys.executable).resolve().parent)     # portable mode: data next to the exe
     elif getattr(sys, "frozen", False):
         base = os.environ.get("APPDATA") or str(Path.home() / ".config")
         path = Path(base) / DATA_DIR_NAME
@@ -102,7 +164,7 @@ def normalize_hotkey(value: object) -> Optional[str]:
 
 
 def hotkey_conflicts(hotkey: str = "", retranslate_hotkey: str = "",
-                     clipboard_hotkey: str = "") -> List[str]:
+                     clipboard_hotkey: str = "", lens_hotkey: str = "", selection_hotkey: str = "") -> List[str]:
     """Return human-readable messages for every duplicate hotkey combination.
 
     An empty list means the three hotkeys are all distinct (empty values are
@@ -110,7 +172,9 @@ def hotkey_conflicts(hotkey: str = "", retranslate_hotkey: str = "",
     """
     values = {"hotkey": normalize_hotkey(hotkey) or "",
               "retranslate_hotkey": normalize_hotkey(retranslate_hotkey) or "",
-              "clipboard_hotkey": normalize_hotkey(clipboard_hotkey) or ""}
+              "clipboard_hotkey": normalize_hotkey(clipboard_hotkey) or "",
+              "lens_hotkey": normalize_hotkey(lens_hotkey) or "",
+              "selection_hotkey": normalize_hotkey(selection_hotkey) or ""}
     messages: List[str] = []
     seen: Dict[str, str] = {}
     for key, label in HOTKEY_KEYS:
@@ -133,7 +197,7 @@ def normalize_theme(value: object) -> Optional[str]:
 
 
 UNPINNED_CHOICES = ("behind", "ontop")
-GEOMETRY_KEYS = ("overlay_geometry", "glossary_geometry", "database_geometry")
+GEOMETRY_KEYS = ("overlay_geometry", "glossary_geometry", "database_geometry", "study_geometry", "settings_geometry")
 HEADER_STATE_KEYS = ("glossary_header_state", "database_header_state")
 _BASE64_RE = re.compile(r"^[A-Za-z0-9+/=]*$")
 MAX_GEOMETRY_SCREENS = 8
@@ -155,6 +219,63 @@ def sanitize_geometry(raw) -> dict:
     return out
 
 
+def _int_in(value, low: int, high: int, default: int) -> int:
+    return value if isinstance(value, int) and not isinstance(value, bool) and low <= value <= high else default
+
+
+def _sanitize_v3(raw: dict, out: dict) -> None:
+    """Validation of the keys added in v3.0 (a missing / invalid value keeps its default)."""
+    choices = {"effects": ("full", "reduced", "off"), "ui_language": ("auto", "en", "vi"),
+               "ocr_engine": ("auto", "tesseract", "windows", "onnx"),
+               "hotkey_backend": ("auto", "native", "keyboard"), "hover_modifier": ("alt", "ctrl", "shift"),
+               "study_mode": ("term_to_translation", "translation_to_term", "listening", "pinyin")}
+    for key, allowed in choices.items():
+        if raw.get(key) in allowed:
+            out[key] = raw[key]
+    for key in ("use_accent_colour", "compact_mode", "hover_actions", "ocr_ui_automation", "autostart", "update_check",
+                "hover_translate", "keep_examples", "snap_to_edge", "onboarding_done"):
+        if isinstance(raw.get(key), bool):
+            out[key] = raw[key]
+    out["popup_opacity"] = _int_in(raw.get("popup_opacity"), 85, 100, 100)
+    out["auto_hide_seconds"] = _int_in(raw.get("auto_hide_seconds"), 0, 600, 0)
+    out["backup_interval_hours"] = _int_in(raw.get("backup_interval_hours"), 0, 24 * 90, 24)
+    out["backup_keep"] = _int_in(raw.get("backup_keep"), 1, 365, 14)
+    out["study_new_per_day"] = _int_in(raw.get("study_new_per_day"), 0, 500, 20)
+    out["study_reviews_per_day"] = _int_in(raw.get("study_reviews_per_day"), 0, 5000, 200)
+    out["translation_engines"] = sanitize_engine_list(raw.get("translation_engines"))
+    out["engine_settings"] = sanitize_engine_settings(raw.get("engine_settings"))
+    usage = raw.get("llm_usage")
+    out["llm_usage"] = {k: (usage[k] if isinstance(usage, dict) and isinstance(usage.get(k), int)
+                            and not isinstance(usage.get(k), bool) and usage[k] >= 0 else 0)
+                        for k in ("tokens_in", "tokens_out")}
+    out["custom_domains"] = sanitize_custom_domains(raw.get("custom_domains"))
+    out["app_rules"] = sanitize_app_rules(raw.get("app_rules"), out["custom_domains"])
+    for key in ("sync_folder",):
+        value = raw.get(key)
+        out[key] = value.strip()[:500] if isinstance(value, str) else ""
+    _sanitize_v31(raw, out)
+    repo = raw.get("update_repo")
+    out["update_repo"] = repo.strip() if isinstance(repo, str) and valid_repo(repo.strip()) else DEFAULT_REPO
+    last = raw.get("last_update_check")
+    out["last_update_check"] = last if isinstance(last, str) and len(last) <= 40 else ""
+
+
+def _sanitize_v31(raw: dict, out: dict) -> None:
+    """Validation of the keys added in v3.1."""
+    out["web_rules"] = sanitize_web_rules(raw.get("web_rules"), out["custom_domains"])
+    for key in ("web_context_uia", "share_site_with_ai", "sensitive_guard", "corrections_suggest", "selection_uia_only"):
+        if isinstance(raw.get(key), bool):
+            out[key] = raw[key]
+    if raw.get("tm_persist") in ("auto", "on", "off"):
+        out["tm_persist"] = raw["tm_persist"]
+    if isinstance(raw.get("sensitive_processes"), list):          # an explicit (even empty) list is the user's choice
+        out["sensitive_processes"] = sanitize_process_list(raw["sensitive_processes"])
+    if isinstance(raw.get("sensitive_titles"), list):
+        out["sensitive_titles"] = sanitize_text_list(raw["sensitive_titles"])
+    out["app_profiles"] = sanitize_app_profiles(raw.get("app_profiles"), set(BUILTIN_DOMAIN_NAMES) | set(out["custom_domains"]))
+    out["pack_order"] = sanitize_text_list(raw.get("pack_order"), lower=False, max_items=50, max_len=64)
+
+
 def sanitize(raw: dict, apply_env: bool = True) -> dict:
     """Merge ``raw`` over the defaults, discarding values of the wrong type.
 
@@ -162,7 +283,7 @@ def sanitize(raw: dict, apply_env: bool = True) -> dict:
     version) simply keep their :data:`DEFAULTS` value. ``apply_env=False`` skips the
     ``CUT_SUPABASE_*`` overrides (used to know what is really stored on disk).
     """
-    out = dict(DEFAULTS)
+    out = {k: (copy.deepcopy(v) if isinstance(v, (dict, list)) else v) for k, v in DEFAULTS.items()}
     out["ocr_languages"] = []
     if isinstance(raw.get("last_target_lang"), str) and raw["last_target_lang"] in LANG_MAP:
         out["last_target_lang"] = raw["last_target_lang"]
@@ -172,7 +293,7 @@ def sanitize(raw: dict, apply_env: bool = True) -> dict:
     hotkey = normalize_hotkey(raw.get("hotkey"))
     if hotkey:
         out["hotkey"] = hotkey
-    for key in ("retranslate_hotkey", "clipboard_hotkey"):
+    for key in ("retranslate_hotkey", "clipboard_hotkey", "lens_hotkey", "selection_hotkey"):
         if key in raw:
             # an explicit value (even an empty one = "disabled") is honoured;
             # a missing key keeps the default
@@ -206,6 +327,7 @@ def sanitize(raw: dict, apply_env: bool = True) -> dict:
         out["unpinned_behavior"] = raw["unpinned_behavior"]
     if isinstance(raw.get("keep_rescan_snapshot"), bool):
         out["keep_rescan_snapshot"] = raw["keep_rescan_snapshot"]
+    _sanitize_v3(raw, out)
     for key in GEOMETRY_KEYS:
         out[key] = sanitize_geometry(raw.get(key))
     for key in HEADER_STATE_KEYS:

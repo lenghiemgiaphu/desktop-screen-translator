@@ -1,7 +1,39 @@
 [
   {
-    "time": "2026-12-01 14:45",
-    "ts": 1796111109,
+    "time": "2026-12-07 12:33",
+    "ts": 1796621603,
+    "target_lang": "Chinese (Simplified)",
+    "context": "Chrome (Browser)",
+    "items": [
+      {
+        "raw": "Passwords and autofill",
+        "translated": "密码和自动填充",
+        "pinyin": "mì mǎ hé zì dòng tián chōng",
+        "source": "Glossary • 100% • Browser"
+      },
+      {
+        "raw": "History",
+        "translated": "历史记录",
+        "pinyin": "lì shǐ jì lù",
+        "source": "Glossary • 100% • Browser"
+      },
+      {
+        "raw": "Downloads",
+        "translated": "下载内容",
+        "pinyin": "xià zài nèi róng",
+        "source": "Glossary • 100% • Browser"
+      },
+      {
+        "raw": "Bookmarks and lists",
+        "translated": "书签和清单",
+        "pinyin": "shū qiān hé qīng dān",
+        "source": "Glossary • 100% • Browser"
+      }
+    ]
+  },
+  {
+    "time": "2026-12-04 12:08",
+    "ts": 1796360893,
     "target_lang": "Chinese (Simplified)",
     "context": "Chrome (Browser)",
     "items": [
@@ -32,8 +64,8 @@
     ]
   },
   {
-    "time": "2026-12-01 14:44",
-    "ts": 1796111048,
+    "time": "2026-12-04 12:01",
+    "ts": 1796360465,
     "target_lang": "Chinese (Simplified)",
     "context": "Chrome (Browser)",
     "items": [
@@ -59,134 +91,6 @@
         "raw": "Bookmarks and lists",
         "translated": "书签和清单",
         "pinyin": "shū qiān hé qīng dān",
-        "source": "Local DB • 100% • Browser"
-      }
-    ]
-  },
-  {
-    "time": "2026-12-01 14:44",
-    "ts": 1796111043,
-    "target_lang": "Vietnamese",
-    "context": "Chrome (Browser)",
-    "items": [
-      {
-        "raw": "Passwords and autofill",
-        "translated": "Mật khẩu và tự động điền",
-        "pinyin": "",
-        "source": "Glossary • 100% • Browser"
-      },
-      {
-        "raw": "History",
-        "translated": "Lịch sử",
-        "pinyin": "",
-        "source": "Glossary • 100% • Browser"
-      },
-      {
-        "raw": "Downloads",
-        "translated": "Tệp đã tải xuống",
-        "pinyin": "",
-        "source": "Glossary • 100% • Browser"
-      },
-      {
-        "raw": "Bookmarks and lists",
-        "translated": "Dấu trang và danh sách",
-        "pinyin": "",
-        "source": "Glossary • 100% • Browser"
-      }
-    ]
-  },
-  {
-    "time": "2026-12-01 13:56",
-    "ts": 1796108167,
-    "target_lang": "Vietnamese",
-    "context": "Chrome (Browser)",
-    "items": [
-      {
-        "raw": "Passwords and autofill",
-        "translated": "Mật khẩu và tự động điền",
-        "pinyin": "",
-        "source": "Local DB • 100% • Browser"
-      },
-      {
-        "raw": "History",
-        "translated": "Lịch sử",
-        "pinyin": "",
-        "source": "Local DB • 100%"
-      },
-      {
-        "raw": "Downloads",
-        "translated": "Tệp đã tải xuống",
-        "pinyin": "",
-        "source": "Local DB • 100%"
-      },
-      {
-        "raw": "Bookmarks and lists",
-        "translated": "Dấu trang và danh sách",
-        "pinyin": "",
-        "source": "Local DB • 100% • Browser"
-      }
-    ]
-  },
-  {
-    "time": "2026-12-01 13:53",
-    "ts": 1796108036,
-    "target_lang": "Vietnamese",
-    "context": "Chrome (Browser)",
-    "items": [
-      {
-        "raw": "Passwords and autofill",
-        "translated": "Mật khẩu và tự động điền",
-        "pinyin": "",
-        "source": "Local DB • 100% • Browser"
-      },
-      {
-        "raw": "History",
-        "translated": "Lịch sử",
-        "pinyin": "",
-        "source": "Local DB • 100%"
-      },
-      {
-        "raw": "Downloads",
-        "translated": "Tệp đã tải xuống",
-        "pinyin": "",
-        "source": "Local DB • 100%"
-      },
-      {
-        "raw": "Bookmarks and lists",
-        "translated": "Dấu trang và danh sách",
-        "pinyin": "",
-        "source": "Local DB • 100% • Browser"
-      }
-    ]
-  },
-  {
-    "time": "2026-12-01 13:52",
-    "ts": 1796107961,
-    "target_lang": "Vietnamese",
-    "context": "Chrome (Browser)",
-    "items": [
-      {
-        "raw": "Passwords and autofill",
-        "translated": "Mật khẩu và tự động điền",
-        "pinyin": "",
-        "source": "Local DB • 100% • Browser"
-      },
-      {
-        "raw": "History",
-        "translated": "Lịch sử",
-        "pinyin": "",
-        "source": "Local DB • 100%"
-      },
-      {
-        "raw": "Downloads",
-        "translated": "Tệp đã tải xuống",
-        "pinyin": "",
-        "source": "Local DB • 100%"
-      },
-      {
-        "raw": "Bookmarks and lists",
-        "translated": "Dấu trang và danh sách",
-        "pinyin": "",
         "source": "Local DB • 100% • Browser"
       }
     ]

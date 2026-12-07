@@ -1,0 +1,19 @@
+# Optional extras (every one is imported lazily: the app starts and works without any of them).
+# Licences noted as last checked by the author - verify before redistributing a build that bundles them.
+#
+#   pip install -r requirements-extras.txt          # everything
+#   pip install keyring                              # just one
+#
+keyring>=24,<26                      # API keys in Windows Credential Manager (MIT / PSF)
+argostranslate>=1.9,<2               # offline translation, CTranslate2 + Opus-MT packs (MIT); packs are downloaded by the user
+rapidocr-onnxruntime>=1.3,<2         # ONNX OCR for CJK / mixed script (Apache-2.0); adds onnxruntime (MIT)
+winrt-runtime>=2.0,<3                # Windows.Media.Ocr projection (MIT) - Windows only
+winrt-Windows.Media.Ocr>=2.0,<3
+winrt-Windows.Graphics.Imaging>=2.0,<3
+winrt-Windows.Storage.Streams>=2.0,<3
+winrt-Windows.Globalization>=2.0,<3
+winrt-Windows.Foundation>=2.0,<3
+winrt-Windows.Foundation.Collections>=2.0,<3
+genanki>=0.13,<1                     # Anki .apkg export (MIT)
+openpyxl>=3.1,<4                     # .xlsx import (MIT)
+uiautomation>=2.0,<3                 # EXPERIMENTAL UI Automation text (Apache-2.0) - Windows only
