@@ -1,0 +1,212 @@
+{
+ "manifest": {
+  "id": "starter-excel-word",
+  "name": "Excel and Word menus (starter)",
+  "version": "1.0",
+  "domain": "office",
+  "source_lang": "en",
+  "target_langs": [
+   "vi"
+  ],
+  "author": "Contextual UI Screen Translator",
+  "license": "MIT",
+  "description": "Ribbon tabs and commands of Excel and Word. Starter pack - NOT reviewed by a native speaker. Check the terms before relying on them.",
+  "entries_sha256": "5e93d78eeeba7b9423f30ef14cb3d20662c9103d2899019259b0d648f4772e7f",
+  "min_app_version": "3.1.0",
+  "reviewed": false
+ },
+ "entries": {
+  "PK_0001": {
+   "en": "Page Layout",
+   "vi": "Bố cục trang",
+   "src_lang": "en",
+   "context": "office"
+  },
+  "PK_0002": {
+   "en": "Formulas",
+   "vi": "Công thức",
+   "src_lang": "en",
+   "context": "office"
+  },
+  "PK_0003": {
+   "en": "Review",
+   "vi": "Xem lại",
+   "src_lang": "en",
+   "context": "office"
+  },
+  "PK_0004": {
+   "en": "Font",
+   "vi": "Phông chữ",
+   "src_lang": "en",
+   "context": "office"
+  },
+  "PK_0005": {
+   "en": "Paragraph",
+   "vi": "Đoạn văn",
+   "src_lang": "en",
+   "context": "office"
+  },
+  "PK_0006": {
+   "en": "Styles",
+   "vi": "Kiểu",
+   "src_lang": "en",
+   "context": "office"
+  },
+  "PK_0007": {
+   "en": "Track Changes",
+   "vi": "Theo dõi thay đổi",
+   "src_lang": "en",
+   "context": "office"
+  },
+  "PK_0008": {
+   "en": "Comments",
+   "vi": "Nhận xét",
+   "src_lang": "en",
+   "context": "office"
+  },
+  "PK_0009": {
+   "en": "Header",
+   "vi": "Đầu trang",
+   "src_lang": "en",
+   "context": "office"
+  },
+  "PK_0010": {
+   "en": "Footer",
+   "vi": "Chân trang",
+   "src_lang": "en",
+   "context": "office"
+  },
+  "PK_0011": {
+   "en": "Merge Cells",
+   "vi": "Gộp ô",
+   "src_lang": "en",
+   "context": "office"
+  },
+  "PK_0012": {
+   "en": "Pivot Table",
+   "vi": "Bảng tổng hợp (PivotTable)",
+   "src_lang": "en",
+   "context": "office"
+  },
+  "PK_0013": {
+   "en": "Filter",
+   "vi": "Bộ lọc",
+   "src_lang": "en",
+   "context": "office"
+  },
+  "PK_0014": {
+   "en": "Sort",
+   "vi": "Sắp xếp",
+   "src_lang": "en",
+   "context": "office"
+  },
+  "PK_0015": {
+   "en": "Conditional Formatting",
+   "vi": "Định dạng có điều kiện",
+   "src_lang": "en",
+   "context": "office"
+  },
+  "PK_0016": {
+   "en": "Freeze Panes",
+   "vi": "Cố định ngăn",
+   "src_lang": "en",
+   "context": "office"
+  },
+  "PK_0017": {
+   "en": "Format Cells",
+   "vi": "Định dạng ô",
+   "src_lang": "en",
+   "context": "office"
+  },
+  "PK_0018": {
+   "en": "Page Break",
+   "vi": "Ngắt trang",
+   "src_lang": "en",
+   "context": "office"
+  },
+  "PK_0019": {
+   "en": "Print Preview",
+   "vi": "Xem trước khi in",
+   "src_lang": "en",
+   "context": "office"
+  },
+  "PK_0020": {
+   "en": "Word Count",
+   "vi": "Đếm từ",
+   "src_lang": "en",
+   "context": "office"
+  },
+  "PK_0021": {
+   "en": "Find and Replace",
+   "vi": "Tìm và thay thế",
+   "src_lang": "en",
+   "context": "office"
+  },
+  "PK_0022": {
+   "en": "Paste Special",
+   "vi": "Dán đặc biệt",
+   "src_lang": "en",
+   "context": "office"
+  },
+  "PK_0023": {
+   "en": "Format Painter",
+   "vi": "Sao chép định dạng",
+   "src_lang": "en",
+   "context": "office"
+  },
+  "PK_0024": {
+   "en": "Mail Merge",
+   "vi": "Trộn thư",
+   "src_lang": "en",
+   "context": "office"
+  },
+  "PK_0025": {
+   "en": "Table of Contents",
+   "vi": "Mục lục",
+   "src_lang": "en",
+   "context": "office"
+  },
+  "PK_0026": {
+   "en": "Insert Chart",
+   "vi": "Chèn biểu đồ",
+   "src_lang": "en",
+   "context": "office"
+  },
+  "PK_0027": {
+   "en": "Protect Sheet",
+   "vi": "Bảo vệ trang tính",
+   "src_lang": "en",
+   "context": "office"
+  },
+  "PK_0028": {
+   "en": "Worksheet",
+   "vi": "Trang tính",
+   "src_lang": "en",
+   "context": "office"
+  },
+  "PK_0029": {
+   "en": "Workbook",
+   "vi": "Sổ làm việc",
+   "src_lang": "en",
+   "context": "office"
+  },
+  "PK_0030": {
+   "en": "Cell",
+   "vi": "Ô",
+   "src_lang": "en",
+   "context": "office"
+  },
+  "PK_0031": {
+   "en": "Row",
+   "vi": "Hàng",
+   "src_lang": "en",
+   "context": "office"
+  },
+  "PK_0032": {
+   "en": "Column",
+   "vi": "Cột",
+   "src_lang": "en",
+   "context": "office"
+  }
+ }
+}

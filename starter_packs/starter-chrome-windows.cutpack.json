@@ -1,0 +1,168 @@
+{
+ "manifest": {
+  "id": "starter-chrome-windows",
+  "name": "Chrome and Windows settings (starter)",
+  "version": "1.0",
+  "domain": "general",
+  "source_lang": "en",
+  "target_langs": [
+   "vi"
+  ],
+  "author": "Contextual UI Screen Translator",
+  "license": "MIT",
+  "description": "Menus of Chrome and the Windows Settings app. Starter pack - NOT reviewed by a native speaker. Check the terms before relying on them.",
+  "entries_sha256": "c239d82f2a425ed309f2015f934127656d709078090b058ec4a85bf1c09d0712",
+  "min_app_version": "3.1.0",
+  "reviewed": false
+ },
+ "entries": {
+  "PK_0001": {
+   "en": "Bookmarks",
+   "vi": "Dấu trang",
+   "src_lang": "en",
+   "context": "browser"
+  },
+  "PK_0002": {
+   "en": "Zoom",
+   "vi": "Thu phóng",
+   "src_lang": "en",
+   "context": "browser"
+  },
+  "PK_0003": {
+   "en": "More Tools",
+   "vi": "Công cụ khác",
+   "src_lang": "en",
+   "context": "browser"
+  },
+  "PK_0004": {
+   "en": "Clear Browsing Data",
+   "vi": "Xóa dữ liệu duyệt web",
+   "src_lang": "en",
+   "context": "browser"
+  },
+  "PK_0005": {
+   "en": "Cookies and Site Data",
+   "vi": "Cookie và dữ liệu trang web",
+   "src_lang": "en",
+   "context": "browser"
+  },
+  "PK_0006": {
+   "en": "Autofill",
+   "vi": "Tự động điền",
+   "src_lang": "en",
+   "context": "browser"
+  },
+  "PK_0007": {
+   "en": "Privacy and Security",
+   "vi": "Quyền riêng tư và bảo mật",
+   "src_lang": "en",
+   "context": "browser"
+  },
+  "PK_0008": {
+   "en": "Default Browser",
+   "vi": "Trình duyệt mặc định",
+   "src_lang": "en",
+   "context": "browser"
+  },
+  "PK_0009": {
+   "en": "On Startup",
+   "vi": "Khi khởi động",
+   "src_lang": "en",
+   "context": "browser"
+  },
+  "PK_0010": {
+   "en": "Site Settings",
+   "vi": "Cài đặt trang web",
+   "src_lang": "en",
+   "context": "browser"
+  },
+  "PK_0011": {
+   "en": "Reset Settings",
+   "vi": "Đặt lại cài đặt",
+   "src_lang": "en",
+   "context": "browser"
+  },
+  "PK_0012": {
+   "en": "Developer Tools",
+   "vi": "Công cụ cho nhà phát triển",
+   "src_lang": "en",
+   "context": "browser"
+  },
+  "PK_0013": {
+   "en": "Reading List",
+   "vi": "Danh sách đọc",
+   "src_lang": "en",
+   "context": "browser"
+  },
+  "PK_0014": {
+   "en": "Bluetooth & devices",
+   "vi": "Bluetooth và thiết bị",
+   "src_lang": "en"
+  },
+  "PK_0015": {
+   "en": "Network & internet",
+   "vi": "Mạng và Internet",
+   "src_lang": "en"
+  },
+  "PK_0016": {
+   "en": "Personalization",
+   "vi": "Cá nhân hóa",
+   "src_lang": "en"
+  },
+  "PK_0017": {
+   "en": "Apps",
+   "vi": "Ứng dụng",
+   "src_lang": "en"
+  },
+  "PK_0018": {
+   "en": "Accounts",
+   "vi": "Tài khoản",
+   "src_lang": "en"
+  },
+  "PK_0019": {
+   "en": "Time & language",
+   "vi": "Thời gian và ngôn ngữ",
+   "src_lang": "en"
+  },
+  "PK_0020": {
+   "en": "Accessibility",
+   "vi": "Trợ năng",
+   "src_lang": "en"
+  },
+  "PK_0021": {
+   "en": "Privacy & security",
+   "vi": "Quyền riêng tư và bảo mật",
+   "src_lang": "en"
+  },
+  "PK_0022": {
+   "en": "System",
+   "vi": "Hệ thống",
+   "src_lang": "en"
+  },
+  "PK_0023": {
+   "en": "Display",
+   "vi": "Màn hình",
+   "src_lang": "en"
+  },
+  "PK_0024": {
+   "en": "Sound",
+   "vi": "Âm thanh",
+   "src_lang": "en"
+  },
+  "PK_0025": {
+   "en": "Notifications",
+   "vi": "Thông báo",
+   "src_lang": "en"
+  },
+  "PK_0026": {
+   "en": "Storage",
+   "vi": "Lưu trữ",
+   "src_lang": "en"
+  },
+  "PK_0027": {
+   "en": "Power & battery",
+   "vi": "Nguồn và pin",
+   "src_lang": "en"
+  }
+ }
+}

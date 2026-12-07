@@ -1,0 +1,194 @@
+{
+ "manifest": {
+  "id": "starter-git-vscode",
+  "name": "Git and VS Code (starter)",
+  "version": "1.0",
+  "domain": "ide",
+  "source_lang": "en",
+  "target_langs": [
+   "vi"
+  ],
+  "author": "Contextual UI Screen Translator",
+  "license": "MIT",
+  "description": "Commands and views of Git and VS Code. Starter pack - NOT reviewed by a native speaker. Check the terms before relying on them.",
+  "entries_sha256": "1ce8a46f0e77a43f88066ac4a65edcc7c747b7bc688d6db9d382c036c6b0aa6a",
+  "min_app_version": "3.1.0",
+  "reviewed": false
+ },
+ "entries": {
+  "PK_0001": {
+   "en": "Stage Changes",
+   "vi": "Thêm thay đổi vào vùng chờ",
+   "src_lang": "en",
+   "context": "ide"
+  },
+  "PK_0002": {
+   "en": "Unstage Changes",
+   "vi": "Bỏ thay đổi khỏi vùng chờ",
+   "src_lang": "en",
+   "context": "ide"
+  },
+  "PK_0003": {
+   "en": "Staged Changes",
+   "vi": "Thay đổi trong vùng chờ",
+   "src_lang": "en",
+   "context": "ide"
+  },
+  "PK_0004": {
+   "en": "Changes",
+   "vi": "Thay đổi",
+   "src_lang": "en",
+   "context": "ide"
+  },
+  "PK_0005": {
+   "en": "Push",
+   "vi": "Đẩy lên (push)",
+   "src_lang": "en",
+   "context": "ide"
+  },
+  "PK_0006": {
+   "en": "Pull",
+   "vi": "Kéo về (pull)",
+   "src_lang": "en",
+   "context": "ide"
+  },
+  "PK_0007": {
+   "en": "Fetch",
+   "vi": "Tải thông tin (fetch)",
+   "src_lang": "en",
+   "context": "ide"
+  },
+  "PK_0008": {
+   "en": "Rebase",
+   "vi": "Rebase (áp lại thay đổi)",
+   "src_lang": "en",
+   "context": "ide"
+  },
+  "PK_0009": {
+   "en": "Create Branch",
+   "vi": "Tạo nhánh",
+   "src_lang": "en",
+   "context": "ide"
+  },
+  "PK_0010": {
+   "en": "Checkout",
+   "vi": "Chuyển nhánh (checkout)",
+   "src_lang": "en",
+   "context": "ide"
+  },
+  "PK_0011": {
+   "en": "Clone",
+   "vi": "Sao chép kho mã (clone)",
+   "src_lang": "en",
+   "context": "ide"
+  },
+  "PK_0012": {
+   "en": "Repository",
+   "vi": "Kho mã",
+   "src_lang": "en",
+   "context": "ide"
+  },
+  "PK_0013": {
+   "en": "Remote",
+   "vi": "Kho từ xa",
+   "src_lang": "en",
+   "context": "ide"
+  },
+  "PK_0014": {
+   "en": "Stash",
+   "vi": "Cất tạm (stash)",
+   "src_lang": "en",
+   "context": "ide"
+  },
+  "PK_0015": {
+   "en": "Pull Request",
+   "vi": "Yêu cầu hợp nhất (pull request)",
+   "src_lang": "en",
+   "context": "ide"
+  },
+  "PK_0016": {
+   "en": "Merge Conflict",
+   "vi": "Xung đột hợp nhất",
+   "src_lang": "en",
+   "context": "ide"
+  },
+  "PK_0017": {
+   "en": "Discard Changes",
+   "vi": "Hủy thay đổi",
+   "src_lang": "en",
+   "context": "ide"
+  },
+  "PK_0018": {
+   "en": "Explorer",
+   "vi": "Trình khám phá",
+   "src_lang": "en",
+   "context": "ide"
+  },
+  "PK_0019": {
+   "en": "Command Palette",
+   "vi": "Bảng lệnh",
+   "src_lang": "en",
+   "context": "ide"
+  },
+  "PK_0020": {
+   "en": "Go to Definition",
+   "vi": "Đi tới định nghĩa",
+   "src_lang": "en",
+   "context": "ide"
+  },
+  "PK_0021": {
+   "en": "Find All References",
+   "vi": "Tìm mọi tham chiếu",
+   "src_lang": "en",
+   "context": "ide"
+  },
+  "PK_0022": {
+   "en": "Rename Symbol",
+   "vi": "Đổi tên ký hiệu",
+   "src_lang": "en",
+   "context": "ide"
+  },
+  "PK_0023": {
+   "en": "Format Document",
+   "vi": "Định dạng tài liệu",
+   "src_lang": "en",
+   "context": "ide"
+  },
+  "PK_0024": {
+   "en": "Output",
+   "vi": "Đầu ra",
+   "src_lang": "en",
+   "context": "ide"
+  },
+  "PK_0025": {
+   "en": "Debug Console",
+   "vi": "Bảng điều khiển gỡ lỗi",
+   "src_lang": "en",
+   "context": "ide"
+  },
+  "PK_0026": {
+   "en": "Breakpoint",
+   "vi": "Điểm dừng",
+   "src_lang": "en",
+   "context": "ide"
+  },
+  "PK_0027": {
+   "en": "Keyboard Shortcuts",
+   "vi": "Phím tắt",
+   "src_lang": "en",
+   "context": "ide"
+  },
+  "PK_0028": {
+   "en": "Integrated Terminal",
+   "vi": "Terminal tích hợp",
+   "src_lang": "en",
+   "context": "ide"
+  },
+  "PK_0029": {
+   "en": "Split Editor",
+   "vi": "Chia đôi trình soạn thảo",
+   "src_lang": "en",
+   "context": "ide"
+  }
+ }
+}
