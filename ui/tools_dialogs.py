@@ -1,0 +1,241 @@
+"""Glossary power-tool dialogs: duplicates / conflicts, bulk edit, find & replace, import preview.
+
+They only gather the user's choices; the work is done by the pure functions in :mod:`core.glossary_tools`
+and committed by the manager through its undo-aware ``_mutate``.
+"""
+from __future__ import annotations
+
+from typing import Dict, List, Optional, Sequence
+
+from PyQt5.QtCore import Qt
+from PyQt5.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
+                             QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPushButton,
+                             QRadioButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QButtonGroup, QHeaderView)
+
+from core import glossary_tools as gt
+from core.context_detector import GENERAL, GLOBAL_CONTEXT, all_domain_choices
+from core.glossary import entry_languages
+from core.i18n import tr
+from ui.styles import all_qss
+
+
+def _buttons(dialog: QDialog, ok_text: str = "") -> QDialogButtonBox:
+    box = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+    if ok_text:
+        box.button(QDialogButtonBox.Ok).setText(ok_text)
+    box.accepted.connect(dialog.accept)
+    box.rejected.connect(dialog.reject)
+    return box
+
+
+class DuplicatesDialog(QDialog):
+    """Side-by-side resolution of duplicate groups. ``result_snapshot()`` is the merged snapshot."""
+
+    def __init__(self, snapshot: Dict[str, dict], theme: str, parent=None):
+        super().__init__(parent)
+        self.snapshot = snapshot
+        self.groups = gt.find_duplicates(snapshot)
+        self._choices: Dict[int, Dict[str, QButtonGroup]] = {}
+        self._merge: Dict[int, QCheckBox] = {}
+        self.setWindowTitle(tr("mgr.duplicates"))
+        self.setStyleSheet(all_qss(theme))
+        self.resize(640, 480)
+        root = QVBoxLayout(self)
+        if not self.groups:
+            root.addWidget(QLabel("No duplicates found."))
+            box = QDialogButtonBox(QDialogButtonBox.Close)
+            box.rejected.connect(self.reject)
+            box.button(QDialogButtonBox.Close).clicked.connect(self.reject)
+            root.addWidget(box)
+            return
+        self.tree = QListWidget()
+        self.tree.setSelectionMode(QAbstractItemView.NoSelection)
+        root.addWidget(QLabel(f"{len(self.groups)} group(s). Tick the groups to merge; for conflicts pick the winner."), 0)
+        from PyQt5.QtWidgets import QScrollArea, QWidget
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        inner = QWidget()
+        lay = QVBoxLayout(inner)
+        for gi, group in enumerate(self.groups):
+            title = QCheckBox(f"“{group.key}”  ·  {', '.join(sorted(group.contexts)) or 'global'}  ·  "
+                              f"{len(group.entry_ids)} entries" + ("  ·  CONFLICT" if group.has_conflict else ""))
+            title.setChecked(True)
+            self._merge[gi] = title
+            lay.addWidget(title)
+            self._choices[gi] = {}
+            for lang, rows in group.conflicts.items():
+                grp = QButtonGroup(self)
+                row = QHBoxLayout()
+                row.addWidget(QLabel(f"    {lang}:"))
+                for k, (eid, text) in enumerate(rows):
+                    rb = QRadioButton(f"{text}  ({eid})")
+                    rb.setProperty("entry_id", eid)
+                    rb.setChecked(k == 0)
+                    grp.addButton(rb)
+                    row.addWidget(rb)
+                row.addStretch()
+                lay.addLayout(row)
+                self._choices[gi][lang] = grp
+        lay.addStretch()
+        scroll.setWidget(inner)
+        root.addWidget(scroll, stretch=1)
+        root.addWidget(_buttons(self, "Merge selected"))
+
+    def result_snapshot(self) -> Dict[str, dict]:
+        out = self.snapshot
+        for gi, group in enumerate(self.groups):
+            if not self._merge.get(gi) or not self._merge[gi].isChecked():
+                continue
+            choices = {}
+            for lang, grp in self._choices[gi].items():
+                checked = grp.checkedButton()
+                if checked is not None:
+                    choices[lang] = checked.property("entry_id")
+            keep = group.entry_ids[0]
+            out = gt.merge_group(out, keep, group.entry_ids[1:], choices)
+        return out
+
+
+class BulkEditDialog(QDialog):
+    def __init__(self, count: int, theme: str, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(tr("mgr.bulk"))
+        self.setStyleSheet(all_qss(theme))
+        form = QFormLayout(self)
+        form.addRow(QLabel(f"{count} entries selected"))
+        self.set_context = QCheckBox("Set context")
+        self.context_combo = QComboBox()
+        self.context_combo.addItem("Global", GLOBAL_CONTEXT)
+        for value, label in all_domain_choices():
+            if value and value != GENERAL:
+                self.context_combo.addItem(label, value)
+        form.addRow(self.set_context, self.context_combo)
+        self.add_tags = QLineEdit()
+        self.add_tags.setPlaceholderText("tag1, tag2")
+        self.remove_tags = QLineEdit()
+        self.remove_tags.setPlaceholderText("tag1, tag2")
+        form.addRow("Add tags", self.add_tags)
+        form.addRow("Remove tags", self.remove_tags)
+        self.star = QComboBox()
+        self.star.addItem("Leave stars as they are", None)
+        self.star.addItem("Star", True)
+        self.star.addItem("Unstar", False)
+        form.addRow("Star", self.star)
+        form.addRow(_buttons(self, "Apply"))
+
+    @staticmethod
+    def _split(text: str) -> List[str]:
+        return [t.strip() for t in text.replace(";", ",").split(",") if t.strip()]
+
+    def options(self) -> dict:
+        return {"context": self.context_combo.currentData() if self.set_context.isChecked() else None,
+                "add_tags": self._split(self.add_tags.text()), "remove_tags": self._split(self.remove_tags.text()),
+                "starred": self.star.currentData()}
+
+
+class FindReplaceDialog(QDialog):
+    """Preview every change, untick the ones you do not want, then apply."""
+
+    def __init__(self, snapshot: Dict[str, dict], theme: str, selected_ids: Optional[Sequence[str]] = None, parent=None):
+        super().__init__(parent)
+        self.snapshot, self.selected_ids = snapshot, list(selected_ids or [])
+        self.changes: List[gt.Change] = []
+        self.setWindowTitle(tr("mgr.replace"))
+        self.setStyleSheet(all_qss(theme))
+        self.resize(680, 460)
+        root = QVBoxLayout(self)
+        form = QFormLayout()
+        self.find = QLineEdit()
+        self.replace = QLineEdit()
+        self.case = QCheckBox("Match case")
+        self.word = QCheckBox("Whole word")
+        self.regex = QCheckBox("Regular expression")
+        self.only_selected = QCheckBox(f"Only the {len(self.selected_ids)} selected entries")
+        self.only_selected.setEnabled(bool(self.selected_ids))
+        form.addRow("Find", self.find)
+        form.addRow("Replace with", self.replace)
+        opts = QHBoxLayout()
+        for w in (self.case, self.word, self.regex, self.only_selected):
+            opts.addWidget(w)
+        form.addRow(opts)
+        root.addLayout(form)
+        self.preview_btn = QPushButton("Preview")
+        self.preview_btn.setAutoDefault(False)
+        self.preview_btn.clicked.connect(lambda: self.preview())
+        root.addWidget(self.preview_btn)
+        self.status = QLabel("")
+        root.addWidget(self.status)
+        self.table = QTableWidget(0, 4)
+        self.table.setHorizontalHeaderLabels(["Apply", "Entry", "Before", "After"])
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Interactive)
+        self.table.horizontalHeader().setStretchLastSection(True)
+        root.addWidget(self.table, stretch=1)
+        root.addWidget(_buttons(self, "Replace checked"))
+
+    def preview(self) -> None:
+        try:
+            self.changes = gt.find_replace(self.snapshot, self.find.text(), self.replace.text(),
+                                           ids=self.selected_ids if self.only_selected.isChecked() else None,
+                                           case_sensitive=self.case.isChecked(), whole_word=self.word.isChecked(),
+                                           use_regex=self.regex.isChecked())
+        except ValueError as exc:
+            self.changes = []
+            self.status.setText(str(exc))
+            self.table.setRowCount(0)
+            return
+        self.status.setText(f"{len(self.changes)} change(s)")
+        self.table.setRowCount(len(self.changes))
+        for r, c in enumerate(self.changes):
+            check = QTableWidgetItem()
+            check.setFlags(Qt.ItemIsUserCheckable | Qt.ItemIsEnabled)
+            check.setCheckState(Qt.Checked)
+            self.table.setItem(r, 0, check)
+            for col, text in ((1, f"{c.entry_id} [{c.lang}]"), (2, c.old), (3, c.new)):
+                item = QTableWidgetItem(text)
+                item.setFlags(Qt.ItemIsEnabled)
+                self.table.setItem(r, col, item)
+
+    def checked_changes(self) -> List[gt.Change]:
+        return [c for r, c in enumerate(self.changes)
+                if self.table.item(r, 0) is not None and self.table.item(r, 0).checkState() == Qt.Checked]
+
+
+class ImportPreviewDialog(QDialog):
+    """Per-row report BEFORE committing. Conflicts can be overwritten row by row."""
+
+    STATUS_LABEL = {"new": "New", "duplicate": "Duplicate", "conflict": "Conflict", "invalid": "Invalid"}
+
+    def __init__(self, rows: Sequence[gt.ImportRow], theme: str, parent=None):
+        super().__init__(parent)
+        self.rows = list(rows)
+        self.setWindowTitle(tr("mgr.import"))
+        self.setStyleSheet(all_qss(theme))
+        self.resize(760, 480)
+        root = QVBoxLayout(self)
+        counts = {k: sum(1 for r in rows if r.status == k) for k in self.STATUS_LABEL}
+        root.addWidget(QLabel("  ·  ".join(f"{self.STATUS_LABEL[k]}: {n}" for k, n in counts.items())))
+        self.table = QTableWidget(len(self.rows), 6)
+        self.table.setHorizontalHeaderLabels(["Overwrite", "Status", "Source", "Translation", "Existing", "Note"])
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Interactive)
+        self.table.horizontalHeader().setStretchLastSection(True)
+        for r, row in enumerate(self.rows):
+            check = QTableWidgetItem()
+            if row.status == "conflict":
+                check.setFlags(Qt.ItemIsUserCheckable | Qt.ItemIsEnabled)
+                check.setCheckState(Qt.Unchecked)
+            else:
+                check.setFlags(Qt.NoItemFlags)
+            self.table.setItem(r, 0, check)
+            for col, text in ((1, self.STATUS_LABEL.get(row.status, row.status)), (2, f"{row.source} [{row.source_lang}]"),
+                              (3, f"{row.target} [{row.target_lang}]"), (4, row.existing_translation), (5, row.reason)):
+                item = QTableWidgetItem(text)
+                item.setFlags(Qt.ItemIsEnabled)
+                self.table.setItem(r, col, item)
+        root.addWidget(self.table, stretch=1)
+        box = _buttons(self, f"Import {counts['new']} new")
+        box.button(QDialogButtonBox.Ok).setEnabled(counts["new"] > 0 or counts["conflict"] > 0)
+        root.addWidget(box)
+
+    def overwrite_lines(self) -> List[int]:
+        return [self.rows[r].line for r in range(len(self.rows))
+                if self.table.item(r, 0) is not None and self.table.item(r, 0).checkState() == Qt.Checked]

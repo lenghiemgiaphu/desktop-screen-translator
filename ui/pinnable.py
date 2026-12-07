@@ -24,6 +24,7 @@ from PyQt5.QtWidgets import QWidget
 
 from config import sanitize_geometry
 from ui import zorder
+from ui.effects import alive
 
 log = logging.getLogger(__name__)
 
@@ -132,7 +133,7 @@ class PinnableWindow:
             if self.isActiveWindow():
                 self._front_watch.stop()             # it got the focus: deactivation takes over
             elif self.isVisible() and not self.pinned:
-                QTimer.singleShot(DEACTIVATION_DELAY_MS, self._after_deactivation)
+                QTimer.singleShot(DEACTIVATION_DELAY_MS, lambda: self._after_deactivation() if alive(self) else None)
 
     def _after_deactivation(self) -> None:
         if self.isActiveWindow() or self.pinned or not self.isVisible():

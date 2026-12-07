@@ -22,3 +22,4 @@ class AppServices:
     telemetry: Any = None  # core.TelemetryDispatcher (None when telemetry is off)
     speech: Any = None     # ui.tts.SpeechEngine shared by every card (None = no text-to-speech)
     database: Optional[Glossary] = None   # bundled / seed Database (database.json)
+    corrections: Any = None               # core.corrections.Corrections (local corrections + OCR-fix memory)

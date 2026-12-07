@@ -4,20 +4,55 @@ Every colour lives in a :class:`Palette`; the ``*_qss(theme)`` functions only
 substitute those tokens into Qt style-sheet templates, so a widget never needs a
 hardcoded hex value and adding a theme means adding one palette.
 
-Two themes ship:
+Themes (all text / background pairs are WCAG AA, >= 4.5:1; see :data:`CONTRAST_PAIRS` and the unit tests):
 
 * ``academic_light`` (default) - paper-inspired "Academic Daylight" palette.
-  Text/background pairs are WCAG AA (>= 4.5:1); see :data:`CONTRAST_PAIRS` and the unit tests.
 * ``studio_dark`` - the original dark look.
+* ``midnight_glass`` - deep blue-black; translucent surfaces where the OS backdrop allows it.
+* ``sepia_paper`` - warm, low-glare reading theme.
+* ``system`` - not a palette: resolves to light or dark following Windows (see :func:`set_system_dark`).
+
+Design tokens (spacing / radius / elevation / motion / type scale) are exported as constants and substituted
+into the style sheets as ``$r_card``, ``$font_ui`` ... A "Use Windows accent colour" override re-derives the
+accent family with the contrast clamped to AA.
 
 The module is deliberately free of any Qt import so it can be unit-tested anywhere.
 """
 
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, field, fields, replace
 from string import Template
-from typing import Dict, Mapping, Tuple
+from typing import Dict, Mapping, Optional, Tuple
 
-from config import DEFAULT_THEME, THEME_ACADEMIC_LIGHT, THEME_NAMES, THEME_STUDIO_DARK
+from config import (DEFAULT_THEME, THEME_ACADEMIC_LIGHT, THEME_MIDNIGHT_GLASS, THEME_NAMES, THEME_SEPIA_PAPER,
+                    THEME_STUDIO_DARK, THEME_SYSTEM)
+
+# ------------------------------------------------------------------ design tokens
+SPACING = (4, 8, 12, 16, 24)                                   # 4 px grid
+RADIUS = {"control": 6, "card": 10, "window": 14}
+# elevation: (blur radius px, y offset px, alpha 0-255) of the drop shadow
+ELEVATION = {"card": (12, 2, 28), "window": (32, 8, 64)}
+MOTION_MS = {"fast": 90, "base": 160, "slow": 240, "palette": 120}
+MOTION_EASING = {"enter": "OutCubic", "exit": "InCubic", "success": "OutBack"}     # QEasingCurve names
+STAGGER_MS, STAGGER_MAX_CARDS = 40, 6
+TYPE_PT = {"caption": 8.5, "body": 9.5, "translation": 11.0, "title": 12.0, "prompt": 20.0}
+FONT_UI = ("Segoe UI Variable", "Segoe UI")
+FONT_CJK = ("Microsoft YaHei UI", "Yu Gothic UI", "Malgun Gothic")
+FONT_EMOJI = "Segoe UI Emoji"
+
+
+def font_stack(*names: str) -> str:
+    return ", ".join(f'"{n}"' for n in names)
+
+
+def design_tokens() -> Dict[str, str]:
+    """Non-colour tokens for style-sheet substitution."""
+    return {"r_control": str(RADIUS["control"]), "r_card": str(RADIUS["card"]), "r_window": str(RADIUS["window"]),
+            "font_ui": font_stack(*FONT_UI, *FONT_CJK), "font_ui_emoji": font_stack(*FONT_UI, FONT_EMOJI, *FONT_CJK),
+            "font_emoji_ui": font_stack(FONT_EMOJI, *FONT_UI, *FONT_CJK),
+            "fs_caption": str(TYPE_PT["caption"]), "fs_body": str(TYPE_PT["body"]),
+            "fs_translation": str(TYPE_PT["translation"]), "fs_title": str(TYPE_PT["title"]),
+            "fs_prompt": str(TYPE_PT["prompt"]), "sp_1": str(SPACING[0]), "sp_2": str(SPACING[1]),
+            "sp_3": str(SPACING[2]), "sp_4": str(SPACING[3]), "sp_5": str(SPACING[4])}
 
 BadgeColors = Tuple[str, str, str]          # (background, foreground, border)
 BADGE_KINDS = ("local", "google", "cache", "error", "context", "history")
@@ -92,6 +127,42 @@ class Palette:
     scrollbar: str
     progress_bg: str
     badges: Mapping[str, BadgeColors]
+    # --- v3 tokens (derived from the base tokens when a palette does not set them) -----------------
+    is_dark: bool = False
+    glass_alpha: int = 255                  # 255 = opaque; < 255 lets an OS backdrop (Mica) show through
+    chip_bg: str = ""
+    chip_text: str = ""
+    chip_border: str = ""
+    banner_bg: str = ""
+    banner_text: str = ""
+    banner_border: str = ""
+    toast_bg: str = ""
+    toast_text: str = ""
+    highlight_bg: str = ""
+    highlight_text: str = ""
+    focus_ring: str = ""
+    skeleton_base: str = ""
+    skeleton_shine: str = ""
+    shadow: str = "#000000"
+    grade_again_bg: str = ""
+    grade_again_text: str = ""
+    grade_good_bg: str = ""
+    grade_good_text: str = ""
+
+    def __post_init__(self) -> None:
+        err_bg, err_fg, err_border = self.badges["error"]
+        defaults = {
+            "chip_bg": self.teal_bg, "chip_text": self.teal, "chip_border": self.teal_border,
+            "banner_bg": err_bg, "banner_text": err_fg, "banner_border": err_border,
+            "toast_bg": self.accent, "toast_text": self.accent_text,
+            "highlight_bg": self.teal_hover_bg, "highlight_text": self.text_translation,
+            "focus_ring": self.input_focus, "skeleton_base": self.card_border, "skeleton_shine": self.card_hover_bg,
+            "grade_again_bg": self.danger_bg, "grade_again_text": self.danger_text,
+            "grade_good_bg": self.accent, "grade_good_text": self.accent_text,
+        }
+        for name, value in defaults.items():
+            if not getattr(self, name):
+                object.__setattr__(self, name, value)
 
     def tokens(self) -> Dict[str, str]:
         """Flat ``{token: value}`` mapping used for template substitution."""
@@ -129,7 +200,7 @@ ACADEMIC_LIGHT = Palette(
 )
 
 STUDIO_DARK = Palette(
-    name=THEME_STUDIO_DARK, label="Studio Dark",
+    name=THEME_STUDIO_DARK, label="Studio Dark", is_dark=True, focus_ring="#6B8CFF",
     container_bg="#1D1E23", container_border="#3A3D47",
     card_bg="#272930", card_border="#353842", card_hover_bg="#2B2E36", card_hover_border="#4B505E",
     divider="#353842",
@@ -158,13 +229,103 @@ STUDIO_DARK = Palette(
     },
 )
 
-THEMES: Dict[str, Palette] = {ACADEMIC_LIGHT.name: ACADEMIC_LIGHT, STUDIO_DARK.name: STUDIO_DARK}
+MIDNIGHT_GLASS = Palette(
+    name=THEME_MIDNIGHT_GLASS, label="Midnight Glass", is_dark=True, glass_alpha=232,
+    container_bg="#0B1020", container_border="#2A3556",
+    card_bg="#121A31", card_border="#26304F", card_hover_bg="#18223F", card_hover_border="#3D4E80",
+    divider="#26304F",
+    accent="#2F5FE0", accent_hover="#2650C4", accent_text="#FFFFFF",
+    teal="#67E8D5", teal_bg="#0E2B33", teal_border="#1E5560", teal_hover_bg="#143A44",
+    text_header="#A8B4D6", text_hint="#98A5C8", text_source="#A8B4D6", text_pinyin="#67E8D5",
+    text_translation="#F3F6FF", text_meta="#98A5C8", text_warn="#FCD34D",
+    input_bg="#121A31", input_text="#F3F6FF", input_border="#2A3556", input_focus="#6C8CFF",
+    popup_bg="#121A31", popup_text="#E6EBFA", popup_border="#3D4E80", popup_select_bg="#223057",
+    btn_bg="#121A31", btn_text="#D3DBF2", btn_border="#2A3556", btn_hover_bg="#1C2848", btn_hover_text="#FFFFFF",
+    danger_bg="#2E1D2A", danger_text="#FF8A8A", danger_border="#54303F", danger_hover_bg="#3F2634",
+    close_text="#A8B4D6", close_hover_bg="#DC2626", close_hover_text="#FFFFFF",
+    copy_raw_bg="#18223F", copy_raw_text="#A8B4D6", copy_raw_border="#2F3C63",
+    copy_raw_hover_bg="#223057", copy_raw_hover_text="#E6EBFA",
+    copy_trans_bg="#2A3A6B", copy_trans_text="#E6EBFA", copy_trans_border="#3D4E80",
+    copy_trans_hover_bg="#35498A", copy_trans_hover_text="#FFFFFF",
+    copy_trans_off_bg="#141C33", copy_trans_off_text="#5E6A8F", copy_trans_off_border="#222B49",
+    scrollbar="#33416B", progress_bg="#18223F",
+    badges={
+        "local": ("#12301F", "#5FE39A", "#27563C"),
+        "google": ("#14264A", "#7DB2FF", "#2A4A86"),
+        "cache": ("#241F4A", "#B4B8FF", "#3C3A7E"),
+        "error": ("#3A2C12", "#FCD34D", "#6B5016"),
+        "context": ("#182140", "#A8B4D6", "#2A3556"),
+        "history": ("#182140", "#A8B4D6", "#2A3556"),
+    },
+)
+
+SEPIA_PAPER = Palette(
+    name=THEME_SEPIA_PAPER, label="Sepia Paper",
+    container_bg="#F3EAD3", container_border="#D2C29A",
+    card_bg="#FBF5E4", card_border="#E3D6B4", card_hover_bg="#F1E6CB", card_hover_border="#B89F6A",
+    divider="#E3D6B4",
+    accent="#6B3410", accent_hover="#55280C", accent_text="#FFFFFF",
+    teal="#1F5F4F", teal_bg="#E4EEDD", teal_border="#A9C8B5", teal_hover_bg="#D3E4CB",
+    text_header="#5A4A33", text_hint="#5A4A33", text_source="#5A4A33", text_pinyin="#1F5F4F",
+    text_translation="#241A10", text_meta="#66553C", text_warn="#8A3B0B",
+    input_bg="#FBF5E4", input_text="#241A10", input_border="#D2C29A", input_focus="#6B3410",
+    popup_bg="#FBF5E4", popup_text="#241A10", popup_border="#D2C29A", popup_select_bg="#EADFC2",
+    btn_bg="#FBF5E4", btn_text="#4A3B27", btn_border="#D2C29A", btn_hover_bg="#F1E6CB", btn_hover_text="#241A10",
+    danger_bg="#FBEAE3", danger_text="#A12A12", danger_border="#EBC4B5", danger_hover_bg="#F6D9CD",
+    close_text="#5A4A33", close_hover_bg="#B91C1C", close_hover_text="#FFFFFF",
+    copy_raw_bg="#F3EAD3", copy_raw_text="#5A4A33", copy_raw_border="#D2C29A",
+    copy_raw_hover_bg="#EADFC2", copy_raw_hover_text="#241A10",
+    copy_trans_bg="#6B3410", copy_trans_text="#FFFFFF", copy_trans_border="#6B3410",
+    copy_trans_hover_bg="#55280C", copy_trans_hover_text="#FFFFFF",
+    copy_trans_off_bg="#E8DCBD", copy_trans_off_text="#9A8A68", copy_trans_off_border="#D2C29A",
+    scrollbar="#CDBB8E", progress_bg="#E3D6B4",
+    badges={
+        "local": ("#E1EFD6", "#245C2A", "#A9D09A"),
+        "google": ("#DCE8F3", "#1E4E7A", "#9DBBD8"),
+        "cache": ("#E9E0F0", "#59357F", "#C3AED8"),
+        "error": ("#F8E6C2", "#7A3F08", "#E3BD73"),
+        "context": ("#EFE5CB", "#4A3B27", "#D2C29A"),
+        "history": ("#EFE5CB", "#4A3B27", "#D2C29A"),
+    },
+)
+
+THEMES: Dict[str, Palette] = {ACADEMIC_LIGHT.name: ACADEMIC_LIGHT, STUDIO_DARK.name: STUDIO_DARK,
+                              MIDNIGHT_GLASS.name: MIDNIGHT_GLASS, SEPIA_PAPER.name: SEPIA_PAPER}
 THEME_LABELS: Dict[str, str] = {name: p.label for name, p in THEMES.items()}
+THEME_LABELS[THEME_SYSTEM] = "System (follow Windows)"
+
+# ----------------------------------------------------- live state: system light/dark + accent override
+_SYSTEM_DARK = False
+_ACCENT_OVERRIDE: Optional[str] = None
+
+
+def set_system_dark(is_dark: bool) -> None:
+    """Told by the app (registry value + change listener) whether Windows is in dark mode."""
+    global _SYSTEM_DARK
+    _SYSTEM_DARK = bool(is_dark)
+
+
+def set_accent_override(hex_colour: Optional[str]) -> None:
+    """``"#RRGGBB"`` re-derives the accent family of every palette; ``None`` restores the palette's own accent."""
+    global _ACCENT_OVERRIDE
+    _ACCENT_OVERRIDE = hex_colour if hex_colour and len(hex_colour) == 7 and hex_colour.startswith("#") else None
+
+
+def resolve_theme(theme: str) -> str:
+    """``"system"`` -> the concrete theme for the current Windows mode; anything else is returned unchanged."""
+    if theme == THEME_SYSTEM:
+        return THEME_STUDIO_DARK if _SYSTEM_DARK else THEME_ACADEMIC_LIGHT
+    return theme
+
+
+def theme_is_dark(theme: str) -> bool:
+    return palette(theme).is_dark
 
 
 def palette(theme: str = DEFAULT_THEME) -> Palette:
-    """The palette for ``theme``; an unknown name falls back to the default theme."""
-    return THEMES.get(theme, THEMES[DEFAULT_THEME])
+    """The palette for ``theme`` (``system`` resolved, accent override applied); unknown -> the default theme."""
+    base = THEMES.get(resolve_theme(theme), THEMES[DEFAULT_THEME])
+    return derive_accent(base, _ACCENT_OVERRIDE) if _ACCENT_OVERRIDE else base
 
 
 # ------------------------------------------------------------------- WCAG contrast
@@ -183,7 +344,17 @@ CONTRAST_PAIRS: Tuple[Tuple[str, str], ...] = (
     ("teal", "teal_bg"), ("teal", "teal_hover_bg"),
     ("copy_raw_text", "copy_raw_bg"), ("copy_raw_hover_text", "copy_raw_hover_bg"),
     ("copy_trans_text", "copy_trans_bg"), ("copy_trans_hover_text", "copy_trans_hover_bg"),
+    # v3 components
+    ("chip_text", "chip_bg"), ("banner_text", "banner_bg"), ("toast_text", "toast_bg"),
+    ("highlight_text", "highlight_bg"), ("grade_again_text", "grade_again_bg"),
+    ("grade_good_text", "grade_good_bg"), ("text_hint", "card_bg"), ("text_hint", "input_bg"),
+    ("text_translation", "container_bg"), ("text_source", "container_bg"),
+    ("text_pinyin", "container_bg"), ("input_text", "container_bg"),
 )
+# Non-text UI parts need 3:1 (WCAG 1.4.11): the keyboard focus ring against the surfaces it is drawn on
+NON_TEXT_PAIRS: Tuple[Tuple[str, str], ...] = (("focus_ring", "container_bg"), ("focus_ring", "card_bg"),
+                                               ("accent", "container_bg"))
+WCAG_NON_TEXT = 3.0
 WCAG_AA = 4.5
 
 
@@ -206,9 +377,72 @@ def contrast_ratio(foreground: str, background: str) -> float:
     return (hi + 0.05) / (lo + 0.05)
 
 
+def _rgb(color: str) -> Tuple[int, int, int]:
+    value = color.lstrip("#")
+    return int(value[0:2], 16), int(value[2:4], 16), int(value[4:6], 16)
+
+
+def _hex(rgb: Tuple[float, float, float]) -> str:
+    return "#{:02X}{:02X}{:02X}".format(*(max(0, min(255, int(round(c)))) for c in rgb))
+
+
+def mix(a: str, b: str, amount: float) -> str:
+    """``a`` moved ``amount`` (0..1) towards ``b``."""
+    ra, rb = _rgb(a), _rgb(b)
+    return _hex(tuple(x + (y - x) * amount for x, y in zip(ra, rb)))      # type: ignore[arg-type]
+
+
+def readable_text_on(background: str, minimum: float = WCAG_AA) -> str:
+    """White or near-black, whichever reads better on ``background``."""
+    white, dark = "#FFFFFF", "#0B0F1A"
+    return white if contrast_ratio(white, background) >= contrast_ratio(dark, background) else dark
+
+
+def with_alpha(color: str, alpha: int) -> str:
+    """``#RRGGBB`` + 0..255 -> ``rgba(r, g, b, a)`` (the only place a style sheet gets a translucent colour)."""
+    r, g, b = _rgb(color)
+    return f"rgba({r}, {g}, {b}, {max(0, min(255, int(alpha)))})"
+
+
+def derive_accent(base: "Palette", accent: str) -> "Palette":
+    """Re-derive the accent family from ``accent`` (e.g. the Windows accent) keeping every pair AA.
+
+    The colour is pushed towards black (light themes) or kept bright (dark themes) until readable text exists
+    on it *and* on its hover shade; the hover shade is a step darker (light) / lighter (dark).
+    """
+    colour = accent
+    toward = "#000000" if not base.is_dark else "#000000"
+    for _ in range(40):                                   # darken until white-or-black text reaches AA on it
+        text = readable_text_on(colour)
+        hover = mix(colour, "#000000", 0.14) if not base.is_dark else mix(colour, "#FFFFFF", 0.12)
+        if contrast_ratio(text, colour) >= WCAG_AA and contrast_ratio(readable_text_on(hover), hover) >= WCAG_AA \
+                and contrast_ratio(text, hover) >= WCAG_AA:
+            break
+        colour = mix(colour, toward, 0.08)
+    else:                                                  # pragma: no cover - cannot happen: black always works
+        colour, text, hover = "#1E3A8A", "#FFFFFF", "#1D4ED8"
+    focus = colour if not base.is_dark else mix(accent, "#FFFFFF", 0.35)
+    target = "#000000" if not base.is_dark else "#FFFFFF"
+    for _ in range(40):                                    # the focus ring must stay visible (3:1) on both surfaces
+        if min(contrast_ratio(focus, base.container_bg), contrast_ratio(focus, base.card_bg)) >= WCAG_NON_TEXT:
+            break
+        focus = mix(focus, target, 0.12)
+    return replace(base, accent=colour, accent_hover=hover, accent_text=text, input_focus=focus,
+                   toast_bg=colour, toast_text=text, grade_good_bg=colour, grade_good_text=text,
+                   focus_ring=focus, copy_trans_bg=colour if not base.is_dark else base.copy_trans_bg,
+                   copy_trans_text=text if not base.is_dark else base.copy_trans_text,
+                   copy_trans_border=colour if not base.is_dark else base.copy_trans_border,
+                   copy_trans_hover_bg=hover if not base.is_dark else base.copy_trans_hover_bg,
+                   copy_trans_hover_text=readable_text_on(hover) if not base.is_dark else base.copy_trans_hover_text)
+
+
 # ----------------------------------------------------------------- style sheets
-def _render(template: str, theme: str) -> str:
-    return Template(template).substitute(palette(theme).tokens())
+def _render(template: str, theme: str, glass: bool = False) -> str:
+    pal = palette(theme)
+    tokens = {**design_tokens(), **pal.tokens()}
+    if glass and pal.glass_alpha < 255:                      # OS backdrop available: translucent container
+        tokens["container_bg"] = with_alpha(pal.container_bg, pal.glass_alpha)
+    return Template(template).substitute(tokens)
 
 
 def badge_qss(kind: str, theme: str = DEFAULT_THEME) -> str:
@@ -220,13 +454,13 @@ def badge_qss(kind: str, theme: str = DEFAULT_THEME) -> str:
 
 
 _OVERLAY = """
-QWidget#MainContainer { background-color: $container_bg; border: 1px solid $container_border; border-radius: 10px; }
+QWidget#MainContainer { background-color: $container_bg; border: 1px solid $container_border; border-radius: ${r_window}px; }
 QToolTip { background-color: $popup_bg; color: $popup_text; border: 1px solid $popup_border; padding: 3px 6px; }
-QLabel#HeaderTitle { color: $text_header; font-family: "Segoe UI"; font-size: 8.5pt; font-weight: 600; }
-QLabel#Hint { color: $text_hint; font-family: "Segoe UI"; font-size: 9pt; padding: 8px 2px; }
-QLabel#ErrorHint { color: $text_warn; font-family: "Segoe UI"; font-size: 9pt; padding: 8px 2px; }
+QLabel#HeaderTitle { color: $text_header; font-family: $font_ui; font-size: 8.5pt; font-weight: 600; }
+QLabel#Hint { color: $text_hint; font-family: $font_ui; font-size: 9pt; padding: 8px 2px; }
+QLabel#ErrorHint { color: $text_warn; font-family: $font_ui; font-size: 9pt; padding: 8px 2px; }
 QComboBox { background-color: $input_bg; color: $input_text; border: 1px solid $input_border; border-radius: 5px;
-            padding: 3px 8px; font-family: "Segoe UI"; font-size: 9pt; min-width: 160px; }
+            padding: 3px 8px; font-family: $font_ui; font-size: 9pt; min-width: 160px; }
 QComboBox:hover, QComboBox:focus { border-color: $input_focus; }
 QComboBox#DomainCombo { min-width: 74px; padding: 1px 6px; font-size: 8pt; border-radius: 8px; }
 QComboBox QLineEdit { background: transparent; color: $input_text; border: none; selection-background-color: $accent;
@@ -235,10 +469,10 @@ QComboBox::drop-down { border: none; width: 20px; }
 QComboBox QAbstractItemView { background-color: $popup_bg; color: $popup_text; border: 1px solid $popup_border;
                               selection-background-color: $popup_select_bg; selection-color: $popup_text; outline: none; }
 QLineEdit#HistorySearch { background-color: $input_bg; color: $input_text; border: 1px solid $input_border;
-                          border-radius: 5px; padding: 5px 9px; font-family: "Segoe UI"; font-size: 9pt; }
+                          border-radius: 5px; padding: 5px 9px; font-family: $font_ui; font-size: 9pt; }
 QLineEdit#HistorySearch:focus { border-color: $input_focus; }
 QPushButton#HeaderBtn, QPushButton#PinBtn { background-color: $btn_bg; color: $btn_text; border: 1px solid $btn_border;
-                        border-radius: 5px; padding: 3px 9px; font-family: "Segoe UI", "Segoe UI Emoji"; font-size: 8.5pt;
+                        border-radius: 5px; padding: 3px 9px; font-family: $font_ui_emoji; font-size: 8.5pt;
                         font-weight: 600; }
 QPushButton#PinBtn { padding: 3px 7px; }
 QPushButton#HeaderBtn:hover, QPushButton#PinBtn:hover { background-color: $btn_hover_bg; color: $btn_hover_text; }
@@ -257,12 +491,12 @@ QPushButton#SplitArrow { background-color: $btn_bg; color: $btn_text; border: 1p
 QPushButton#SplitArrow:hover { background-color: $btn_hover_bg; color: $btn_hover_text; }
 QPushButton#SplitArrow:disabled { background-color: transparent; color: $text_hint; }
 QPushButton#SaveAllBtn { background-color: $accent; color: $accent_text; border: 1px solid $accent; border-radius: 5px;
-                         padding: 3px 12px; font-family: "Segoe UI"; font-size: 8.5pt; font-weight: 600; }
+                         padding: 3px 10px; font-family: $font_ui; font-size: 8.5pt; font-weight: 600; }
 QPushButton#SaveAllBtn:hover { background-color: $accent_hover; border-color: $accent_hover; }
 QPushButton#SaveAllBtn:disabled { background-color: transparent; color: $text_hint; border: 1px solid $btn_border; }
-QLabel#StatusLine { color: $text_hint; font-family: "Segoe UI"; font-size: 8pt; padding: 0 2px; }
+QLabel#StatusLine { color: $text_hint; font-family: $font_ui; font-size: 8pt; padding: 0 2px; }
 QLabel#StatusLine[kind="error"] { color: $text_warn; }
-QLabel#GripGlyph { color: $text_hint; font-family: "Segoe UI"; font-size: 9pt; }
+QLabel#GripGlyph { color: $text_hint; font-family: $font_ui; font-size: 9pt; }
 QMenu { background-color: $popup_bg; color: $popup_text; border: 1px solid $popup_border; padding: 3px; }
 QMenu::item { padding: 4px 18px; border-radius: 4px; }
 QMenu::item:selected { background-color: $popup_select_bg; color: $popup_text; }
@@ -276,43 +510,49 @@ QProgressBar::chunk { background-color: $accent; border-radius: 2px; }
 """
 
 _CARD = """
-QWidget#ResultCard { background-color: $card_bg; border: 1px solid $card_border; border-radius: 7px; }
+QWidget#ResultCard { background-color: $card_bg; border: 1px solid $card_border; border-radius: ${r_card}px; }
 QWidget#ResultCard:hover { border: 1px solid $card_hover_border; background-color: $card_hover_bg; }
+QWidget#ResultCard[selected="true"] { border: 1px solid $accent; }
 QWidget#ResultCard QLabel { background: transparent; }
-QLabel#MetaTag { color: $text_meta; font-family: "Segoe UI"; font-size: 8pt; font-weight: 600; }
-QLabel#SourceText { color: $text_source; font-family: "Segoe UI"; font-size: 9pt; }
-QLabel#PinyinText { color: $text_pinyin; font-family: "Segoe UI"; font-size: 8.5pt; }
-QLabel#TransText { color: $text_translation; font-family: "Segoe UI"; font-size: 10.5pt; font-weight: 600; }
-QLabel#ErrorText { color: $text_warn; font-family: "Segoe UI"; font-size: 9pt; font-weight: 600; }
+QLabel#TransText[hit="true"] { background-color: $highlight_bg; color: $highlight_text; border-radius: 3px; padding: 0 3px; }
+QPushButton#MoreBtn { background-color: transparent; color: $text_meta; border: 1px solid transparent;
+                      border-radius: 4px; font-size: 10pt; font-weight: 700; padding: 0 6px; }
+QPushButton#MoreBtn:hover { background-color: $copy_raw_hover_bg; color: $copy_raw_hover_text; }
+QWidget#ResultCard QPushButton[idle="true"] { color: transparent; background-color: transparent; border-color: transparent; }
+QLabel#MetaTag { color: $text_meta; font-family: $font_ui; font-size: 8pt; font-weight: 600; }
+QLabel#SourceText { color: $text_source; font-family: $font_ui; font-size: 9pt; }
+QLabel#PinyinText { color: $text_pinyin; font-family: $font_ui; font-size: 8.5pt; }
+QLabel#TransText { color: $text_translation; font-family: $font_ui; font-size: ${fs_translation}pt; font-weight: 600; }
+QLabel#ErrorText { color: $text_warn; font-family: $font_ui; font-size: 9pt; font-weight: 600; }
 QFrame#CardDivider { background-color: $divider; border: none; min-height: 1px; max-height: 1px; }
 QPushButton#CopyRawBtn { background-color: $copy_raw_bg; color: $copy_raw_text; border: 1px solid $copy_raw_border;
-                         border-radius: 4px; font-family: "Segoe UI"; font-size: 8pt; }
+                         border-radius: 4px; font-family: $font_ui; font-size: 8pt; }
 QPushButton#CopyRawBtn:hover { background-color: $copy_raw_hover_bg; color: $copy_raw_hover_text; }
 QPushButton#CopyTransBtn { background-color: $copy_trans_bg; color: $copy_trans_text; border: 1px solid $copy_trans_border;
-                           border-radius: 4px; font-family: "Segoe UI"; font-size: 8pt; font-weight: 600; }
+                           border-radius: 4px; font-family: $font_ui; font-size: 8pt; font-weight: 600; }
 QPushButton#CopyTransBtn:hover { background-color: $copy_trans_hover_bg; color: $copy_trans_hover_text; }
 QPushButton#CopyTransBtn:disabled { background-color: $copy_trans_off_bg; color: $copy_trans_off_text;
                                     border-color: $copy_trans_off_border; }
 QPushButton#SpeakRawBtn { background-color: $copy_raw_bg; color: $copy_raw_text; border: 1px solid $copy_raw_border;
-                          border-radius: 4px; font-family: "Segoe UI Emoji", "Segoe UI"; font-size: 9pt; }
+                          border-radius: 4px; font-family: $font_emoji_ui; font-size: 9pt; }
 QPushButton#SpeakRawBtn:hover { background-color: $copy_raw_hover_bg; color: $copy_raw_hover_text; }
 QPushButton#SpeakRawBtn:disabled { background-color: $copy_trans_off_bg; color: $copy_trans_off_text;
                                    border-color: $copy_trans_off_border; }
 QPushButton#SpeakTransBtn { background-color: $copy_trans_bg; color: $copy_trans_text; border: 1px solid $copy_trans_border;
-                            border-radius: 4px; font-family: "Segoe UI Emoji", "Segoe UI"; font-size: 9pt; }
+                            border-radius: 4px; font-family: $font_emoji_ui; font-size: 9pt; }
 QPushButton#SpeakTransBtn:hover { background-color: $copy_trans_hover_bg; color: $copy_trans_hover_text; }
 QPushButton#SpeakTransBtn:disabled { background-color: $copy_trans_off_bg; color: $copy_trans_off_text;
                                      border-color: $copy_trans_off_border; }
 QPushButton#SaveBtn { background-color: $teal_bg; color: $teal; border: 1px solid $teal_border; border-radius: 4px;
-                      font-family: "Segoe UI"; font-size: 8pt; font-weight: 600; padding: 0 8px; }
+                      font-family: $font_ui; font-size: 8pt; font-weight: 600; padding: 0 8px; }
 QPushButton#SaveBtn:hover { background-color: $teal_hover_bg; }
 """
 
 _DIALOG = """
 QDialog, QWidget#ManagerWindow { background-color: $container_bg; }
 QToolTip { background-color: $popup_bg; color: $popup_text; border: 1px solid $popup_border; padding: 3px 6px; }
-QLabel { color: $text_source; font-family: "Segoe UI"; font-size: 9pt; }
-QCheckBox { color: $text_source; font-family: "Segoe UI"; font-size: 9pt; }
+QLabel { color: $text_source; font-family: $font_ui; font-size: 9pt; }
+QCheckBox { color: $text_source; font-family: $font_ui; font-size: 9pt; }
 QListWidget { background-color: $card_bg; color: $text_source; border: 1px solid $card_border; border-radius: 6px;
               selection-background-color: $accent; selection-color: $accent_text; outline: none; }
 QMenu { background-color: $popup_bg; color: $popup_text; border: 1px solid $popup_border; padding: 3px; }
@@ -328,12 +568,12 @@ QLineEdit { background-color: $input_bg; color: $input_text; border: 1px solid $
             padding: 5px 8px; }
 QLineEdit:focus { border-color: $input_focus; }
 QComboBox { background-color: $input_bg; color: $input_text; border: 1px solid $input_border; border-radius: 5px;
-            padding: 4px 8px; font-family: "Segoe UI"; font-size: 9pt; }
+            padding: 4px 8px; font-family: $font_ui; font-size: 9pt; }
 QComboBox:hover, QComboBox:focus { border-color: $input_focus; }
 QComboBox::drop-down { border: none; width: 20px; }
 QComboBox QAbstractItemView { background-color: $popup_bg; color: $popup_text; border: 1px solid $popup_border;
                               selection-background-color: $popup_select_bg; selection-color: $popup_text; outline: none; }
-QCheckBox { color: $input_text; font-family: "Segoe UI"; font-size: 9pt; spacing: 8px; }
+QCheckBox { color: $input_text; font-family: $font_ui; font-size: 9pt; spacing: 8px; }
 QPushButton { background-color: $btn_bg; color: $btn_text; border: 1px solid $btn_border; border-radius: 5px;
               padding: 5px 14px; }
 QPushButton:hover { background-color: $btn_hover_bg; color: $btn_hover_text; }
@@ -345,7 +585,7 @@ QPushButton:default:hover { background-color: $accent_hover; border-color: $acce
 _GLOSSARY = """
 QDialog { background-color: $container_bg; }
 QToolTip { background-color: $popup_bg; color: $popup_text; border: 1px solid $popup_border; padding: 3px 6px; }
-QLabel { color: $text_source; font-family: "Segoe UI"; font-size: 9pt; }
+QLabel { color: $text_source; font-family: $font_ui; font-size: 9pt; }
 QLabel#Section { color: $text_header; font-size: 8.5pt; font-weight: 600; }
 QLabel#Status { color: $text_hint; font-size: 8.5pt; }
 QTableWidget { background-color: $card_bg; color: $text_source; border: 1px solid $card_border; border-radius: 6px;
@@ -356,7 +596,7 @@ QTableWidget::item:selected { background-color: $accent; color: $accent_text; }
 QHeaderView::section { background-color: $card_bg; color: $text_meta; border: none;
                         border-bottom: 1px solid $divider; padding: 6px 8px; font-weight: 600; }
 QComboBox, QLineEdit { background-color: $input_bg; color: $input_text; border: 1px solid $input_border;
-                       border-radius: 5px; padding: 5px 8px; font-family: "Segoe UI"; font-size: 9pt; }
+                       border-radius: 5px; padding: 5px 8px; font-family: $font_ui; font-size: 9pt; }
 QComboBox:hover, QComboBox:focus, QLineEdit:focus { border-color: $input_focus; }
 QComboBox::drop-down { border: none; width: 20px; }
 QComboBox QAbstractItemView { background-color: $popup_bg; color: $popup_text; border: 1px solid $popup_border;
@@ -375,9 +615,12 @@ QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0px; }
 """
 
 
-def overlay_qss(theme: str = DEFAULT_THEME) -> str:
-    """Style sheet of the translation overlay window (container, header, controls)."""
-    return _render(_OVERLAY, theme)
+def overlay_qss(theme: str = DEFAULT_THEME, glass: bool = False) -> str:
+    """Style sheet of the translation overlay window (container, header, controls).
+
+    ``glass=True`` makes the container translucent for themes that define ``glass_alpha`` (used only when
+    the OS backdrop was actually enabled; otherwise the solid token background is kept)."""
+    return _render(_OVERLAY, theme, glass)
 
 
 def card_qss(theme: str = DEFAULT_THEME) -> str:
@@ -395,6 +638,62 @@ def glossary_qss(theme: str = DEFAULT_THEME) -> str:
     return _render(_GLOSSARY, theme)
 
 
+_COMPONENTS = """
+QLabel#LangChip { background-color: $chip_bg; color: $chip_text; border: 1px solid $chip_border; border-radius: 9px;
+                  padding: 1px 8px; font-family: $font_ui; font-size: ${fs_caption}pt; font-weight: 600; }
+QLabel#LangChip[unknown="true"] { background-color: $banner_bg; color: $banner_text; border-color: $banner_border; }
+QLabel#Banner { background-color: $banner_bg; color: $banner_text; border: 1px solid $banner_border;
+                border-radius: ${r_control}px; padding: 6px 10px; font-family: $font_ui; font-size: ${fs_caption}pt; }
+QLabel#Toast { background-color: $toast_bg; color: $toast_text; border-radius: ${r_control}px; padding: 6px 12px;
+               font-family: $font_ui; font-size: ${fs_caption}pt; font-weight: 600; }
+QLabel#Toast[kind="error"] { background-color: $banner_bg; color: $banner_text; border: 1px solid $banner_border; }
+QLabel#TermHighlight { background-color: $highlight_bg; color: $highlight_text; border-radius: 3px; }
+QFrame#PaletteBox { background-color: $popup_bg; border: 1px solid $popup_border; border-radius: ${r_card}px; }
+QLineEdit#PaletteInput { background-color: transparent; color: $popup_text; border: none; border-bottom: 1px solid $divider;
+                         padding: 10px 12px; font-family: $font_ui; font-size: ${fs_title}pt; }
+QListWidget#PaletteList { background-color: transparent; color: $popup_text; border: none; outline: none;
+                          font-family: $font_ui; font-size: ${fs_body}pt; }
+QListWidget#PaletteList::item { padding: 7px 12px; border-radius: ${r_control}px; }
+QListWidget#PaletteList::item:selected { background-color: $popup_select_bg; color: $popup_text; }
+QLabel#PaletteHint { color: $text_hint; font-family: $font_ui; font-size: ${fs_caption}pt; padding: 6px 12px; }
+QFrame#DetailPanel { background-color: $card_bg; border: 1px solid $card_border; border-radius: ${r_card}px; }
+QLabel#DetailTitle { color: $text_translation; font-family: $font_ui; font-size: ${fs_title}pt; font-weight: 600; }
+QLabel#DetailMeta { color: $text_meta; font-family: $font_ui; font-size: ${fs_caption}pt; }
+QWidget#StudyCard { background-color: $card_bg; border: 1px solid $card_border; border-radius: ${r_window}px; }
+QLabel#StudyPrompt { color: $text_translation; font-family: $font_ui; font-size: ${fs_prompt}pt; font-weight: 600; }
+QLabel#StudyAnswer { color: $text_pinyin; font-family: $font_ui; font-size: ${fs_title}pt; }
+QLabel#StudyHint { color: $text_hint; font-family: $font_ui; font-size: ${fs_body}pt; }
+QPushButton#GradeAgain { background-color: $grade_again_bg; color: $grade_again_text; border: 1px solid $danger_border;
+                         border-radius: ${r_control}px; padding: 8px 16px; font-weight: 600; }
+QPushButton#GradeHard { background-color: $btn_bg; color: $btn_text; border: 1px solid $btn_border;
+                        border-radius: ${r_control}px; padding: 8px 16px; font-weight: 600; }
+QPushButton#GradeGood { background-color: $grade_good_bg; color: $grade_good_text; border: 1px solid $grade_good_bg;
+                        border-radius: ${r_control}px; padding: 8px 16px; font-weight: 600; }
+QPushButton#GradeEasy { background-color: $chip_bg; color: $chip_text; border: 1px solid $chip_border;
+                        border-radius: ${r_control}px; padding: 8px 16px; font-weight: 600; }
+QLineEdit#KeyCapture { background-color: $input_bg; color: $input_text; border: 1px solid $input_border;
+                       border-radius: ${r_control}px; padding: 5px 8px; font-family: $font_ui; }
+QLineEdit#KeyCapture[conflict="true"] { border-color: $danger_text; }
+QLabel#ConflictText { color: $danger_text; font-family: $font_ui; font-size: ${fs_caption}pt; }
+QListWidget#NavList { background-color: transparent; color: $text_source; border: none; outline: none;
+                      font-family: $font_ui; font-size: ${fs_body}pt; }
+QListWidget#NavList::item { padding: 8px 12px; border-radius: ${r_control}px; }
+QListWidget#NavList::item:selected { background-color: $accent; color: $accent_text; }
+QToolBar#ManagerToolbar { background-color: transparent; border: none; spacing: 6px; }
+QPushButton:focus, QToolButton:focus, QComboBox:focus, QLineEdit:focus { border: 1px solid $focus_ring; }
+"""
+
+
+def components_qss(theme: str = DEFAULT_THEME) -> str:
+    """Style sheet of the v3 components (chips, banner, toast, palette, study cards, key capture ...)."""
+    return _render(_COMPONENTS, theme)
+
+
+def all_qss(theme: str = DEFAULT_THEME) -> str:
+    """Everything a top-level window needs: dialog + manager + component rules."""
+    return dialog_qss(theme) + glossary_qss(theme) + components_qss(theme)
+
+
 def copied_qss(theme: str = DEFAULT_THEME) -> str:
     """Transient "copied" confirmation style applied to a copy button."""
     bg, fg, border = palette(theme).badges["local"]
@@ -409,4 +708,4 @@ def saved_qss(theme: str = DEFAULT_THEME) -> str:
             "border-radius: 4px; font-family: 'Segoe UI'; font-size: 8pt; font-weight: 600; padding: 0 8px;")
 
 
-assert set(THEMES) == set(THEME_NAMES), "ui.styles palettes and config.THEME_NAMES are out of sync"
+assert set(THEMES) | {THEME_SYSTEM} == set(THEME_NAMES), "ui.styles palettes and config.THEME_NAMES are out of sync"

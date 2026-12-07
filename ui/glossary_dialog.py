@@ -37,7 +37,18 @@ from core.languages import LANG_MAP, lang_codes
 from core.pronunciation import pinyin_available, to_pinyin
 from core.undo import UndoStack
 from ui.pinnable import PinnableWindow
-from ui.styles import badge_qss, glossary_qss
+from ui.tools_dialogs import BulkEditDialog, DuplicatesDialog, FindReplaceDialog, ImportPreviewDialog
+from datetime import date as _date
+
+from PyQt5.QtWidgets import QSplitter, QToolButton
+
+from core import glossary_tools
+from core.command_palette import Command
+from core.i18n import tr
+from ui.detail_panel import DetailPanel
+from ui.illustrations import Illustration
+from ui.palette_dialog import CommandPalette
+from ui.styles import badge_qss, components_qss, glossary_qss
 
 log = logging.getLogger(__name__)
 
@@ -47,6 +58,7 @@ SEARCH_DEBOUNCE_MS = 150
 REFRESH_POLL_MS = 1000            # fallback: external edits of the JSON file
 AUTO = ""                         # editor source language "Auto-detect"
 
+DEFAULT_PREFER_SOURCE = "en"
 CONTEXT_CHOICES = (("browser", "Browser"), ("ide", "IDE"), ("design", "Design"), ("office", "Office"),
                    ("gaming", "Gaming"), ("academic", "Academic"))
 COLUMNS = ("ID", "Source", "Translation", "Pair", "Pinyin", "Context", "Added", "Uses", "Starred")
@@ -324,7 +336,7 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
         self.setWindowTitle(f"{name} \u2013 Contextual UI Screen Translator")
         self.setWindowFlags(Qt.Window | Qt.WindowTitleHint | Qt.WindowSystemMenuHint |
                             Qt.WindowMinimizeButtonHint | Qt.WindowMaximizeButtonHint | Qt.WindowCloseButtonHint)
-        self.setStyleSheet(glossary_qss(config.get("theme")))
+        self.setStyleSheet(glossary_qss(config.get("theme")) + components_qss(config.get("theme")))
         self.setMinimumSize(720, 460)
         self.resize(900, 560)
         self._build_ui()
@@ -374,9 +386,37 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
         self.pin_btn.setAutoDefault(False)
         self.pin_btn.setCursor(Qt.PointingHandCursor)
         self.pin_btn.clicked.connect(lambda: self.set_pinned(not self.pinned))
+        self.star_chip = QPushButton(tr("mgr.starred"))
+        self.today_chip = QPushButton(tr("mgr.today"))
+        for chip in (self.star_chip, self.today_chip):
+            chip.setCheckable(True)
+            chip.setAutoDefault(False)
+            chip.setObjectName("FilterChip")
+            chip.toggled.connect(lambda _c: self._refresh())
+        self.compact_cb = QCheckBox(tr("mgr.compact"))
+        self.compact_cb.toggled.connect(lambda c: self._set_density(c))
+        self.details_btn = QPushButton(tr("mgr.details"))
+        self.details_btn.setCheckable(True)
+        self.details_btn.setChecked(True)
+        self.details_btn.setAutoDefault(False)
+        self.details_btn.toggled.connect(lambda on: self.detail.setVisible(on))
+        self.tools_btn = QPushButton("Tools")
+        self.tools_btn.setAutoDefault(False)
+        tools = QMenu(self)
+        tools.addAction(tr("mgr.duplicates"), self.find_duplicates)
+        tools.addAction(tr("mgr.bulk"), self.bulk_edit)
+        tools.addAction(tr("mgr.replace"), self.find_replace)
+        tools.addSeparator()
+        tools.addAction("Command palette (Ctrl+K)", self.open_palette)
+        self.tools_btn.setMenu(tools)
         top.addWidget(self.search_edit, stretch=1)
+        top.addWidget(self.star_chip)
+        top.addWidget(self.today_chip)
         top.addWidget(self.filter_combo)
         top.addWidget(self.view_combo)
+        top.addWidget(self.compact_cb)
+        top.addWidget(self.details_btn)
+        top.addWidget(self.tools_btn)
         top.addWidget(self.pin_btn)
         root.addLayout(top)
 
@@ -392,8 +432,8 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
         self.banner_box.setLayout(banner_row)
         banner_row.setContentsMargins(0, 0, 0, 0)
         if self.mode == KIND_DATABASE:
-            self.banner.setText("Bundled database - changes affect lookups")
-            self.banner.setStyleSheet(badge_qss("context", self.config.get("theme")))
+            self.banner.setText(tr("mgr.banner_db"))
+            self.banner.setObjectName("Banner")
         self.banner_box.setVisible(self.mode == KIND_DATABASE)
         root.addWidget(self.banner_box)
 
@@ -412,12 +452,38 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
         self.table.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.setAlternatingRowColors(True)
+        # Qt's default sort indicator is DESCENDING on column 0, which listed the newest entry first and
+        # made "row 0" mean the last id. Start with the id column ascending (a saved header state
+        # still wins: it is restored afterwards).
+        header.setSortIndicator(COL_ID, Qt.AscendingOrder)
         self.table.setSortingEnabled(True)
         self.table.setContextMenuPolicy(Qt.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._context_menu)
         self.table.itemDoubleClicked.connect(lambda _item: self.edit_selected())
-        self.table.itemSelectionChanged.connect(self._update_buttons)
-        root.addWidget(self.table, stretch=1)
+        self.table.itemSelectionChanged.connect(self._on_selection_changed)
+        self.detail = DetailPanel(speak=(lambda text, lang: self.speech.speak(text, lang)) if self.speech else None)
+        self.splitter = QSplitter(Qt.Horizontal)
+        self.splitter.addWidget(self.table)
+        self.splitter.addWidget(self.detail)
+        self.splitter.setStretchFactor(0, 4)
+        self.splitter.setStretchFactor(1, 1)
+        self.splitter.setChildrenCollapsible(True)
+        root.addWidget(self.splitter, stretch=1)
+        self.empty_box = QWidget()
+        empty_lay = QVBoxLayout(self.empty_box)
+        empty_lay.setAlignment(Qt.AlignCenter)
+        self.empty_art = Illustration("glossary", self.config.get("theme"))
+        self.empty_title = QLabel(tr("mgr.empty_title"))
+        self.empty_title.setObjectName("DetailTitle")
+        self.empty_hint = QLabel(tr("mgr.empty_hint"))
+        self.empty_hint.setObjectName("DetailMeta")
+        self.empty_import = QPushButton(tr("mgr.import_db"))
+        self.empty_import.setAutoDefault(False)
+        self.empty_import.clicked.connect(lambda: self.import_from_database())
+        for w in (self.empty_art, self.empty_title, self.empty_hint, self.empty_import):
+            empty_lay.addWidget(w, alignment=Qt.AlignCenter)
+        self.empty_box.setVisible(False)
+        root.addWidget(self.empty_box, stretch=1)
 
         bar = QHBoxLayout()
 
@@ -457,6 +523,7 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
         root.addWidget(self.status_label)
 
     def _shortcuts(self) -> None:
+        QShortcut(QKeySequence("Ctrl+K"), self, activated=self.open_palette)
         def shortcut(keys, slot, context=Qt.WindowShortcut, widget=None) -> None:
             QShortcut(QKeySequence(keys), widget or self, activated=slot).setContext(context)
         shortcut(Qt.Key_Return, self.edit_selected, Qt.WidgetShortcut, self.table)
@@ -515,6 +582,11 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
         view = self.view_combo.currentData() or VIEW_AUTO
         self._rows = build_rows(entries, view=view, search=self.search_edit.text(),
                                 context_filter=self.filter_combo.currentData() or "")
+        if self.star_chip.isChecked():
+            self._rows = [r for r in self._rows if r.starred]
+        if self.today_chip.isChecked():
+            today = _date.today().isoformat()
+            self._rows = [r for r in self._rows if str(r.created or "").startswith(today)]
         selected = set(self.selected_ids())
         self.table.setSortingEnabled(False)                        # never fill a sorting table
         self.table.setRowCount(len(self._rows))
@@ -533,8 +605,102 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
             if row.entry_id in selected:
                 self.table.selectRow(r)
         self.table.setSortingEnabled(True)                         # re-applies the current sort indicator
-        self.status_label.setText(f"{len(self._rows)} of {len(entries)} entries")
+        self.status_label.setText(tr("mgr.entries", shown=len(self._rows), total=len(entries)))
+        no_entries = not entries and self.mode == KIND_GLOSSARY
+        self.splitter.setVisible(not no_entries)
+        self.empty_box.setVisible(no_entries)
+        self.empty_import.setVisible(self.database is not None)
         self._update_buttons()
+        self._update_detail()
+
+    def _on_selection_changed(self) -> None:
+        self._update_buttons()
+        self._update_detail()                                      # the side panel follows the selection
+
+    def _update_detail(self) -> None:
+        eid = self._current_id()
+        self.detail.show_entry(eid, self.glossary.get_entry(eid)) if eid else self.detail.clear()
+
+    def _set_density(self, compact: bool) -> None:
+        self.table.verticalHeader().setDefaultSectionSize(22 if compact else 30)
+        self.table.setStyleSheet("QTableWidget { font-size: 8.5pt; }" if compact else "")
+
+    # ------------------------------------------------------------- power tools
+    def find_duplicates(self) -> None:
+        dialog = DuplicatesDialog(self.glossary.snapshot(), self.config.get("theme"), self)
+        if not dialog.groups or dialog.exec_() != QDialog.Accepted:
+            return
+        merged = dialog.result_snapshot()
+        self._mutate(lambda: self.glossary.restore(merged))
+
+    def bulk_edit(self) -> None:
+        ids = self.selected_ids()
+        if not ids:
+            self.status_label.setText("Select entries first")
+            return
+        dialog = BulkEditDialog(len(ids), self.config.get("theme"), self)
+        if dialog.exec_() != QDialog.Accepted:
+            return
+        new_snapshot, changed = glossary_tools.apply_bulk(self.glossary.snapshot(), ids, **dialog.options())
+        if self._mutate(lambda: self.glossary.restore(new_snapshot)):
+            self.status_label.setText(f"{changed} entries changed")
+
+    def find_replace(self) -> None:
+        dialog = FindReplaceDialog(self.glossary.snapshot(), self.config.get("theme"), self.selected_ids(), self)
+        if dialog.exec_() != QDialog.Accepted:
+            return
+        changes = dialog.checked_changes()
+        if not changes:
+            return
+        new_snapshot = glossary_tools.apply_changes(self.glossary.snapshot(), changes)
+        if self._mutate(lambda: self.glossary.restore(new_snapshot)):
+            self.status_label.setText(f"{len(changes)} replacement(s) applied")
+
+    def palette_commands(self) -> List[Command]:
+        return [Command("add", tr("mgr.add"), "new entry", ""), Command("edit", tr("mgr.edit"), "", "Enter"),
+                Command("delete", tr("mgr.delete"), "remove", "Del"), Command("duplicate", tr("mgr.duplicate"), "copy entry"),
+                Command("import", tr("mgr.import"), "csv xlsx anki tmx file"),
+                Command("export_csv", tr("palette.export_csv"), "anki quizlet"),
+                Command("export_md", tr("palette.export_md"), "markdown"), Command("export_json", tr("palette.export_json"), ""),
+                Command("undo", tr("mgr.undo"), "", "Ctrl+Z"), Command("redo", tr("mgr.redo"), "", "Ctrl+Y"),
+                Command("duplicates", tr("mgr.duplicates"), "merge conflicts"), Command("bulk", tr("mgr.bulk"), "tags context star"),
+                Command("replace", tr("mgr.replace"), "find replace"), Command("pin", tr("palette.pin"), "keep on top")]
+
+    def entry_commands(self, query: str) -> List[Command]:
+        """Entries matching the query (typing a word in the palette jumps to that row)."""
+        q = query.strip().casefold()
+        if len(q) < 2:
+            return []
+        out = []
+        for row in self._rows:
+            if q in f"{row.src_text} {row.tgt_text} {row.pinyin}".casefold():
+                out.append(Command(f"entry:{row.entry_id}", f"{row.src_text}  →  {row.tgt_text}", f"{row.src_text} {row.tgt_text} {row.pinyin}"))
+            if len(out) >= 8:
+                break
+        return out
+
+    def open_palette(self) -> None:
+        dialog = CommandPalette(self.palette_commands, self.config.get("theme"), self.config.get("effects"), self,
+                                extra_provider=self.entry_commands)
+        dialog.open_centered(self)
+        dialog.finished.connect(lambda _r, d=dialog: self._run_command(d.chosen.id) if d.chosen else None)
+        self._palette = dialog
+
+    def _run_command(self, cid: str) -> None:
+        if cid.startswith("entry:"):
+            target = cid.split(":", 1)[1]
+            for r in range(self.table.rowCount()):
+                item = self.table.item(r, COL_ID)
+                if item is not None and item.data(Qt.UserRole) == target:
+                    self.table.selectRow(r)
+                    self.table.scrollToItem(item)
+                    break
+            return
+        {"add": self.add_entry, "edit": self.edit_selected, "delete": self.delete_selected,
+         "duplicate": self.duplicate_selected, "import": self.import_file, "undo": self.undo, "redo": self.redo,
+         "export_csv": lambda: self.export_rows("csv"), "export_md": lambda: self.export_rows("md"),
+         "export_json": lambda: self.export_rows("json"), "duplicates": self.find_duplicates, "bulk": self.bulk_edit,
+         "replace": self.find_replace, "pin": lambda: self.set_pinned(not self.pinned)}.get(cid, lambda: None)()
 
     def _fill_pairs(self, entries) -> None:
         wanted = [(f"View as: {chip_text(s)} \u2192 {chip_text(t)}  ({n})", f"{s}>{t}")
@@ -667,19 +833,33 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
                                       f"{counts['updated']} updated, {counts['skipped']} already there")
 
     def import_file(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, "Import", "", "JSON / CSV (*.json *.csv);;All files (*)")
+        """Import with a preview and a per-row report; nothing is written until the user confirms."""
+        path, _ = QFileDialog.getOpenFileName(
+            self, tr("mgr.import"), "", "Glossary files (*.json *.csv *.tsv *.txt *.xlsx *.tmx *.tbx);;All files (*)")
         if not path:
             return
         try:
-            before = self.glossary.snapshot()
-            report = exporter.import_glossary_file(self.glossary, path)
-        except Exception as exc:  # noqa: BLE001
+            rows = glossary_tools.parse_file(path, (DEFAULT_PREFER_SOURCE, self._target_default()))
+        except Exception as exc:  # noqa: BLE001 - show the reason, never crash
             QMessageBox.critical(self, "Import failed", str(exc))
             return
+        rows = glossary_tools.preview(self.glossary, rows)
+        if not rows:
+            QMessageBox.information(self, tr("mgr.import"), "The file has no usable rows.")
+            return
+        dialog = ImportPreviewDialog(rows, self.config.get("theme"), self)
+        if dialog.exec_() != QDialog.Accepted:
+            return
+        before = self.glossary.snapshot()
+        report = glossary_tools.commit(self.glossary, rows, dialog.overwrite_lines())
         self.undo_stack.push(before)
         self._refresh()
+        extra = f"; {len(report.errors)} problem(s)" if report.errors else ""
         self.status_label.setText(f"Imported: {report.added} added, {report.updated} updated, "
-                                  f"{report.overwritten} overwritten, {report.skipped} skipped")
+                                  f"{report.overwritten} overwritten, {report.skipped} skipped{extra}")
+
+    def _target_default(self) -> str:
+        return lang_codes(self.config.get("last_target_lang"))["db"]
 
     def _rows_to_export(self) -> List[ViewRow]:
         selected = set(self.selected_ids())

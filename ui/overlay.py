@@ -3,26 +3,32 @@ from __future__ import annotations
 
 import logging
 import time
-from typing import List, Optional
+import dataclasses
+from typing import Callable, Dict, List, Optional
 
-from PyQt5.QtCore import QPoint, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QGuiApplication, QKeySequence
+from PyQt5.QtCore import QPoint, Qt, QTimer, QUrl, pyqtSignal
+from PyQt5.QtGui import QDesktopServices, QGuiApplication, QKeySequence
 from PyQt5.QtWidgets import (QApplication, QComboBox, QCompleter, QFrame, QHBoxLayout, QLabel, QLineEdit,
                              QMenu, QProgressBar, QPushButton, QScrollArea, QShortcut, QVBoxLayout, QWidget)
 
 from config import DEFAULT_THEME
-from core.context_detector import DOMAIN_OVERRIDE_CHOICES, AppContext, normalize_domain_override, resolve_context
+from core.command_palette import Command
+from core.context_detector import AppContext, all_domain_choices, normalize_domain_override, resolve_context
+from core.i18n import tr
 from core.languages import LANG_MAP, find_language, lang_codes
 from core.pronunciation import guess_tts_lang, pinyin_for_pair
 from core import exporter
 from core.rescan import CHANGED_HINT, MODE_LIVE, MODE_NEW_AREA, MODE_SMART, MODE_SNAPSHOT, plan_smart
 from core.save_service import SaveReport, is_saved, pending_count, save_results
+from core.selection import place_near_cursor
 from core.text_utils import pinyin_side
-from core.translator import ErrorKind, Source, TranslationResult
+from core.translator import USER_ENGINE, ErrorKind, Source, TranslationResult
 from ui import zorder
+from ui.effects import alive, stagger_in
 from ui.pinnable import EdgeGrips, PinnableWindow
 from ui.services import AppServices
-from ui.styles import badge_qss, card_qss, copied_qss, overlay_qss, saved_qss
+from ui.palette_dialog import CommandPalette
+from ui.styles import badge_qss, card_qss, components_qss, copied_qss, overlay_qss, saved_qss
 from ui.workers import PipelineJob, WorkerSignals
 
 log = logging.getLogger(__name__)
@@ -37,8 +43,8 @@ BADGE_KIND = {Source.GLOSSARY: "local", Source.GOOGLE: "google", Source.CACHE: "
 
 def badge_kind_from_text(text: str) -> str:
     """Map a stored badge string (history) back to a style."""
-    for prefix, kind in (("Local", "local"), ("Glossary", "local"), ("Google", "google"),
-                         ("Cached", "cache"), ("Offline", "error")):
+    for prefix, kind in (("Local", "local"), ("Glossary", "local"), ("Pack", "local"), ("Google", "google"),
+                         ("Cached", "cache"), ("Memory", "cache"), ("Edited", "cache"), ("Offline", "error")):
         if text.startswith(prefix):
             return kind
     return "history"
@@ -54,13 +60,21 @@ class ResultCard(QWidget):
     save_requested = pyqtSignal(object)      # emits the TranslationResult to store
     speak_requested = pyqtSignal(str, str, str)   # text, voice language, "source" | "target"
     retry_requested = pyqtSignal()                # an error card asks to re-translate the failed lines
+    clicked = pyqtSignal(object, object)          # (card, keyboard modifiers): multi-select of cards
+    edit_translation_requested = pyqtSignal(object)   # (card): "Edit translation" in the more menu
+    edit_source_requested = pyqtSignal(object)        # (card): "Edit recognised text" in the more menu
+    undo_ocr_requested = pyqtSignal(object)           # (card): undo an automatic OCR correction
 
     def __init__(self, raw_text: str, translated_text: str, pinyin: str = "", badge_text: str = "",
                  badge_kind: str = "history", context_text: str = "", error_text: str = "",
                  meta_tag: str = "", result: Optional[TranslationResult] = None, can_save: bool = False,
                  theme: str = DEFAULT_THEME, tts_enabled: bool = False, tts_target_lang: str = "en",
-                 saved: bool = False, can_retry: bool = False):
+                 saved: bool = False, can_retry: bool = False, compact: bool = False, hover_actions: bool = False):
         super().__init__()
+        self.compact = compact
+        self.hover_actions = hover_actions
+        self.selected = False
+        self.more_btn: Optional[QPushButton] = None
         self.raw_text = raw_text
         self.translated_text = translated_text
         self.result = result
@@ -81,12 +95,159 @@ class ResultCard(QWidget):
         layout.setSpacing(6)
 
         side = pinyin_side(raw_text, translated_text, pinyin)
-        self._build_meta_band(layout, meta_tag, badge_text, badge_kind, context_text, can_save, can_retry)
-        if saved:
-            self.mark_saved()
-        self._build_source_band(layout, raw_text, pinyin if side == "source" else "")
-        layout.addWidget(self._divider())
-        self._build_translation_band(layout, translated_text, error_text, pinyin if side == "translation" else "")
+        if compact:
+            layout.setContentsMargins(10, 5, 8, 5)
+            self._build_compact(layout, raw_text, translated_text, error_text, can_save)
+            if saved:
+                self.mark_saved()
+        else:
+            self._build_meta_band(layout, meta_tag, badge_text, badge_kind, context_text, can_save, can_retry)
+            if saved:
+                self.mark_saved()
+            self._build_source_band(layout, raw_text, pinyin if side == "source" else "")
+            layout.addWidget(self._divider())
+            self._build_translation_band(layout, translated_text, error_text, pinyin if side == "translation" else "")
+        if result is not None and result.source is Source.GLOSSARY and getattr(self, "trans_label", None) is not None:
+            self.trans_label.setProperty("hit", True)           # the matched stored term gets a subtle highlight
+            self.trans_label.setToolTip(f"{result.badge} \u2022 context: {result.entry_context or 'global'}")
+        if hover_actions:
+            self._set_actions_idle(True)
+            for btn in self.findChildren(QPushButton):
+                btn.installEventFilter(self)                    # keyboard focus reveals the actions too
+
+    # ------------------------------------------------------------ compact / selection / actions
+    def _build_compact(self, layout: QVBoxLayout, raw_text: str, translated_text: str, error_text: str,
+                       can_save: bool) -> None:
+        """One line: ``source -> translation`` with Copy (and + Save) at the right."""
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        self.raw_label = self._text_label("SourceText", raw_text)
+        self.raw_label.setTextInteractionFlags(Qt.NoTextInteraction)
+        arrow = QLabel("\u2192")
+        arrow.setObjectName("MetaTag")
+        if error_text:
+            self.trans_label = self._text_label("ErrorText", "\u26a0 " + error_text)
+        else:
+            self.trans_label = self._text_label("TransText", translated_text)
+        self.trans_label.setTextInteractionFlags(Qt.NoTextInteraction)
+        self.btn_copy_trans = self._copy_button("CopyTransBtn", 23, "Copy translation", translated_text)
+        self.btn_copy_trans.setEnabled(bool(translated_text) and not error_text)
+        row.addWidget(self.raw_label, stretch=2)
+        row.addWidget(arrow)
+        row.addWidget(self.trans_label, stretch=3)
+        if can_save:
+            self.save_btn = QPushButton("+")
+            self.save_btn.setObjectName("SaveBtn")
+            self.save_btn.setFixedSize(24, 23)
+            self.save_btn.setToolTip("Save this translation to your glossary (glossary.json)")
+            self.save_btn.clicked.connect(lambda: self.save_requested.emit(self.result))
+            row.addWidget(self.save_btn)
+        row.addWidget(self.btn_copy_trans)
+        layout.addLayout(row)
+
+    def _build_more_menu(self) -> QPushButton:
+        btn = QPushButton("\u22ef")
+        btn.setObjectName("MoreBtn")
+        btn.setFixedHeight(20)
+        btn.setCursor(Qt.PointingHandCursor)
+        btn.setToolTip(tr("popup.more"))
+        btn.setAccessibleName(tr("popup.more"))
+        menu = QMenu(btn)
+        menu.addAction(tr("popup.copy_source"), lambda: QApplication.clipboard().setText(self.raw_text))
+        menu.addAction(tr("popup.copy_both"),
+                       lambda: QApplication.clipboard().setText(f"{self.raw_text}\t{self.translated_text}"))
+        menu.addAction(tr("popup.search_web"), lambda: QDesktopServices.openUrl(
+            QUrl("https://www.google.com/search?q=" + QUrl.toPercentEncoding(self.raw_text).data().decode("ascii"))))
+        if self.result is not None and self.result.ok:
+            menu.addSeparator()
+            menu.addAction(tr("card.edit_translation"), lambda: self.edit_translation_requested.emit(self))
+            menu.addAction(tr("card.edit_source"), lambda: self.edit_source_requested.emit(self))
+        btn.clicked.connect(lambda: menu.exec_(btn.mapToGlobal(btn.rect().bottomLeft())))
+        return btn
+
+    # ------------------------------------------------------------ inline editing / OCR-fix marker
+    def begin_edit(self, initial: str, accept: Callable[[str], None]) -> None:
+        """A one-line editor at the bottom of the card: Enter accepts, Esc (or clicking away) cancels."""
+        self.end_edit()
+        edit = QLineEdit(initial, self)
+        edit.setObjectName("InlineEdit")
+        edit.setAccessibleName(tr("card.edit_translation"))
+        edit.returnPressed.connect(lambda: self._finish_edit(accept))
+        edit.installEventFilter(self)
+        self._editor = edit
+        self.layout().addWidget(edit)
+        edit.setFocus()
+        edit.selectAll()
+
+    def _finish_edit(self, accept: Callable[[str], None]) -> None:
+        edit = getattr(self, "_editor", None)
+        text = edit.text().strip() if edit is not None else ""
+        self.end_edit()
+        if text:
+            accept(text)
+
+    def end_edit(self) -> None:
+        edit = getattr(self, "_editor", None)
+        self._editor = None
+        if edit is not None:
+            edit.removeEventFilter(self)
+            edit.hide()
+            edit.deleteLater()
+
+    def mark_autocorrected(self, original: str) -> None:
+        """Small marker under the card: "auto-corrected" + Undo (the stored OCR fix is removed)."""
+        row = QWidget(self)
+        lay = QHBoxLayout(row)
+        lay.setContentsMargins(0, 0, 0, 0)
+        label = QLabel(tr("card.autocorrected"))
+        label.setObjectName("AutoCorrected")
+        label.setToolTip(original)
+        undo = QPushButton(tr("card.undo"))
+        undo.setObjectName("SaveBtn")
+        undo.setFixedHeight(20)
+        undo.setCursor(Qt.PointingHandCursor)
+        undo.clicked.connect(lambda: self.undo_ocr_requested.emit(self))
+        lay.addWidget(label)
+        lay.addWidget(undo)
+        lay.addStretch()
+        self.layout().addWidget(row)
+        self.autocorrected_from = original
+
+    def set_selected(self, selected: bool) -> None:
+        self.selected = bool(selected)
+        self.setProperty("selected", self.selected)
+        self.style().unpolish(self)
+        self.style().polish(self)
+
+    def mousePressEvent(self, event) -> None:
+        if event.button() == Qt.LeftButton:
+            self.clicked.emit(self, event.modifiers())
+        super().mousePressEvent(event)
+
+    def _set_actions_idle(self, idle: bool) -> None:
+        for btn in self.findChildren(QPushButton):
+            btn.setProperty("idle", bool(idle))
+            btn.style().unpolish(btn)
+            btn.style().polish(btn)
+
+    def enterEvent(self, event) -> None:
+        if self.hover_actions:
+            self._set_actions_idle(False)
+        super().enterEvent(event)
+
+    def leaveEvent(self, event) -> None:
+        if self.hover_actions and not any(b.hasFocus() for b in self.findChildren(QPushButton)):
+            self._set_actions_idle(True)
+        super().leaveEvent(event)
+
+    def eventFilter(self, obj, event) -> bool:
+        from PyQt5.QtCore import QEvent
+        if obj is getattr(self, "_editor", None) and event.type() == QEvent.KeyPress and event.key() == Qt.Key_Escape:
+            self.end_edit()                 # Esc cancels the edit and must not close the popup
+            return True
+        if self.hover_actions and event.type() == QEvent.FocusIn:
+            self._set_actions_idle(False)
+        return super().eventFilter(obj, event)
 
     # ---------------------------------------------------------------- bands
     def _build_meta_band(self, layout: QVBoxLayout, meta_tag: str, badge_text: str, badge_kind: str,
@@ -124,6 +285,9 @@ class ResultCard(QWidget):
             self.retry_btn.setToolTip("Translate the lines that failed again")
             self.retry_btn.clicked.connect(lambda: self.retry_requested.emit())
             pills.addWidget(self.retry_btn)
+        if self.result is not None and self.result.ok:
+            self.more_btn = self._build_more_menu()
+            pills.addWidget(self.more_btn)
         layout.addLayout(pills)
 
     def _build_source_band(self, layout: QVBoxLayout, raw_text: str, pinyin: str) -> None:
@@ -145,8 +309,7 @@ class ResultCard(QWidget):
         row = QHBoxLayout()
         row.setSpacing(8)
         if error_text:
-            self.trans_label = self._text_label(
-                "ErrorText", "\u26a0 Translation unavailable. Check your connection and try again.")
+            self.trans_label = self._text_label("ErrorText", "\u26a0 " + error_text)
             self.trans_label.setToolTip(error_text)
             pinyin = ""
         else:
@@ -191,14 +354,16 @@ class ResultCard(QWidget):
     @classmethod
     def from_result(cls, result: TranslationResult, context_label: str = "",
                     theme: str = DEFAULT_THEME, tts_enabled: bool = False,
-                    tts_target_lang: str = "en", saved: bool = False) -> "ResultCard":
+                    tts_target_lang: str = "en", saved: bool = False, compact: bool = False,
+                    hover_actions: bool = False) -> "ResultCard":
         failed = result.source is Source.ERROR
         return cls(result.source_text, result.translated, pinyin=result.pinyin, badge_text=result.badge,
                    badge_kind=BADGE_KIND.get(result.source, "history"),
                    context_text=f"Context: {context_label}" if context_label else "",
                    error_text=((result.error_message if result.error_kind else result.error) or "error") if failed else "",
                    result=result, can_save=result.ok, saved=saved, can_retry=failed, theme=theme,
-                   tts_enabled=tts_enabled, tts_target_lang=tts_target_lang)
+                   tts_enabled=tts_enabled, tts_target_lang=tts_target_lang, compact=compact,
+                   hover_actions=hover_actions)
 
     def _speak_button(self, name: str, height: int, tip: str, text: str, lang: str, kind: str) -> QPushButton:
         """A compact speaker button; it only emits a signal, the overlay owns the speech engine."""
@@ -223,7 +388,7 @@ class ResultCard(QWidget):
         QApplication.clipboard().setText(text)
         btn.setText("\u2713")
         btn.setStyleSheet(copied_qss(self.theme))
-        QTimer.singleShot(1000, lambda: (btn.setText("Copy"), btn.setStyleSheet("")))
+        QTimer.singleShot(1000, lambda: (btn.setText("Copy"), btn.setStyleSheet("")) if alive(btn) else None)
 
     def mark_saved(self, label: str = "\u2713 Saved") -> None:
         if self.save_btn:
@@ -235,6 +400,59 @@ class ResultCard(QWidget):
         if self.save_btn:
             self.save_btn.setText("Not saved")
             self.save_btn.setToolTip(reason)
+
+
+class CorrectionBar(QWidget):
+    """Small non-modal bar under the toolbar: confirms an edit ("Always use this") or suggests saving a correction
+    that was made twice ("Save" / "Not now" / "Never for this term"). Hides itself after a while."""
+    HIDE_MS = 9000
+
+    def __init__(self, theme: str = DEFAULT_THEME, parent=None):
+        super().__init__(parent)
+        self.setObjectName("CorrectionBar")
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setSpacing(6)
+        self.label = QLabel("")
+        self.label.setObjectName("StatusLine")
+        self.label.setProperty("kind", "info")
+        self.label.setWordWrap(True)
+        lay.addWidget(self.label, stretch=1)
+        self._buttons: List[QPushButton] = []
+        self._timer = QTimer(self)
+        self._timer.setSingleShot(True)
+        self._timer.timeout.connect(self.hide_bar)
+        self.hide()
+
+    def _show(self, text: str, actions) -> None:
+        for btn in self._buttons:
+            self.layout().removeWidget(btn)
+            btn.deleteLater()
+        self._buttons = []
+        self.label.setText(text)
+        for caption, callback in actions:
+            btn = QPushButton(caption)
+            btn.setObjectName("SaveBtn")
+            btn.setFixedHeight(20)
+            btn.setAutoDefault(False)
+            btn.setCursor(Qt.PointingHandCursor)
+            btn.clicked.connect(lambda _c=False, cb=callback: (self.hide_bar(), cb()))
+            self.layout().addWidget(btn)
+            self._buttons.append(btn)
+        self.show()
+        self._timer.start(self.HIDE_MS)
+
+    def show_confirm(self, on_always: Callable[[], None]) -> None:
+        self._show(tr("corr.applied"), [(tr("corr.always"), on_always)])
+
+    def show_suggest(self, domain_label: str, on_save: Callable[[], None], on_not_now: Callable[[], None],
+                     on_never: Callable[[], None]) -> None:
+        self._show(tr("corr.suggest", domain=domain_label),
+                   [(tr("corr.save"), on_save), (tr("corr.not_now"), on_not_now), (tr("corr.never"), on_never)])
+
+    def hide_bar(self) -> None:
+        self._timer.stop()
+        self.hide()
 
 
 class MultiLineOverlay(PinnableWindow, QWidget):
@@ -254,12 +472,16 @@ class MultiLineOverlay(PinnableWindow, QWidget):
     rescan_requested = pyqtSignal(str)          # a re-scan mode (core.rescan.MODE_*): main grabs the screen
     export_requested = pyqtSignal(object)       # dict(kind, rows, records, file_name): main writes the file
     glossary_requested = pyqtSignal()
+    command_requested = pyqtSignal(str)         # a command-palette entry the application handles (settings, study ...)
+    lens_requested = pyqtSignal()
 
     def __init__(self, services: AppServices, rect=None, image=None,
                  context: Optional[AppContext] = None, start_in_history: bool = False,
-                 texts: Optional[List[str]] = None):
+                 texts: Optional[List[str]] = None, anchor: Optional[QPoint] = None,
+                 profile: Optional[dict] = None, origin: str = ""):
         super().__init__()
         self.services = services
+        self._anchor = anchor                   # screen point (cursor) the popup opens next to when there is no capture rect
         self.context = context                  # what was detected when the capture was taken
         self.theme = services.config.get("theme")
         self.pinned = False                     # pinned: stays on top and is updated in place by new captures
@@ -270,7 +492,15 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         self.snapshot_image = None              # the last capture, IN MEMORY ONLY, for Re-scan
         self.excluded_from_capture = False      # True once WDA_EXCLUDEFROMCAPTURE is active for this window
         self.target_lang = services.config.get("last_target_lang")
+        self.profile = dict(profile or {})              # per-application profile (target language, compact ...)
+        self.origin = origin                            # "selection" for selected-text popups (history marker)
+        if self.profile.get("target_lang") in LANG_MAP:
+            self.target_lang = self.profile["target_lang"]
         self.texts: List[str] = []
+        self._autocorrected: Dict[str, str] = {}            # corrected line -> original OCR text (auto-corrected markers)
+        self._ocr_line_texts: List[str] = []                # the lines OCR produced after the OCR-fix memory ran
+        self._block_slots: Optional[List[int]] = None       # OCR block index of every kept result (Lens pairing)
+        self._slots_total = -1
         self.results: List[TranslationResult] = []
         self.job_id = 0
         self.loading = False
@@ -302,7 +532,10 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         self.container = QWidget(self)
         self.container.setObjectName("MainContainer")
         self.container.setAttribute(Qt.WA_StyledBackground, True)
-        self.setStyleSheet(overlay_qss(self.theme))
+        self.compact = bool(self.profile["compact"]) if "compact" in self.profile else bool(services.config.get("compact_mode"))
+        self.last_ocr = None                    # the OCR result of the current scan (boxes for the Lens)
+        self._selection_anchor: Optional[int] = None
+        self.setStyleSheet(overlay_qss(self.theme) + components_qss(self.theme))
         self._build_ui()
 
         window_layout = QVBoxLayout(self)
@@ -323,6 +556,16 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         if self.restore_geometry(size_only=True):
             self._sized_to_content = True                     # the user's size wins over auto-fit
         QShortcut(QKeySequence("Ctrl+S"), self, activated=self.save_all)
+        QShortcut(QKeySequence("Ctrl+K"), self, activated=self.open_palette)
+        QShortcut(QKeySequence("Ctrl+R"), self, activated=lambda: self.request_rescan(MODE_SMART))
+        QShortcut(QKeySequence("Ctrl+E"), self, activated=lambda: self.export_menu.exec_(
+            self.export_btn.mapToGlobal(self.export_btn.rect().bottomLeft())) if self.export_btn.isEnabled() else None)
+        QShortcut(QKeySequence("Ctrl+M"), self, activated=lambda: self.set_compact(not self.compact))
+        QShortcut(QKeySequence("Ctrl+A"), self, activated=self.select_all_cards)
+        self._autohide = QTimer(self)
+        self._autohide.setSingleShot(True)
+        self._autohide.timeout.connect(self._autohide_fire)
+        self._apply_opacity()
 
         self.update_view_state(initial=True)
         if image is not None:
@@ -346,7 +589,8 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         return self.effective_context().label if (self.context or self.domain_override) else ""
 
     def _place(self, rect, rows: int) -> None:
-        screen = QGuiApplication.screenAt(rect.center()) if rect is not None else None
+        probe = rect.center() if rect is not None else self._anchor
+        screen = QGuiApplication.screenAt(probe) if probe is not None else None
         screen = screen or QGuiApplication.primaryScreen()
         avail = screen.availableGeometry()
         height = min(max(rows * 82 + 72, 160), 520)
@@ -356,6 +600,10 @@ class MultiLineOverlay(PinnableWindow, QWidget):
                 x = max(avail.left() + 12, rect.left() - POPUP_WIDTH - 12)
             y = min(rect.top(), avail.bottom() - height - 20)
             y = max(avail.top() + 12, y)
+        elif self._anchor is not None:                       # selected-text / clipboard popup: next to the cursor
+            screens = [(g.x(), g.y(), g.width(), g.height()) for g in
+                       (s.availableGeometry() for s in QGuiApplication.screens())]
+            x, y = place_near_cursor((self._anchor.x(), self._anchor.y()), (POPUP_WIDTH, height), screens)
         else:
             x = avail.left() + (avail.width() - POPUP_WIDTH) // 2
             y = avail.top() + (avail.height() - height) // 2
@@ -425,7 +673,7 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         self.ctx_pill = QLabel()
         self.domain_combo = QComboBox()
         self.domain_combo.setObjectName("DomainCombo")
-        for domain, label in DOMAIN_OVERRIDE_CHOICES:
+        for domain, label in all_domain_choices():
             self.domain_combo.addItem(label, domain)
         self.domain_combo.setToolTip("Lock the context domain, e.g. Academic for a paper open in Chrome "
                                      "(Auto = detect from the active app). Translations refresh immediately.")
@@ -441,7 +689,7 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         self.action_toolbar = QWidget()
         act_row = QHBoxLayout(self.action_toolbar)
         act_row.setContentsMargins(0, 0, 0, 0)
-        act_row.setSpacing(6)
+        act_row.setSpacing(4)                         # 4 gaps: keeps the row inside 360 px with long Save labels
 
         split = QHBoxLayout()
         split.setSpacing(0)
@@ -499,6 +747,8 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         self._status_timer.setSingleShot(True)
         self._status_timer.timeout.connect(lambda: self.show_status(""))
         main.addWidget(self.status_line)
+        self.correction_bar = CorrectionBar(self.theme)
+        main.addWidget(self.correction_bar)
 
         self.history_toolbar = QWidget()
         bar = QHBoxLayout(self.history_toolbar)
@@ -563,7 +813,9 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         super().closeEvent(event)
 
     def keyPressEvent(self, event):
-        if event.key() == Qt.Key_Escape and not self.pinned:    # a pinned window only closes via the x button
+        if event.key() == Qt.Key_Escape and self.selected_cards():
+            self.clear_selection()                              # Esc first clears a selection
+        elif event.key() == Qt.Key_Escape and not self.pinned:  # a pinned window only closes via the x button
             self.close()
 
     # ------------------------------------------------------ pin / z-order
@@ -572,6 +824,9 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         Either way the window can be moved and resized; no window flag changes (no flicker)."""
         was = self.pinned
         super().set_pinned(pinned)
+        if hasattr(self, "_autohide"):
+            self._apply_opacity()
+            self._arm_autohide()
         self.close_btn.setToolTip("Close" if self.pinned else "Close (Esc)")
         if was != self.pinned:
             self._emit_feature("pin_toggle", detail="on" if self.pinned else "off")
@@ -590,6 +845,93 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         if text:
             self._status_timer.start(ms)
 
+    # ------------------------------------------------- corrections (edit translation / recognised text)
+    def _result_index(self, card) -> int:
+        for i, result in enumerate(self.results):
+            if result is card.result:
+                return i
+        return -1
+
+    def on_edit_translation(self, card) -> None:
+        if card.result is not None:
+            card.begin_edit(card.translated_text, lambda text, c=card: self._apply_translation_fix(c, text))
+
+    def _apply_translation_fix(self, card, text: str) -> None:
+        index = self._result_index(card)
+        if index < 0 or text == card.translated_text:
+            return
+        old = self.results[index]
+        domain = self.effective_context().domain
+        fixed = dataclasses.replace(old, translated=text, clean_translated=text, source=Source.CACHE,
+                                    engine=USER_ENGINE, engine_label="Edited", pinyin=pinyin_for_pair(old.source_text, text),
+                                    clean_source=old.clean_source or old.source_text)
+        tm = getattr(self.services.translator, "tm", None)
+        if tm is not None:                                  # a correction enters the memory as a "user" row at once
+            try:
+                tm.learn(old.source_text, text, lang_codes(self.target_lang)["gt"], domain, USER_ENGINE, status="user")
+            except Exception:  # noqa: BLE001 - never break the popup
+                log.debug("could not store the correction in the translation memory", exc_info=True)
+        corrections = getattr(self.services, "corrections", None)
+        action = "counted"
+        if corrections is not None:
+            action = corrections.record_translation_fix(old.source_text, text, domain, self._target_code()).action
+        self.results[index] = fixed
+        self.render_results()
+        if action == "never":
+            return
+        if action == "suggest" and self.services.config.get("corrections_suggest"):
+            label = self.effective_context().domain_label
+            self.correction_bar.show_suggest(
+                label, lambda: self._always_use(fixed, domain),
+                lambda: None, lambda: corrections.never_suggest(old.source_text, domain, self._target_code()))
+        else:
+            self.correction_bar.show_confirm(lambda: self._always_use(fixed, domain))
+
+    def _always_use(self, result: TranslationResult, domain: str) -> None:
+        """"Always use this": store the corrected pair in the Glossary (the normal Save path)."""
+        report = self._save_results([result])
+        corrections = getattr(self.services, "corrections", None)
+        if corrections is not None:
+            corrections.accepted(result.source_text, domain, self._target_code())
+        self.show_status(report.label)
+
+    def on_edit_source(self, card) -> None:
+        if card.result is not None:
+            card.begin_edit(card.raw_text, lambda text, c=card: self._apply_source_fix(c, text))
+
+    def _apply_source_fix(self, card, text: str) -> None:
+        """Fix a misread OCR line: remember the fix (exact strings only) and re-translate just that line."""
+        index = self._result_index(card)
+        if index < 0 or text == card.raw_text:
+            return
+        old = card.raw_text
+        corrections = getattr(self.services, "corrections", None)
+        remembered = corrections.record_ocr_fix(old, text) if corrections is not None else False
+        for k, line in enumerate(self.texts):
+            if line == old:
+                self.texts[k] = text
+                break
+        self._retry_indexes = [index]
+        self.start_job(texts=[text], use_failure_cache=False, retry=True)
+        if remembered:
+            self.show_status(tr("corr.ocr_remembered"))
+
+    def on_undo_ocr_fix(self, card) -> None:
+        corrections = getattr(self.services, "corrections", None)
+        original = getattr(card, "autocorrected_from", "")
+        if corrections is None or not original:
+            return
+        corrections.undo_ocr_fix(original)
+        index = self._result_index(card)
+        for k, line in enumerate(self.texts):
+            if line == card.raw_text:
+                self.texts[k] = original
+                break
+        self._autocorrected.pop(card.raw_text, None)
+        if index >= 0:
+            self._retry_indexes = [index]
+            self.start_job(texts=[original], use_failure_cache=False, retry=True)
+
     # ----------------------------------------------------------------- Save
     def _target_code(self) -> str:
         return lang_codes(self.target_lang)["db"]
@@ -605,12 +947,14 @@ class MultiLineOverlay(PinnableWindow, QWidget):
 
     def update_save_state(self) -> None:
         """Label / enabled state of Save and Export (idle state; also the end of the 'done' flash)."""
-        ok = [r for r in self.results if r.ok]
+        ok = [r for r in self._scope_results() if r.ok]
         usable = bool(ok) and not self.loading and not self.history_mode
         pending = pending_count(self.services.glossary, ok, self._target_code(),
                                 self.effective_context().domain) if usable else 0
+        selecting = bool(self.selected_cards())
         self.save_all_btn.setStyleSheet("")                  # back to the window stylesheet
-        self.save_all_btn.setText(f"Save ({pending})" if pending else "Save")
+        label = "Save selected" if selecting else "Save"
+        self.save_all_btn.setText(f"{label} ({pending})" if pending else label)
         self.save_all_btn.setEnabled(usable)
         self.save_all_btn.setToolTip("Save everything shown here to your Glossary (Ctrl+S). Saving twice "
                                      "does not create duplicates." if usable else
@@ -621,7 +965,7 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         """Save every successful result shown. Idempotent: again -> 'Already saved'."""
         if not self.save_all_btn.isEnabled():
             return None
-        report = self._save_results(self.results)
+        report = self._save_results(self._scope_results())
         self.save_all_btn.setText(report.label)
         self.save_all_btn.setToolTip(report.tooltip)
         if report.failed == 0:
@@ -653,11 +997,157 @@ class MultiLineOverlay(PinnableWindow, QWidget):
             card.mark_save_failed(report.tooltip or report.label)
         self.update_save_state()
 
+    # ------------------------------------------------------- selection of cards
+    def selected_cards(self) -> List["ResultCard"]:
+        return [c for c in self._cards() if c.selected]
+
+    def _scope_results(self) -> List[TranslationResult]:
+        """The selected cards' results; with no selection, everything shown (the historical behaviour)."""
+        chosen = [c.result for c in self.selected_cards() if c.result is not None]
+        return chosen or self.results
+
+    def on_card_clicked(self, card: "ResultCard", modifiers) -> None:
+        cards = self._cards()
+        if card not in cards:
+            return
+        index = cards.index(card)
+        if modifiers & Qt.ShiftModifier and self._selection_anchor is not None:
+            lo, hi = sorted((self._selection_anchor, index))
+            for i, c in enumerate(cards):
+                c.set_selected(lo <= i <= hi)
+        elif modifiers & Qt.ControlModifier:
+            card.set_selected(not card.selected)
+            self._selection_anchor = index
+        else:
+            only_this = card.selected and len(self.selected_cards()) == 1
+            for c in cards:
+                c.set_selected(False)
+            card.set_selected(not only_this)
+            self._selection_anchor = index
+        self._after_selection_change()
+
+    def select_all_cards(self) -> None:
+        for c in self._cards():
+            c.set_selected(True)
+        self._after_selection_change()
+
+    def clear_selection(self) -> None:
+        for c in self._cards():
+            c.set_selected(False)
+        self._after_selection_change()
+
+    def _after_selection_change(self) -> None:
+        n = len(self.selected_cards())
+        self.update_save_state()
+        if n:
+            self.show_status(tr("popup.n_selected", n=n))
+
+    def copy_selected(self) -> None:
+        results = [r for r in self._scope_results() if r.ok]
+        if results:
+            QApplication.clipboard().setText("\n".join(f"{r.source_text}\t{r.translated}" for r in results))
+            self.show_status(tr("copied"))
+
+    # ------------------------------------------------- compact / opacity / auto-hide
+    def _effects_level(self) -> str:
+        from core.winsys import animations_enabled, effective_effects
+        return effective_effects(self.services.config.get("effects"), animations_enabled())
+
+    def set_compact(self, compact: bool) -> None:
+        self.compact = bool(compact)
+        self.services.config.update(compact_mode=self.compact)
+        if not self.loading and not self.history_mode:
+            self.render_results()
+
+    def _apply_opacity(self) -> None:
+        pct = self.services.config.get("popup_opacity")
+        self.setWindowOpacity(1.0 if self.pinned or self._effects_level() == "off" else max(0.85, pct / 100.0))
+
+    def _arm_autohide(self) -> None:
+        seconds = self.services.config.get("auto_hide_seconds")
+        if seconds > 0 and not self.pinned and not self.loading:
+            self._autohide.start(seconds * 1000)
+        else:
+            self._autohide.stop()
+
+    def _autohide_fire(self) -> None:
+        if not self.pinned and not self.underMouse() and not self.isActiveWindow():
+            self.close()
+        else:
+            self._arm_autohide()
+
+    def enterEvent(self, event) -> None:
+        self._autohide.stop()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event) -> None:
+        self._arm_autohide()
+        super().leaveEvent(event)
+
+    # ---------------------------------------------------------- command palette
+    def palette_commands(self) -> List[Command]:
+        ok = any(r.ok for r in self.results) and not self.loading and not self.history_mode
+        return [
+            Command("rescan", tr("palette.rescan"), "scan again refresh", "Ctrl+R", enabled=self.has_capture),
+            Command("save", tr("palette.save"), "store glossary", "Ctrl+S", enabled=ok),
+            Command("export_csv", tr("palette.export_csv"), "anki quizlet download", enabled=ok),
+            Command("export_md", tr("palette.export_md"), "markdown download", enabled=ok),
+            Command("export_json", tr("palette.export_json"), "download", enabled=ok),
+            Command("pin", tr("palette.pin"), "keep on top", ""),
+            Command("compact", tr("palette.compact"), "dense rows single line", "Ctrl+M"),
+            Command("lens", tr("palette.lens"), "overlay in place", enabled=bool(self.results)),
+            Command("theme", tr("palette.theme"), "dark light colours appearance"),
+            Command("settings", tr("palette.settings"), "preferences options"),
+            Command("glossary", tr("palette.glossary"), "saved entries"),
+            Command("database", tr("palette.database"), "bundled entries"),
+            Command("study", tr("palette.study"), "review flashcards quiz"),
+            Command("clear_history", tr("palette.clear_history"), "delete"),
+            Command("target", tr("palette.target"), "language translate to"),
+        ]
+
+    def open_palette(self) -> None:
+        dialog = CommandPalette(self.palette_commands, self.theme, self._effects_level(), self)
+        dialog.open_centered(self)
+        dialog.finished.connect(lambda _r, d=dialog: self.run_command(d.chosen.id) if d.chosen else None)
+        self._palette = dialog                               # keep a reference while it is open
+
+    def run_command(self, command_id: str) -> None:
+        local = {
+            "rescan": lambda: self.request_rescan(MODE_SMART), "save": self.save_all,
+            "export_csv": lambda: self.export_results("csv"), "export_md": lambda: self.export_results("md"),
+            "export_json": lambda: self.export_results("json"),
+            "pin": lambda: self.set_pinned(not self.pinned),
+            "compact": lambda: self.set_compact(not self.compact),
+            "lens": lambda: self.lens_requested.emit(),
+            "glossary": lambda: self.glossary_requested.emit(),
+            "settings": lambda: self.settings_requested.emit(),
+            "target": lambda: self.lang_combo.lineEdit().setFocus() if self.lang_combo.lineEdit() else None,
+        }
+        if command_id in local:
+            local[command_id]()
+        else:
+            self.command_requested.emit(command_id)           # theme / study / database / clear_history: main handles
+
+    # ------------------------------------------------------------------- Lens
+    def lens_payload(self):
+        """``(image or None, [(box in image pixels, translated text)])`` for the Lens overlay, or ``None``."""
+        ocr = self.last_ocr
+        ocr_blocks = getattr(ocr, "blocks", None)
+        if not ocr_blocks or self.capture_rect is None:
+            return None
+        slots = getattr(self, "_block_slots", None)
+        if slots is None or getattr(self, "_slots_total", -1) != len(ocr_blocks) or len(slots) != len(self.results):
+            return None                      # these results do not come from this OCR run (clipboard / history)
+        blocks = [(tuple(ocr_blocks[slot].bbox), r.translated)
+                  for slot, r in zip(slots, self.results) if r.ok and r.translated]
+        return (self.snapshot_image, blocks) if blocks else None
+
     # --------------------------------------------------------------- Export
     def export_results(self, kind: str) -> None:
         """Export exactly the successful results shown here (never a database)."""
         label = self.effective_context().label
-        rows = exporter.scan_rows(self.results, self.target_lang, label)
+        scope = self._scope_results()
+        rows = exporter.scan_rows(scope, self.target_lang, label)
         if not rows:
             self.show_status("Nothing to export", error=True)
             return
@@ -667,7 +1157,7 @@ class MultiLineOverlay(PinnableWindow, QWidget):
             return
         self.export_requested.emit({
             "kind": kind, "rows": rows, "file_name": exporter.scan_file_name(kind),
-            "records": exporter.scan_records(self.results, self.target_lang, label)})
+            "records": exporter.scan_records(scope, self.target_lang, label)})
 
     # --------------------------------------------------------------- Re-scan
     def update_rescan_state(self) -> None:
@@ -755,7 +1245,7 @@ class MultiLineOverlay(PinnableWindow, QWidget):
 
     def _refresh_context_bar(self) -> None:
         ctx = self.effective_context()
-        self.ctx_pill.setText(f"Context: {ctx.label}")
+        self.ctx_pill.setText(f"Context: {ctx.label}" + (f"  \u2022  {tr('ctx.shield')}" if ctx.sensitive else ""))
         self.ctx_pill.setStyleSheet(badge_qss("context", self.theme))
         index = self.domain_combo.findData(self.domain_override)
         blocked = self.domain_combo.blockSignals(True)
@@ -825,6 +1315,13 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         if image is not None and remember:
             # in memory only, never written to disk; dropped when the setting is off
             self.snapshot_image = image if self.services.config.get("keep_rescan_snapshot") else None
+        if texts is not None and image is None and not retry:
+            # A text job (clipboard / domain-lock / language change): remember the lines, otherwise
+            # Re-scan, the domain lock and the language box have nothing to re-translate. (An image
+            # job gets its lines from OCR in on_ocr_done; a Retry job only carries the failed subset.)
+            self.texts = list(texts)
+            if self.last_ocr is not None and list(self._ocr_line_texts) != self.texts:
+                self.last_ocr = None                  # these lines do not come from the last OCR run: no Lens boxes
         self.loading = True
         context = self.effective_context()
         self._job_domain = context.domain
@@ -853,7 +1350,16 @@ class MultiLineOverlay(PinnableWindow, QWidget):
 
     def on_ocr_done(self, job_id: int, ocr) -> None:
         if job_id == self.job_id:
-            self.texts = list(ocr.texts)
+            lines = list(ocr.texts)
+            self._autocorrected = {}
+            corrections = getattr(self.services, "corrections", None)
+            if corrections is not None:                      # the same exact fixes the worker applies before translating
+                fixed = corrections.apply_ocr_fixes(lines)
+                self._autocorrected = {new: old for new, old in fixed if old is not None}
+                lines = [new for new, _old in fixed]
+            self.texts = lines
+            self._ocr_line_texts = list(lines)
+            self.last_ocr = ocr
 
     def on_metrics(self, job_id: int, event) -> None:
         if job_id == self.job_id and isinstance(event, dict):
@@ -883,6 +1389,10 @@ class MultiLineOverlay(PinnableWindow, QWidget):
                 if index < len(merged):
                     merged[index] = result
             results = merged
+        # Remember which OCR block every kept result belongs to: EMPTY results are dropped from the list, so the
+        # i-th result is NOT the i-th block any more (the Lens must pair them by block index, not by position).
+        self._block_slots = [i for i, r in enumerate(results) if r.source is not Source.EMPTY]
+        self._slots_total = len(results)
         self.results = [r for r in results if r.source is not Source.EMPTY]
         if self._rescan_fallback is not None and not any(r.ok for r in self.results):
             fallback, self._rescan_fallback = self._rescan_fallback, None    # live grab had no text
@@ -891,8 +1401,11 @@ class MultiLineOverlay(PinnableWindow, QWidget):
             return
         self._rescan_fallback = None
         stored = [r.to_history_item() for r in self.results if r.ok]
-        if stored and self.services.config.get("save_history"):
-            self.services.history.add(self.target_lang, stored, self._context_label())
+        if stored and self.services.config.get("save_history") and not self.effective_context().sensitive:
+            tag = self._context_label()
+            if self.origin:
+                tag = f"{tag} \u2022 {self.origin}" if tag else self.origin
+            self.services.history.add(self.target_lang, stored, tag)
         render_ms = None
         if not self.history_mode:
             t0 = time.monotonic()
@@ -948,15 +1461,26 @@ class MultiLineOverlay(PinnableWindow, QWidget):
                     result, self._context_label(), self.theme, tts_enabled=self._tts_enabled(),
                     tts_target_lang=lang_codes(self.target_lang)["gt"],
                     saved=result.ok and is_saved(self.services.glossary, result, self._target_code(),
-                                                 self.effective_context().domain))
+                                                 self.effective_context().domain),
+                    compact=self.compact, hover_actions=bool(self.services.config.get("hover_actions")))
                 card.save_requested.connect(lambda res, c=card: self.save_to_glossary(res, c))
+                card.clicked.connect(self.on_card_clicked)
                 card.retry_requested.connect(self.retry_failed)
                 card.speak_requested.connect(self.on_speak)
+                card.edit_translation_requested.connect(self.on_edit_translation)
+                card.edit_source_requested.connect(self.on_edit_source)
+                card.undo_ocr_requested.connect(self.on_undo_ocr_fix)
+                if result.source_text in self._autocorrected:
+                    card.mark_autocorrected(self._autocorrected[result.source_text])
                 self.lines_layout.addWidget(card)
             self._fit_height(len(self.results))
         self.lines_layout.addStretch()
+        self._selection_anchor = None
         self.update_save_state()
         self._schedule_auto_retry()
+        self._arm_autohide()
+        if self.results:
+            stagger_in(self._cards(), self._effects_level())
 
     def _fit_height(self, rows: int) -> None:
         if self._sized_to_content:

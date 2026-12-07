@@ -56,6 +56,9 @@ class PipelineJob(QRunnable):
                 ocr_ms = int((time.monotonic() - t0) * 1000)
                 self.signals.ocr_done.emit(self.job_id, ocr)
                 texts = ocr.texts
+                corrections = getattr(self.services, "corrections", None)
+                if corrections is not None:           # exact, user-approved OCR fixes (core.corrections)
+                    texts = [fixed for fixed, _original in corrections.apply_ocr_fixes(list(texts))]
             results = []
             if texts:
                 self.signals.stage.emit(self.job_id, "Translating\u2026")
@@ -83,7 +86,7 @@ class PipelineJob(QRunnable):
         Skipped entirely (nothing is even computed) when telemetry is off.
         """
         telemetry = self.services.telemetry
-        if telemetry is None or not telemetry.enabled:
+        if telemetry is None or not getattr(telemetry, "enabled", True):
             return
         try:
             event = translation_event(results, ocr, target_lang_name=self.target_lang,
