@@ -26,8 +26,37 @@
 
 ## Screenshots
 
-<!-- Screenshots will be added here -->
-*Coming soon — UI previews (Snipping Overlay, Result Cards, Lens Mode, Glossary & Study).*
+<div align="center">
+
+| Result Overlay (Context + Pinyin + TTS) | Spaced-Repetition Study (SM-2) |
+| :---: | :---: |
+| <img src="assets/result-overlay.png" alt="Result Overlay" width="420"/> | <img src="assets/study-mode.png" alt="Study Mode" width="420"/> |
+
+| Translation History | Glossary Manager |
+| :---: | :---: |
+| <img src="assets/history.png" alt="Translation History" width="420"/> | <img src="assets/glossary-manager.png" alt="Glossary Manager" width="420"/> |
+
+| Domain Packs | Settings (Academic Light) |
+| :---: | :---: |
+| <img src="assets/domain-packs.png" alt="Domain Packs" width="420"/> | <img src="assets/settings-light.png" alt="Settings Academic Light" width="420"/> |
+
+</div>
+
+<details>
+<summary><b>View More Themes & System Tray Menu (Studio Dark · Midnight Glass · Sepia Paper)</b></summary>
+<br/>
+<div align="center">
+
+| Studio Dark | Midnight Glass |
+| :---: | :---: |
+| <img src="assets/theme-studio-dark.png" alt="Studio Dark Theme" width="420"/> | <img src="assets/theme-midnight-glass.png" alt="Midnight Glass Theme" width="420"/> |
+
+| Sepia Paper | System Tray Menu |
+| :---: | :---: |
+| <img src="assets/theme-sepia-paper.png" alt="Sepia Paper Theme" width="420"/> | <img src="assets/tray-menu.png" alt="System Tray Menu" width="280"/> |
+
+</div>
+</details>
 
 ---
 
