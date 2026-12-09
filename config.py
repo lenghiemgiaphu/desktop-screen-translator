@@ -25,7 +25,7 @@ from core.updates import DEFAULT_REPO, valid_repo
 
 log = logging.getLogger(__name__)
 
-APP_VERSION = "3.1.0"
+APP_VERSION = "4.0.0"
 
 APP_NAME = "Contextual UI Screen Translator"
 APP_SERVER_NAME = "ContextualUITranslatorSingleInstance_v3"
@@ -101,6 +101,7 @@ DEFAULTS: Dict[str, object] = {
     "study_mode": "term_to_translation",
     "snap_to_edge": True,
     "onboarding_done": False,
+    "engine_hint_shown": False,       # one-time hint: Google is an unofficial endpoint (docs/ENGINES.md)
     "study_geometry": {},
     "settings_geometry": {},
     # Window geometry per screen {"<screen name>": [x, y, width, height]} and table header layouts
@@ -233,7 +234,7 @@ def _sanitize_v3(raw: dict, out: dict) -> None:
         if raw.get(key) in allowed:
             out[key] = raw[key]
     for key in ("use_accent_colour", "compact_mode", "hover_actions", "ocr_ui_automation", "autostart", "update_check",
-                "hover_translate", "keep_examples", "snap_to_edge", "onboarding_done"):
+                "hover_translate", "keep_examples", "snap_to_edge", "onboarding_done", "engine_hint_shown"):
         if isinstance(raw.get(key), bool):
             out[key] = raw[key]
     out["popup_opacity"] = _int_in(raw.get("popup_opacity"), 85, 100, 100)

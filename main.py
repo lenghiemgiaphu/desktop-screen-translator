@@ -716,12 +716,24 @@ def build_app():
 def main() -> int:
     parser = argparse.ArgumentParser(description="Contextual UI Screen Translator")
     parser.add_argument("--check", action="store_true", help="print an environment diagnosis and exit")
+    parser.add_argument("--version", action="store_true", help="print the version and exit")
     parser.add_argument("--autostart", action="store_true", help=argparse.SUPPRESS)   # set by the Windows Run key
     args = parser.parse_args()
+    if args.version:
+        import config as _config
+        print(f"Contextual UI Screen Translator {_config.APP_VERSION}")
+        return 0
     setup_logging()
     if args.check:
         return run_check()
     app, _server, controller = build_app()
+    # Ctrl+C in a console: quit cleanly. The timer hands control back to Python every 200 ms so the handler runs.
+    from PyQt5.QtCore import QTimer
+    from core.shutdown import install_sigint_handler
+    install_sigint_handler(app.quit)
+    _sigint_timer = QTimer()
+    _sigint_timer.start(200)
+    _sigint_timer.timeout.connect(lambda: None)
     log.info("running; OCR languages: %s; hotkey: %s", controller.ocr.lang, controller.config.get("hotkey"))
     return app.exec_()
 

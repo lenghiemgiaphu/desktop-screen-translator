@@ -12,3 +12,8 @@ glossary / import / export files.
 
 **What the project promises** is documented in [`docs/PRIVACY_AND_TELEMETRY.md`](docs/PRIVACY_AND_TELEMETRY.md)
 and enforced by the tests in `tests/`. Never commit a `service_role` key, `config.json`, `history.json` or logs.
+
+**v4.0 additions.** The threat model is in [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md). Supported versions: only the latest release.
+Release binaries are unsigned and ship with SHA-256 checksums; antivirus false positives are possible for unsigned PyInstaller builds
+(the keyboard-hook fallback makes this more likely). Plain-http endpoints are refused except for localhost (decision #31).
+

@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "If you use this software or the UICT draft data, please cite it as below. No DOI exists yet."
+title: "Contextual UI Screen Translator"
+type: software
+authors:
+  - family-names: "Lê"
+    given-names: "Nghiêm Gia Phú"
+version: "4.0.0-dev"
+license: MIT
+repository-code: "https://github.com/lenghiemgiaphu/UI_Screen_Translator_Tool"
+abstract: "A Windows tray application that uses the foreground application as context when translating text read from the screen, with an evaluation harness. Data and results status: see README section 0."
+keywords: ["translation", "OCR", "context", "user interface", "terminology"]
+# identifiers: add the Zenodo DOI after the owner deposits a release (the assistant cannot mint one).

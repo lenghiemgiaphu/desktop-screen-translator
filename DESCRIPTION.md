@@ -19,6 +19,38 @@ Python · PyQt5 · Tesseract OCR · Win32 API (ctypes)
 
 ---
 
+## 0. v4.0 "evidence-grade" release: what is and is not here
+
+**One-minute pitch.** A Windows tray app: press a hotkey, drag over text on screen, and a popup shows a translation chosen with the
+help of the *foreground application* (VS Code, Word, Figma, a game, a website). The research question this project tests is narrow:
+**does application context help pick the right term for ambiguous UI strings** (for example *Branch* in a code editor vs a company
+form), and do a learned translation memory and an OCR pipeline tuned for UI text help? It does **not** claim to beat general
+translation engines.
+
+**What v4.0 adds (all with tests; Qt-free logic is unit-tested, Windows behaviour is UNVERIFIED until you run `docs/MANUAL_QA.md` "v4.0"):**
+endpoint safety (`core/netpolicy.py`), clean Ctrl+C shutdown, zip-bomb limits on backup restore, an honest note and one-time hint about
+the unofficial default engine, a reproducible research harness (`python -m experiments.run_all`), the UICT dataset tooling, a user-study
+toolkit (`study/`), a fail-closed report builder, and the portfolio documents (`docs/`).
+
+**Evidence status (honest):**
+
+| Item | Status |
+| :-- | :-- |
+| UICT dataset (`data/uict/`) | 167 draft items, **all `draft_ai`**, none reviewed, no inter-annotator agreement yet (target was 300+) |
+| X1 context ablation | harness done and tested; **no reportable result** until items are reviewed |
+| X2 translation memory | runs on synthetic streams with a fake engine (mechanism check only); see `results/` after running |
+| X3 real-screenshot OCR, X4 watch gating, X5 Windows profile | **not run** (no screenshot set, no Watch mode, no Windows machine) |
+| User study (RQ5) | toolkit only; **no participants, no data** |
+| Technical report | template builds only from reportable results; currently refuses to build |
+
+Numbers elsewhere in this README (section 6) come from the older synthetic benchmark (seed 7, used for tuning) and are not evidence
+of performance on real screens. Windows-only features were written without a Windows desktop and are not verified.
+**AI assistance** in this project is disclosed in [`docs/AI_ASSISTANCE.md`](docs/AI_ASSISTANCE.md). Start here:
+[`docs/research/QUESTIONS.md`](docs/research/QUESTIONS.md), [`OWNER_TODO.md`](OWNER_TODO.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+Reproduce: `pip install -r requirements.txt && python -m unittest discover -s tests -t . && python -m experiments.run_all --seed 1234 --quick`.
+
+---
+
 ## 1. Overview
 
 Screen Translator is a tray application (**left-click** the tray icon opens the Glossary Manager, **double-click** starts a capture; the right-click menu also has *Database Manager...*). Press **F8**, drag a rectangle over text anywhere (an IDE, a browser menu, a game, a PDF) and a floating window shows every recognised block with its translation.
@@ -156,6 +188,9 @@ contextual-ui-translator/
 │   ├── packs.py                # v3.1 domain packs (.cutpack.json): strict validation, preview, store, export without personal data
 │   ├── sensitive.py            # v3.1 sensitive applications (password managers) and per-application profiles
 │   ├── selection.py            # v3.1 selected-text capture orchestration (UIA first, guarded copy fallback) and popup placement
+│   ├── netpolicy.py            # v4.0 endpoint policy: https always, plain http only for localhost (LAN behind an explicit toggle)
+│   ├── shutdown.py             # v4.0 exception-safe native event filter and SIGINT (Ctrl+C) handler
+│   ├── engine_hint.py          # v4.0 one-time hint that the default Google engine is an unofficial endpoint
 │   ├── metrics.py              # CER / WER
 │   ├── history.py              # last-100 history store
 │   └── languages.py            # supported languages + typed-name resolution
@@ -197,6 +232,10 @@ contextual-ui-translator/
 │   ├── benchmark.py            # CER / WER / latency benchmark of the Tesseract pipeline
 │   ├── benchmark_backends.py   # the same cases for every available OCR backend
 │   ├── measure_core.py         # micro-measurements of the Qt-free v3 code paths
+│   ├── build_uict_draft.py     # v4.0 regenerates the AI-drafted UICT items (status draft_ai)
+│   ├── uict_tools.py           # v4.0 UICT validate / stats / Cohen kappa / promote / export (reviewed-only guard)
+│   ├── build_report.py         # v4.0 fills the report template from results/; fails on missing, stale or draft results
+│   ├── make_notices.py         # v4.0 THIRD_PARTY_NOTICES.md from installed package metadata (never from memory)
 │   ├── dependency_sizes.py     # on-disk size of the (optional) dependencies
 │   ├── build_exe.py            # PyInstaller wrapper -> dist/ContextualUITranslator.exe + SHA256SUMS.txt
 │   ├── build_installer.py      # Inno Setup installer + SHA-256 checksums
@@ -533,7 +572,7 @@ Every language-code field of an entry (`en`, `zh`, `zh-CN`; **not** the metadata
 2. **Selections spanning two monitors** are cropped from the monitor holding most of the selection.
 3. **OCR quality varies** for stylised, rotated or very low-contrast text; CJK accuracy depends on the installed Tesseract packs.
 4. **Pinyin and speech depend on the system.** Pinyin needs the `pypinyin` package (heteronyms get the most common reading, so a few characters can differ from the intended pronunciation). Speech uses the voices installed in Windows: Chinese, Japanese, Korean or Vietnamese voices must be added in *Settings -> Time & language -> Speech*, otherwise the default voice reads the text and may mispronounce it.
-5. **Google Translate** via `deep-translator` is an unofficial endpoint (internet needed, may be rate-limited). Glossary hits work offline.
+5. **Google Translate** via `deep-translator` is the default engine but an unofficial endpoint: not a stable API, it may rate-limit, change or stop working, and its terms may not allow automated use (v4.0 shows a one-time hint; see `docs/ENGINES.md`). Glossary hits work offline.
 6. **Evaluation is synthetic** (see section 6); no real-screenshot dataset is included. Math notation depends on what Tesseract recognises: subscript underscores and carets are often lost and Greek letters need the `ell` / `equ` language data.
 7. **Hotkeys.** v3.0 registers them with the native `RegisterHotKey` call (no keyboard hook, no administrator rights); a combination that another program already owns is reported instead of firing twice. The legacy `keyboard` hook is kept as a fallback (`hotkey_backend`) and may need elevated rights to reach elevated windows; some antivirus tools flag it in unsigned builds.
 8. **History is plain text.** `history.json` stores the recognised text of recent captures unencrypted on your machine. Turn it off in Settings → Privacy or use *Clear All*.
@@ -559,7 +598,7 @@ Every language-code field of an entry (`en`, `zh`, `zh-CN`; **not** the metadata
   | Glossary / Packs / Database / cache / translation memory | no | - |
   | Google (default) | yes | recognised text of unresolved lines |
   | MyMemory | yes | recognised text, language pair (optional e-mail you typed) |
-  | LibreTranslate | only if the server is remote | text to the endpoint you configured (self-host to keep it local) |
+  | LibreTranslate | only if the server is remote | text to the endpoint you configured; must be `https://` unless it is `localhost` (v4.0) |
   | Offline (Argos) | no | runs locally with downloaded packs |
   | DeepL / Azure | yes | text (+ the application name as DeepL's `context`) with **your** key |
   | AI (LLM) | yes, unless the endpoint is `localhost` | text, application name, domain, and the few glossary terms found in the lines (as hard constraints) with **your** key. **Never screenshots** |
@@ -602,4 +641,6 @@ Duplicate finder with side-by-side conflict resolution, bulk edit, find and repl
 
 ## 15. License
 
-MIT, see [`LICENSE`](./LICENSE).
+The source code in this repository is MIT, see [`LICENSE`](./LICENSE). **Binary releases bundle PyQt5, which is available under GPLv3
+or a commercial licence; they are therefore distributed under GPL-3.0-or-later terms with the corresponding source** (decision #35;
+this is not legal advice and the owner must confirm). Third-party licences: [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).

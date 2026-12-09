@@ -10,7 +10,7 @@
 [![Target](https://img.shields.io/badge/Target-Windows%2010%2F11-0078D6?style=flat-square&logo=windows&logoColor=white)](#installation)
 [![License](https://img.shields.io/badge/License-MIT-16A34A?style=flat-square)](./LICENSE)
 
-[Features](#key-features) · [Quick Start](#installation) · [Hotkeys](#hotkeys) · [Privacy](#privacy) · [Full Documentation](./DESCRIPTION.md)
+[Screenshots](#screenshots) · [Features](#key-features) · [Quick Start](#installation) · [Hotkeys](#hotkeys) · [Privacy](#privacy) · [Full Documentation](./DESCRIPTION.md)
 
 </div>
 
@@ -18,20 +18,27 @@
 
 ## Overview
 
-**Contextual UI Screen Translator** is a lightweight Windows tray application that turns screen OCR + translation into a context-aware workflow. Instead of blindly translating isolated strings, it detects the active application (and website), adapts OCR to dark/light UIs and monospace code, and prioritizes your personal glossary before calling translation engines.
+**Contextual UI Screen Translator** is a lightweight Windows tray application that turns screen OCR + translation into a context-aware workflow. Instead of blindly translating isolated strings, it detects the active application (and browser site), adapts OCR to dark/light UIs and monospace code, and prioritizes your personal glossary before calling translation engines.
 
-> For deep-dive architecture, OCR benchmarks, configuration keys, and v3.x technical notes, see [`DESCRIPTION.md`](./DESCRIPTION.md) and [`docs/`](./docs/).
+> For full architecture, OCR benchmarks, configuration keys, v3.x/v4.0 technical details, and honest evidence status, see [`DESCRIPTION.md`](./DESCRIPTION.md) and [`docs/`](./docs/).
+
+---
+
+## Screenshots
+
+<!-- Screenshots will be added here -->
+*Coming soon — UI previews (Snipping Overlay, Result Cards, Lens Mode, Glossary & Study).*
 
 ---
 
 ## Key Features
 
-- **App & Site Context-Awareness:** Detects the foreground app (`Code.exe`, `chrome.exe`, `figma.exe`, etc.) and browser site rules (e.g., GitHub → `IDE`, arXiv → `Academic`) to disambiguate terms (*Branch* in IDE vs. Office).
-- **Adaptive Multi-Backend OCR:** Supports **Tesseract** (default), **Windows OCR**, and **RapidOCR (ONNX)**. Automatically handles dark-mode inversion, upscaling, monospace code repair, and paragraph grouping.
-- **Hybrid Translation Chain:** Lookup order: `Glossary → Domain Packs → Local DB → Translation Memory → Cache → Engine Chain` (Google, MyMemory, LibreTranslate, Offline Argos, DeepL, Azure, and context-aware AI/LLM) with fallback & circuit breaker.
-- **Interactive UI & Overlays:** Multi-monitor High-DPI snipping, pinnable result cards (`📌`), in-place **Lens** overlay, hover-to-translate, selected-text capture without OCR, Pinyin & Windows TTS (`🔊`), 5 WCAG-checked themes, and `Ctrl+K` Command Palette.
-- **Personal Glossary & Study:** One-click `+ Save`, digit-safe fuzzy matching, SM-2 spaced repetition flashcards, quiz mode, and Anki (`.apkg` / CSV) / Markdown export.
-- **Privacy & Guard Rails:** Local-first processing, Windows Credential Manager for API keys, and automatic password-manager detection (blocks history, memory, and online engines).
+* **App & Site Context-Awareness:** Detects the foreground app (`Code.exe`, `chrome.exe`, `figma.exe`, etc.) and browser site rules (e.g., GitHub → `IDE`, arXiv → `Academic`) to disambiguate UI terms (*Branch* in IDE vs. Office).
+* **Adaptive Multi-Backend OCR:** Supports **Tesseract** (default), **Windows OCR**, and **RapidOCR (ONNX)**. Automatically handles dark-mode inversion, upscaling, monospace code repair, and paragraph grouping.
+* **Hybrid Translation Chain:** Lookup order: `Glossary → Domain Packs → Local DB → Translation Memory → Cache → Engine Chain` (Google, MyMemory, LibreTranslate, Offline Argos, DeepL, Azure, and context-aware AI/LLM) with fallback & circuit breaker.
+* **Interactive UI & Overlays:** Multi-monitor High-DPI snipping, pinnable result cards (`📌`), in-place **Lens** overlay, hover-to-translate, selected-text capture without OCR, Pinyin & Windows TTS (`🔊`), 5 WCAG-checked themes, and `Ctrl+K` Command Palette.
+* **Personal Glossary & Study:** One-click `+ Save`, digit-safe fuzzy matching, SM-2 spaced repetition flashcards, quiz mode, and Anki (`.apkg` / CSV) / Markdown export.
+* **Privacy, Safety & Research (v4.0):** Local-first processing, HTTPS endpoint policy (`netpolicy`), zip-bomb protection on restore, Windows Credential Manager for API keys, password-manager guard rails, and a reproducible research harness (`python -m experiments.run_all`).
 
 *Supported languages: English, Vietnamese, Chinese (Simplified/Traditional), Japanese, Korean, French, German, Spanish, Russian, Thai.*
 
@@ -40,9 +47,11 @@
 ## Installation
 
 ### 1. Install Tesseract OCR
+
 Download the Windows build from [UB Mannheim](https://github.com/UB-Mannheim/tesseract/wiki) and select the language packs you need (e.g., `eng`, `vie`, `chi_sim`, `jpn`). The app auto-detects `tesseract.exe`.
 
 ### 2. Run from Source
+
 ```bash
 git clone https://github.com/lenghiemgiaphu/UI_Screen_Translator_Tool.git
 cd UI_Screen_Translator_Tool
@@ -51,13 +60,16 @@ venv\Scripts\activate
 pip install -r requirements.txt
 python main.py
 ```
+
 *(Optional: run `python main.py --check` for environment diagnostics, or `pytest -v` to run the 350+ unit tests.)*
 
 ### 3. Build Standalone `.exe`
+
 ```bash
 pip install -r requirements-dev.txt
 python scripts/build_exe.py
 ```
+
 Output: `dist/ContextualUITranslator.exe` + `dist/SHA256SUMS.txt`. User data is stored in `%APPDATA%\ContextualUITranslator` (or `./data/` in portable mode).
 
 ---
@@ -79,12 +91,12 @@ Output: `dist/ContextualUITranslator.exe` + `dist/SHA256SUMS.txt`. User data is 
 
 ## Privacy
 
-- **Screenshots** are processed in memory and never written to disk.
-- **Only Google Translate** is enabled by default for unresolved lines; all other online/AI engines are opt-in. API keys are stored in the **Windows Credential Manager**, never in `config.json`.
-- **Telemetry & update checks** are strictly opt-in (off by default) and never collect text, paths, or screenshots. See [`docs/PRIVACY_AND_TELEMETRY.md`](./docs/PRIVACY_AND_TELEMETRY.md).
+* **Screenshots** are processed in memory and never written to disk.
+* **Only Google Translate** is enabled by default for unresolved lines (unofficial endpoint); all other online/AI engines are opt-in. API keys are stored in the **Windows Credential Manager**, never in `config.json`.
+* **Telemetry & update checks** are strictly opt-in (off by default) and never collect text, paths, or screenshots. See [`docs/PRIVACY_AND_TELEMETRY.md`](./docs/PRIVACY_AND_TELEMETRY.md).
 
 ---
 
 ## License
 
-MIT — see [`LICENSE`](./LICENSE).
+Source code is licensed under **MIT** — see [`LICENSE`](./LICENSE). Packaged binary releases bundle PyQt5 and are distributed under **GPL-3.0-or-later** terms (see [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)).
