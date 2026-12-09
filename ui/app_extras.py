@@ -280,7 +280,7 @@ class AppExtras(QObject):
         if self.native is None and self.config.get("hotkey_backend") in ("auto", "native"):
             try:
                 from ui.hotkeys_native import install_native_hotkeys
-                self.native = install_native_hotkeys(self.ctl.app)
+                self.native = install_native_hotkeys(self.ctl.app, self.ctl.app.quit)
             except Exception:  # noqa: BLE001 - fall back to the keyboard hook
                 log.warning("native hotkeys unavailable", exc_info=True)
                 self.native = None
@@ -497,6 +497,19 @@ class AppExtras(QObject):
             self.ctl.register_hotkey()
         else:
             self.config.update(onboarding_done=True)          # skipped: do not nag again; Settings can re-run it
+        self._maybe_show_engine_hint()
+
+    def _maybe_show_engine_hint(self) -> None:
+        """P0.6: say plainly, once, that the default engine is unofficial and offer alternatives."""
+        from core.engine_hint import should_show_engine_hint
+        tr = i18n.tr
+        if not should_show_engine_hint(self.config.values, self.config.get("translation_engines") or []):
+            return
+        self.config.update(engine_hint_shown=True)
+        try:
+            self.ctl.tray.showMessage(tr("hint.engine_title"), tr("hint.engine_body"), QSystemTrayIcon.Information, 12000)
+        except Exception:  # noqa: BLE001 - a hint must never break start-up
+            pass
 
     def whats_new(self) -> None:
         notes = cfg_mod.BASE_DIR / "docs" / "CHANGES_v2.md"

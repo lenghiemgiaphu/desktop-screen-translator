@@ -19,6 +19,7 @@ import config as cfg_mod
 from config import HOTKEY_KEYS, Config, find_tesseract, hotkey_conflicts, normalize_hotkey
 from core import secrets
 from core.context_detector import sanitize_app_rules, sanitize_custom_domains
+from core.netpolicy import endpoint_problem
 from core.engines.base import EngineError
 from core.engines.registry import ENGINE_IDS, ENGINE_LABELS, build_engine, sanitize_engine_list
 from core.i18n import LANGUAGES, tr
@@ -466,7 +467,12 @@ class SettingsDialog(QDialog):
         engine = build_engine(eid, self._settings_cache)
         note = getattr(engine, "privacy_note", "") if engine else ""
         off = getattr(getattr(engine, "capabilities", None), "sends_text_off_device", True)
-        self.engine_privacy.setText(f"{tr('set.engine_off_device') if off else tr('set.engine_local')}. {note}")
+        warning = ""
+        endpoint = getattr(engine, "endpoint", "") if engine else ""
+        if endpoint and eid in ("libretranslate", "azure", "llm"):
+            warning = endpoint_problem(endpoint, bool(getattr(engine, "allow_lan_http", False)))
+        self.engine_privacy.setText(f"{tr('set.engine_off_device') if off else tr('set.engine_local')}. {note}"
+                                    + (f"  \u26a0 {warning}" if warning else ""))
         self.cost_label.setVisible(eid == "llm")
         if eid == "llm":
             self._refresh_cost()

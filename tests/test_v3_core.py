@@ -442,7 +442,7 @@ class ConfigV3Tests(unittest.TestCase):
         self.assertFalse(cfg.hotkey_conflicts("f8", "f9", "f10", "ctrl+shift+l"))
 
     def test_version(self):
-        self.assertEqual(cfg.APP_VERSION, "3.1.0")
+        self.assertEqual(cfg.APP_VERSION, "4.0.0")
 
 
 if __name__ == "__main__":
