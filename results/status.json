@@ -1,0 +1,47 @@
+{
+  "experiments": {
+    "x1_context": {
+      "reason": "no reviewed items: draft_ai items cannot be used for headline results (pass --allow-draft to run for debugging; the output will say NOT FOR REPORTING)",
+      "status": "NOT RUN"
+    },
+    "x2_translation_memory": {
+      "file": "x2_translation_memory.json",
+      "status": "ran",
+      "synthetic_stream_and_fake_engine": true
+    },
+    "x3_ocr_real_screens": {
+      "reason": "data/screens/ contains no owner-captured, annotated screenshots (tooling not yet built in this release)",
+      "status": "NOT RUN"
+    },
+    "x4_watch_gating": {
+      "reason": "Watch mode (Track P1) is not implemented in this release",
+      "status": "NOT RUN"
+    },
+    "x5_windows_profile": {
+      "reason": "requires a real Windows machine; the owner runs scripts/measure_core.py and docs/MANUAL_QA.md",
+      "status": "NOT RUN"
+    },
+    "x6_error_analysis": {
+      "reason": "partial: failure taxonomies of X1 and X2 are in their result files; no real-use error log exists",
+      "status": "NOT RUN"
+    }
+  },
+  "meta": {
+    "app_version": "4.0.0",
+    "commit": "unknown",
+    "cpu_count": 12,
+    "created_utc": "2026-12-08T14:57:07Z",
+    "input_sha256": {},
+    "libraries": {
+      "PIL": "12.3.0",
+      "numpy": "2.5.4",
+      "pytesseract": "0.3.13",
+      "rapidfuzz": "3.14.6"
+    },
+    "machine": "AMD64",
+    "platform": "Windows-11",
+    "python": "3.14.6",
+    "quick": false,
+    "seed": 1234
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "banner": "",
+  "experiment": "x2_translation_memory",
+  "limits": "The fake engine implements rules written by the experimenter; this measures the memory's mechanism under those rules, not any real engine. Streams are generated (Zipf-weighted templates), not captured from use.",
+  "meta": {
+    "app_version": "4.0.0",
+    "commit": "unknown",
+    "cpu_count": 12,
+    "created_utc": "2026-12-08T14:57:07Z",
+    "input_sha256": {},
+    "libraries": {
+      "PIL": "12.3.0",
+      "numpy": "2.5.4",
+      "pytesseract": "0.3.13",
+      "rapidfuzz": "3.14.6"
+    },
+    "lines_per_stream": 2000,
+    "machine": "AMD64",
+    "platform": "Windows-11",
+    "python": "3.14.6",
+    "quick": false,
+    "seed": 1234
+  },
+  "not_for_reporting": false,
+  "wrong_reuse_examples": [],
+  "wrong_reuse_taxonomy": {}
+}

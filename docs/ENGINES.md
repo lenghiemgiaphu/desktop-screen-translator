@@ -16,7 +16,7 @@ enabled by default. What each engine sends: `docs/PRIVACY_AND_TELEMETRY.md` sect
 
 ## Terms of use (verify before relying on them)
 These notes were written offline and could not be re-checked against the providers' current pages.
-- **Google (unofficial endpoint via deep-translator)**: not an official API; it can rate-limit or block. Do not build a service on it.
+- **Google (unofficial endpoint via deep-translator) - the DEFAULT engine**: not an official API and not covered by a stable contract or service level; it can rate-limit (the reference installation's log shows repeated back-offs), change or stop working, and its terms of use may not permit automated use. It is the default only because it works with zero set-up. The first-run guide shows a one-time hint (decision #34); for reliability enable the offline (Argos) engine or an engine with your own key.
 - **MyMemory**: free anonymous use has a small daily character allowance and a per-request size limit; adding an e-mail raises the allowance. Check translated.net's current terms.
 - **LibreTranslate**: the server is open source (AGPL); a public instance may require an API key. The app only calls its HTTP API.
 - **DeepL / Azure / Anthropic / OpenAI-compatible**: your account, your key, your terms and prices.
@@ -41,3 +41,9 @@ domain) and `lines`. The reply is rejected (and the next engine is tried) unless
 Subclass `core.engines.base.TranslationEngine` (`id`, `label`, `capabilities`, `rate`, `translate_batch`), raise `EngineError(message, ErrorKind)`
 for failures, add it to `core/engines/registry.py` (`ENGINE_IDS`, `ENGINE_LABELS`, `build_engine`) and write a test with a local stub server
 like `tests/test_engines.py`. Never put a key in a message or a log line (use `core.engines.base.redact`).
+
+## Endpoint policy (v4.0, decision #31)
+Endpoints typed in Settings for LibreTranslate, Azure and the AI engine must be `https://`. Plain `http://` is accepted only for
+this computer (`localhost`, `127.0.0.1`, `[::1]`). A private-LAN IP over `http` needs the per-engine `allow_lan_http` setting
+(unencrypted traffic: use only on a network you trust). Settings shows a warning next to a refused endpoint. Telemetry follows
+the same rule.

@@ -1,0 +1,10 @@
+# SYNTHETIC - NEVER CITE
+participant_id,q1,q2,q3,q4,q5,q6,q7,q8,q9,q10
+example_p01,5,2,5,1,5,2,5,1,5,2
+example_p02,5,1,5,2,5,2,4,2,5,2
+example_p03,4,2,5,1,5,1,5,2,4,1
+example_p04,5,2,4,2,5,2,4,1,4,1
+example_p05,5,1,5,1,5,2,5,2,4,1
+example_p06,4,2,4,1,4,2,5,2,5,1
+example_p07,4,2,5,1,5,2,5,1,4,2
+example_p08,5,2,4,2,5,1,5,2,5,1

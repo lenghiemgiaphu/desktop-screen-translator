@@ -208,3 +208,19 @@ v3.0 was written in a sandbox without a Windows desktop and without PyQt5. Run `
 **Guard rails (A6)**
 - [ ] Open a password manager and capture something: the pill shows the sensitive notice, nothing is added to History, and an online engine is not used.
 - [ ] Settings > Context > profiles: add `notepad.exe` with a different target language; a capture over Notepad uses it.
+
+## v4.0 (written without a Windows desktop - every box is unverified)
+**Ctrl+C / shutdown (P0.4)**
+- [ ] Run `python main.py` from a console, press Ctrl+C: the app exits within ~1 s; `app.log` has no CRITICAL "KeyboardInterrupt".
+- [ ] Press the capture hotkey rapidly 20 times while holding Ctrl+C: no traceback in the console.
+**Endpoints (P0.3)**
+- [ ] Settings > Engines > AI: type `http://example.com/v1`: a warning is shown and "Test connection" refuses; `https://...` and `http://localhost:11434/v1` are accepted.
+- [ ] LibreTranslate with `http://192.168.x.x:5000`: refused until "allow_lan_http" is set (edit `engine_settings` in `config.json`; no UI toggle yet).
+**Default-engine hint (P0.6)**
+- [ ] On a fresh profile finish or skip the first-run guide: one tray balloon explains that Google is unofficial; it does not appear again.
+**Backup restore (P0.5)**
+- [ ] Restore a normal backup from Settings > Backups: works. (A crafted bomb archive is covered by `tests/test_restore_limits.py`.)
+**Evidence harness**
+- [ ] `python -m experiments.run_all --seed 1234 --quick` finishes; `results/status.json` lists X3-X6 as NOT RUN with reasons.
+- [ ] `python scripts/uict_tools.py validate` prints 0 problems.
+

@@ -1,0 +1,12 @@
+{
+  "seed": 1234,
+  "uict_items": "data/uict/uict_draft.jsonl",
+  "x1": {"bootstrap_reps": 5000, "quick_reps": 500},
+  "x2": {"lines_per_stream": 2000, "quick_lines_per_stream": 300},
+  "not_run_reasons": {
+    "x3_ocr_real_screens": "data/screens/ contains no owner-captured, annotated screenshots (tooling not yet built in this release)",
+    "x4_watch_gating": "Watch mode (Track P1) is not implemented in this release",
+    "x5_windows_profile": "requires a real Windows machine; the owner runs scripts/measure_core.py and docs/MANUAL_QA.md",
+    "x6_error_analysis": "partial: failure taxonomies of X1 and X2 are in their result files; no real-use error log exists"
+  }
+}
