@@ -83,7 +83,7 @@ No claim of "state of the art", "outperforms" or "novel" is made anywhere in the
 | :-- | :-- | :-- |
 | - | none yet | - |
 
-## References (only items the author is sure exist; verify page numbers before final submission)
+## References 
 
 * McNemar, Q. (1947). Note on the sampling error of the difference between correlated proportions or percentages.
   *Psychometrika* 12(2), 153-157.
