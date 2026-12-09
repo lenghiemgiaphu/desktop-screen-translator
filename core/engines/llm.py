@@ -13,6 +13,7 @@ import threading
 from typing import Dict, List, Optional, Sequence, Tuple, Union
 
 from .base import Capabilities, EngineContext, EngineError, ErrorKind, EngineResult, TranslationEngine
+from ..netpolicy import endpoint_allowed, is_loopback_url
 from .http import request_json
 
 ANTHROPIC_URL = "https://api.anthropic.com"
@@ -107,7 +108,7 @@ class UsageMeter:
 
 
 def _is_local(url: str) -> bool:
-    return bool(re.match(r"^https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(/|$)", url.strip().lower()))
+    return is_loopback_url(url)
 
 
 class LLMEngine(TranslationEngine):
@@ -117,7 +118,8 @@ class LLMEngine(TranslationEngine):
     timeout = 25.0
 
     def __init__(self, protocol: str = "anthropic", endpoint: str = "", model: str = "", api_key: str = "",
-                 max_output_tokens: int = 1500, meter: Optional[UsageMeter] = None, timeout: float = 25.0):
+                 max_output_tokens: int = 1500, meter: Optional[UsageMeter] = None, timeout: float = 25.0,
+                 allow_lan_http: bool = False):
         self.protocol = protocol if protocol in ("anthropic", "openai") else "anthropic"
         default_url = ANTHROPIC_URL if self.protocol == "anthropic" else OPENAI_URL
         self.endpoint = (endpoint or default_url).strip().rstrip("/")
@@ -126,6 +128,7 @@ class LLMEngine(TranslationEngine):
         self.max_output_tokens = max(64, int(max_output_tokens))
         self.meter = meter or UsageMeter()
         self.timeout = timeout
+        self.allow_lan_http = bool(allow_lan_http)
         local = _is_local(self.endpoint)
         self.capabilities = Capabilities(batch=True, detect_language=False, needs_key=not local, offline=local,
                                          sends_text_off_device=not local)
@@ -135,7 +138,7 @@ class LLMEngine(TranslationEngine):
                              "Talks to a model on this computer; nothing leaves the machine.")
 
     def is_configured(self) -> bool:
-        if not self.model or not self.endpoint.startswith(("http://", "https://")):
+        if not self.model or not endpoint_allowed(self.endpoint, self.allow_lan_http):
             return False
         return bool(self.api_key) or _is_local(self.endpoint)
 

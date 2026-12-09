@@ -37,7 +37,7 @@ def sanitize_engine_list(raw) -> List[Dict[str, object]]:
 
 def sanitize_engine_settings(raw) -> Dict[str, Dict[str, str]]:
     """Non-secret per-engine settings (endpoint, model, region ...). Anything key-like is refused."""
-    allowed = {"endpoint", "model", "region", "protocol", "email", "price_in", "price_out", "max_tokens"}
+    allowed = {"endpoint", "model", "region", "protocol", "email", "price_in", "price_out", "max_tokens", "allow_lan_http"}
     out: Dict[str, Dict[str, str]] = {}
     if not isinstance(raw, dict):
         return out
@@ -65,7 +65,8 @@ def build_engine(engine_id: str, settings: Dict[str, Dict[str, str]],
         return MyMemoryEngine(email=s.get("email", ""))
     if engine_id == "libretranslate":
         from .libretranslate import LibreTranslateEngine
-        return LibreTranslateEngine(s.get("endpoint", ""), secrets.get_secret("libretranslate"))
+        return LibreTranslateEngine(s.get("endpoint", ""), secrets.get_secret("libretranslate"),
+                                    allow_lan_http=_truthy(s.get("allow_lan_http")))
     if engine_id == "deepl":
         from .deepl import DeepLEngine
         return DeepLEngine(secrets.get_secret("deepl"))
@@ -78,8 +79,13 @@ def build_engine(engine_id: str, settings: Dict[str, Dict[str, str]],
         except ValueError:
             max_tokens = 1500
         return LLMEngine(s.get("protocol", "anthropic"), s.get("endpoint", ""), s.get("model", ""),
-                         secrets.get_secret("llm"), max_tokens, meter)
+                         secrets.get_secret("llm"), max_tokens, meter,
+                         allow_lan_http=_truthy(s.get("allow_lan_http")))
     return None
+
+
+def _truthy(value: object) -> bool:
+    return value is True or str(value).strip().lower() in ("1", "true", "yes", "on")
 
 
 def is_default_chain(order: Sequence[Dict[str, object]]) -> bool:

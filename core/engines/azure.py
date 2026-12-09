@@ -6,6 +6,7 @@ from typing import List, Optional, Sequence, Union
 
 from . import codes
 from .base import Capabilities, EngineContext, EngineError, ErrorKind, EngineResult, TranslationEngine
+from ..netpolicy import endpoint_allowed
 from .http import request_json
 
 DEFAULT_ENDPOINT = "https://api.cognitive.microsofttranslator.com"
@@ -23,7 +24,7 @@ class AzureEngine(TranslationEngine):
         self.endpoint = (endpoint or DEFAULT_ENDPOINT).strip().rstrip("/")
 
     def is_configured(self) -> bool:
-        return bool(self.api_key)
+        return bool(self.api_key) and endpoint_allowed(self.endpoint)
 
     def translate_batch(self, texts: Sequence[str], source: str, target: str,
                         context: Optional[EngineContext] = None) -> List[Union[str, EngineResult]]:

@@ -31,6 +31,7 @@ import urllib.request
 from typing import Callable, Dict, Optional
 
 from .context_detector import DOMAIN_OVERRIDE_CHOICES, DOMAINS
+from .netpolicy import endpoint_allowed
 
 log = logging.getLogger(__name__)
 
@@ -187,7 +188,7 @@ def exception_payload(exc_type, exc_tb) -> dict:
 
 # ----------------------------------------------------------------------- transport
 def _valid_endpoint(url: str) -> bool:
-    return url.startswith("https://") or url.startswith(("http://localhost", "http://127.0.0.1"))
+    return endpoint_allowed(url)
 
 
 def _default_post(url: str, payload: dict, api_key: str = "") -> None:

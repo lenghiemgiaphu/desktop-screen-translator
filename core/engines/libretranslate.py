@@ -6,6 +6,7 @@ from typing import List, Optional, Sequence, Union
 
 from . import codes
 from .base import Capabilities, EngineContext, EngineError, ErrorKind, EngineResult, TranslationEngine
+from ..netpolicy import endpoint_allowed
 from .http import request_json
 
 
@@ -16,12 +17,13 @@ class LibreTranslateEngine(TranslationEngine):
     rate = 3.0
     privacy_note = "Sends the recognised text to the LibreTranslate server you configured (self-host to keep it local)."
 
-    def __init__(self, endpoint: str = "", api_key: str = "", timeout: float = 10.0):
+    def __init__(self, endpoint: str = "", api_key: str = "", timeout: float = 10.0, allow_lan_http: bool = False):
         self.endpoint = endpoint.strip().rstrip("/")
+        self.allow_lan_http = bool(allow_lan_http)
         self.api_key, self.timeout = api_key.strip(), timeout
 
     def is_configured(self) -> bool:
-        return self.endpoint.startswith(("http://", "https://"))
+        return endpoint_allowed(self.endpoint, self.allow_lan_http)
 
     def translate_batch(self, texts: Sequence[str], source: str, target: str,
                         context: Optional[EngineContext] = None) -> List[Union[str, EngineResult]]:

@@ -243,17 +243,59 @@ def make_backup(files: Sequence[Path], folder: Path, keep: int = 14, now: Option
     return target
 
 
+MAX_RESTORE_MEMBERS = 50                    # a backup holds a handful of JSON files
+MAX_RESTORE_MEMBER_BYTES = 64 * 1024 * 1024   # per member, measured while decompressing (header sizes can lie)
+MAX_RESTORE_TOTAL_BYTES = 256 * 1024 * 1024
+MAX_COMPRESSION_RATIO = 1000                # a legitimate JSON backup is nowhere near this; a zip bomb is
+
+
+def _read_member_capped(zf: zipfile.ZipFile, info: zipfile.ZipInfo, limit: int) -> bytes:
+    """Read a member but stop at ``limit`` bytes: ``info.file_size`` comes from the (forgeable) header."""
+    if info.file_size > limit:
+        raise SyncError(f"backup member {info.filename!r} is too large ({info.file_size} bytes; limit {limit})")
+    if info.compress_size and info.file_size / max(info.compress_size, 1) > MAX_COMPRESSION_RATIO:
+        raise SyncError(f"backup member {info.filename!r} has a suspicious compression ratio (possible zip bomb)")
+    with zf.open(info) as fh:
+        data = fh.read(limit + 1)
+    if len(data) > limit:
+        raise SyncError(f"backup member {info.filename!r} is larger than its header claims (possible zip bomb)")
+    return data
+
+
 def restore_backup(archive: Path, dest_folder: Path, names: Optional[Sequence[str]] = None) -> List[str]:
-    """Extract (selected) files of a backup into ``dest_folder``; existing files are kept as ``.before-restore``."""
-    restored = []
-    with zipfile.ZipFile(archive) as zf:
-        for name in zf.namelist():
-            if "/" in name or "\\" in name or name.startswith(".") or (names and name not in names):
+    """Extract (selected) files of a backup into ``dest_folder``; existing files are kept as ``.before-restore``.
+
+    Hardened against zip bombs: member count, per-member and total decompressed size and the compression
+    ratio are capped, and the whole archive is validated *before* anything is written, so a refused archive
+    changes nothing. Raises :class:`SyncError` (a ``RuntimeError``) for an unsafe or unreadable archive.
+    """
+    restored: List[str] = []
+    try:
+        zf_cm = zipfile.ZipFile(archive)
+    except (zipfile.BadZipFile, OSError) as exc:
+        raise SyncError(f"not a readable backup archive: {exc}") from exc
+    with zf_cm as zf:
+        infos = zf.infolist()
+        if len(infos) > MAX_RESTORE_MEMBERS:
+            raise SyncError(f"backup has too many entries ({len(infos)}; limit {MAX_RESTORE_MEMBERS})")
+        wanted = []
+        for info in infos:
+            name = info.filename
+            if "/" in name or "\\" in name or name.startswith(".") or (names and name not in names) or info.is_dir():
                 continue                                     # flat archives only: no path traversal
+            wanted.append(info)
+        if sum(i.file_size for i in wanted) > MAX_RESTORE_TOTAL_BYTES:
+            raise SyncError("backup is too large when decompressed")
+        payloads = []
+        used = 0
+        for info in wanted:                                  # phase 1: read + validate everything in memory
+            data = _read_member_capped(zf, info, min(MAX_RESTORE_MEMBER_BYTES, MAX_RESTORE_TOTAL_BYTES - used))
+            used += len(data)
+            payloads.append((info.filename, data))
+        for name, data in payloads:                          # phase 2: write atomically
             target = dest_folder / name
             if target.exists():
                 shutil.copy2(target, target.with_name(target.name + ".before-restore"))
-            data = zf.read(name)
             fd, tmp = tempfile.mkstemp(dir=str(dest_folder), suffix=".tmp")
             with os.fdopen(fd, "wb") as fh:
                 fh.write(data)
