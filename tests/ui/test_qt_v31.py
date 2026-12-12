@@ -137,6 +137,7 @@ def test_lens_payload_pairs_results_with_blocks_after_empty_results_are_dropped(
     blocks = [SimpleNamespace(text="a", bbox=(0, 0, 10, 10)), SimpleNamespace(text="b", bbox=(0, 20, 10, 30)),
               SimpleNamespace(text="c", bbox=(0, 40, 10, 50))]
     overlay.snapshot_image = object()
+    overlay.capture_rect = (0, 0, 100, 100)
     overlay.last_ocr = SimpleNamespace(blocks=blocks, texts=["a", "b", "c"])
     overlay._ocr_line_texts = ["a", "b", "c"]
     results = overlay.results
@@ -168,7 +169,7 @@ def test_context_page_round_trip_and_test_box(qtbot, config):
     page.test_edit.setText("arXiv:2401.01234")
     assert "arXiv" in page.test_result.text() or "academic" in page.test_result.text().lower()
     page.rules.setRowCount(0)
-    page._add_rule_row({"kind": "regex-like", "pattern": "(a+)+", "domain": "ide"})
+    page._add_rule_row({"kind": "title_contains", "pattern": "(a+)+", "domain": "ide"})
     assert page.values()["web_rules"][0]["pattern"] == "(a+)+"            # plain text, never compiled
 
 

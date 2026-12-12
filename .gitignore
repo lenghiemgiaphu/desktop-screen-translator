@@ -1,0 +1,23 @@
+# User data & runtime files
+config.json
+history.json
+glossary.json
+app.log
+session.lock
+capture.png
+.env
+tm.sqlite*
+*.tmp
+*.bak1
+*.bak2
+*.bak3
+
+# Build & Python artifacts
+dist/
+build/
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+.pytest_cache/

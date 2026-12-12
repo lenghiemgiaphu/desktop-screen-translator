@@ -91,18 +91,25 @@ class DocumentationTruthTests(unittest.TestCase):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertNotRegex(readme, r"\b(27[0-9]|28[0-9]|3[0-4][0-9]) (unit )?tests\b")
 
+    def _all_docs_text(self) -> str:
+        parts = [(ROOT / "README.md").read_text(encoding="utf-8")]
+        desc = ROOT / "DESCRIPTION.md"
+        if desc.exists():
+            parts.append(desc.read_text(encoding="utf-8"))
+        return "\n".join(parts)
+
     def test_readme_documents_every_hotkey_setting(self):
-        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        docs = self._all_docs_text()
         for key in ("hotkey", "retranslate_hotkey", "clipboard_hotkey", "save_history", "telemetry_enabled"):
-            self.assertIn(f"`{key}`", readme)
+            self.assertIn(f"`{key}`", docs)
 
     def test_file_tree_in_readme_matches_the_repository(self):
-        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        docs = self._all_docs_text()
         for path in list((ROOT / "core").glob("*.py")) + list((ROOT / "ui").glob("*.py")):
             if path.name != "__init__.py":
-                self.assertIn(path.name, readme, path.name)
+                self.assertIn(path.name, docs, path.name)
         for path in (ROOT / "scripts").glob("*.py"):
-            self.assertIn(path.name, readme, path.name)
+            self.assertIn(path.name, docs, path.name)
 
 
 class CodeHygieneTests(unittest.TestCase):

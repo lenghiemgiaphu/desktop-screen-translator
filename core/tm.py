@@ -79,13 +79,17 @@ class TranslationMemory:
     def _connect(self) -> sqlite3.Connection:
         target = str(self.path) if self.path else ":memory:"
         conn = sqlite3.connect(target, check_same_thread=False, timeout=5.0)
-        if self.path:
-            conn.execute("PRAGMA journal_mode=WAL")
-            conn.execute("PRAGMA synchronous=NORMAL")
-        conn.executescript(_SCHEMA)
-        conn.execute("SELECT COUNT(*) FROM tm").fetchone()          # raises DatabaseError on a damaged file
-        conn.commit()
-        return conn
+        try:
+            if self.path:
+                conn.execute("PRAGMA journal_mode=WAL")
+                conn.execute("PRAGMA synchronous=NORMAL")
+            conn.executescript(_SCHEMA)
+            conn.execute("SELECT COUNT(*) FROM tm").fetchone()          # raises DatabaseError on a damaged file
+            conn.commit()
+            return conn
+        except Exception:
+            conn.close()
+            raise
 
     def _open(self) -> sqlite3.Connection:
         if self.path:

@@ -400,12 +400,19 @@ class TranslationMemoryTests(unittest.TestCase):
             tm = TranslationMemory(path)
             tm.learn("3 files changed", "đổi 3 tệp", "vi", "ide")
             tm.close()
-            self.assertEqual(TranslationMemory(path).lookup("9 files changed", "vi", "ide").text, "đổi 9 tệp")
+            tm2 = TranslationMemory(path)
+            try:
+                self.assertEqual(tm2.lookup("9 files changed", "vi", "ide").text, "đổi 9 tệp")
+            finally:
+                tm2.close()
             path.write_bytes(b"this is not a database" * 50)
             fresh = TranslationMemory(path)
-            self.assertTrue(fresh.recovered)
-            self.assertEqual(len(fresh), 0)
-            self.assertTrue((Path(d) / "tm.sqlite.corrupt").exists())                   # moved aside, never deleted
+            try:
+                self.assertTrue(fresh.recovered)
+                self.assertEqual(len(fresh), 0)
+                self.assertTrue((Path(d) / "tm.sqlite.corrupt").exists())                   # moved aside, never deleted
+            finally:
+                fresh.close()
 
     def test_lookup_is_fast_on_50k_rows(self):
         import time
@@ -456,16 +463,19 @@ class SensitiveTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             tm_path = Path(d) / "tm.sqlite"
             tm = TranslationMemory(tm_path)
-            tr, be = make(tm=tm)
-            tr.chain = EngineChain([Online()], use_timeout_thread=False)
-            ctx = AppContext("1password.exe", "x", "general", "1Password", sensitive=True)
-            res = tr.translate_texts(["3 files changed", "hello world"], "Vietnamese", ctx)
-            self.assertTrue(all(r.source is Source.ERROR and r.error_kind == BLOCKED_SENSITIVE for r in res))
-            self.assertIn("sensitive", res[0].error_message)
-            self.assertEqual((online["calls"], be.calls, len(tm)), (0, [], 0))            # no engine, no memory write
-            tr2, be2 = make(tm=tm)
-            tr2.translate_texts(["3 files changed"], "Vietnamese", AppContext(sensitive=True))
-            self.assertEqual((be2.calls, len(tm)), ([], 0))
+            try:
+                tr, be = make(tm=tm)
+                tr.chain = EngineChain([Online()], use_timeout_thread=False)
+                ctx = AppContext("1password.exe", "x", "general", "1Password", sensitive=True)
+                res = tr.translate_texts(["3 files changed", "hello world"], "Vietnamese", ctx)
+                self.assertTrue(all(r.source is Source.ERROR and r.error_kind == BLOCKED_SENSITIVE for r in res))
+                self.assertIn("sensitive", res[0].error_message)
+                self.assertEqual((online["calls"], be.calls, len(tm)), (0, [], 0))            # no engine, no memory write
+                tr2, be2 = make(tm=tm)
+                tr2.translate_texts(["3 files changed"], "Vietnamese", AppContext(sensitive=True))
+                self.assertEqual((be2.calls, len(tm)), ([], 0))
+            finally:
+                tm.close()
 
     def test_an_offline_engine_still_answers_in_a_sensitive_app(self):
         class Local(TranslationEngine):
