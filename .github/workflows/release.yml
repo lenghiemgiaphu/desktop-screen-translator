@@ -1,0 +1,29 @@
+# TEMPLATE (unverified: never run). Tag vX.Y.Z -> build the Windows exe -> SHA-256 -> attach to the release.
+# The build is NOT signed: Windows SmartScreen / antivirus may warn about unsigned PyInstaller executables.
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install -r requirements.txt -r requirements-dev.txt
+      - run: python -m pytest -q
+      - run: python scripts/build_exe.py
+      - run: python scripts/make_notices.py
+      - run: Get-FileHash dist/ContextualUITranslator.exe -Algorithm SHA256 | Format-List
+        shell: pwsh
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/ContextualUITranslator.exe
+            dist/SHA256SUMS.txt
+            THIRD_PARTY_NOTICES.md
