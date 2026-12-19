@@ -40,8 +40,3 @@ Reproduce every number below: `python scripts/audit_accessibility.py` (static, n
 6. Reduced motion (there is an effects setting, but its effect on vestibular comfort was not assessed).
 7. Text alternatives for the illustrations, captions for any audio (read-aloud is optional output, not a required channel).
 8. Any user testing with people who use assistive technology.
-
-## Next steps (owner)
-Run Narrator over the capture flow and the Settings dialog and note the first three problems; give the 35 unnamed inputs an
-accessible name or a buddy label; add `setTabOrder` to the dialogs; decide whether to honour Windows High Contrast. Each fix gets a test
-(the audit script can be turned into a test that fails when the unnamed-input count goes up).
