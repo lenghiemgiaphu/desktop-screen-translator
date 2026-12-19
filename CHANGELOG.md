@@ -1,6 +1,79 @@
 # Changelog
 All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Older history: `docs/CHANGES_v2.md`.
 
+## [4.0.1] - "Close the gaps honestly" (2026-12-13)
+### Fixed / hygiene
+- Runtime files (`tm.sqlite*`, `study_log.json`) and a broken 1x4 px image (`assets/Screenshot 2026-12-09 192105.png`) removed from the tree.
+  `config.data_dir()` is the repository when the app runs from source, so every store the app writes is now in `.gitignore` and in the
+  forbidden list of `tests/test_repo_hygiene.py` (which also checks that every PNG in `assets/` is a real image).
+- `CITATION.cff` version and the "README section 0" pointer corrected; `tests/test_version_consistency.py` keeps `config.APP_VERSION`,
+  `CITATION.cff` and the installer default in agreement.
+- CHANGELOG "Verification on Windows" rewritten from the owner's real `pip freeze` (PyQt5, not PySide6).
+- Export / Glossary-manager menu buttons: Qt's own `::menu-indicator` was drawn at "bottom right" (below the label, over the border).
+  It is switched off in `components_qss` and the arrow `▾` is part of the label (`ui.styles.menu_label`), so it stays on the label line
+  and follows the button's text colour in every theme. Offscreen layout test at the popup minimum width: UNVERIFIED (no Qt here).
+
+### Fixed: the 6 failing tests of the owner's Windows run (root causes)
+- **Product bug.** `TranslationMemory._connect()` left the SQLite connection open when the file was damaged, so on Windows the
+  damaged file stayed locked and the "move it aside and start empty" recovery failed with `WinError 32`. The connection is now closed
+  on failure (`test_a_failed_connect_releases_the_file_handle` fails on the old code). The second `WinError 32` test only
+  forgot to close its memory before the temp folder was removed.
+- **Test bugs** (assertions corrected, reasons in the test comments): `test_windows_backend_is_unavailable_off_windows` asserted a platform
+  fact that is false on Windows with `winrt-*` (it now tests "modules cannot be loaded -> unavailable"); the Lens payload test built a popup
+  without a capture rectangle, for which `None` is the documented answer; the Context page test used the non-existent kind `regex-like`
+  (it fell back to `host`, which correctly drops a non-hostname).
+- `test_no_user_data_or_artifacts_in_the_tree`: see hygiene above.
+
+### Changed: static typing
+- All 30 mypy errors of the owner's run addressed in the code (no blanket `type: ignore`): `FixOutcome` is a dataclass (a NamedTuple field
+  `count` shadowed `tuple.count`), `entry_tag_list()` replaces five unsafe `entry.get("tags")` patterns, `Glossary.pack_id/pack_name` declared, and so on.
+  Missing stubs: per-module `ignore_missing_imports` in `pyproject.toml` (deep_translator, thefuzz, pytesseract, uiautomation) and
+  `types-openpyxl` in requirements-dev. CI no longer passes `--ignore-missing-imports`. The "types" job stays non-blocking until the owner
+  has seen `Success: no issues found` (mypy could not be run where the fixes were made).
+
+### Research harness (Phase 3)
+- **Cluster-aware statistics.** UICT items are not independent (4.0.0: 167 items, 65 terms). `experiments/stats.py` adds a cluster bootstrap
+  (whole terms resampled), an exact term-level sign test and a sign-flip permutation test. X1's primary inference is the cluster bootstrap CI +
+  the exact term-level sign test (Holm over all comparisons); item-level McNemar / bootstrap / Wilson stay as columns marked `_SECONDARY`.
+  `n_items` and `n_terms` are in every X1 table, `x1_context.json`, `results/status.json` (new `dataset` block) and the DATASHEET. The
+  permutation p is Monte-Carlo above 16 informative terms and has a floor of 1/(reps+1): with Holm over 144 comparisons that floor made a
+  unanimous result look non-significant in `--quick` runs, which is why the exact sign test is the primary p.
+- **Contamination.** `scripts/uict_tools.py` computes `kb_overlap` (term in `database.json` / starter packs) on load; a stored value is a
+  validation error. X1 reports `seen` / `unseen` / `ambiguous_unseen` subsets and a labelled `headline` (mechanism test on unseen terms;
+  oracle-free shipped-KB on unseen terms; coverage-dependent shipped-KB on seen terms). Threats to validity added to `docs/research/QUESTIONS.md`
+  with an amendment row. Report and portfolio templates use the unseen numbers.
+- **Dataset.** 167 -> 375 draft items, 65 -> 168 distinct terms; browser 12 -> 49, academic 5 -> 39. All `draft_ai`, none checked against
+  documentation (`source.checked_against_documentation = false` on every item). Earlier ids unchanged.
+- **Study analysis.** Per-participant success rates and a paired per-participant test (the pooled rate is labelled descriptive), an
+  order-counterbalancing report (needs the optional `order` column) and a task/condition balance check; `study/PROTOCOL.md` explains the alternation.
+
+### Tooling (Phase 4)
+- **Real-screenshot OCR set (X3).** `scripts/annotate_screens.py` (CLI, no OCR pre-fill on purpose), `scripts/screens_tools.py` (consistency checker, deterministic dev/test split from the image id,
+  `freeze` records a SHA-256 of the test split in `data/screens/FROZEN_TEST_SPLIT.json`, `check` then fails on any change), `experiments/x3_ocr.py` (CER / WER micro-averaged per category,
+  latency, raw-vs-adaptive Tesseract bootstrap; every installed backend; **NOT RUN** when there is no screenshot, when the test split is not frozen or the set is inconsistent). `docs/research/SCREENSHOT_PROTOCOL.md`
+  (referenced since 4.0.0 but missing) written. No real screenshot exists: X3 has tooling and no result.
+- **`python main.py --demo`**: the flow offline on four bundled SYNTHETIC images (`assets/demo/`, made by `scripts/make_demo_images.py`), glossary + memory only, the online backend refuses; says whether it used an OCR
+  backend or the images' known text. A test blocks sockets to prove it. (Source runs only: the packaged `.exe` is a windowed app.)
+- **`scripts/make_screenshots.py`** renders the real widgets offscreen into `assets/generated/` with a `MANIFEST.json`; it never overwrites the Windows captures in `assets/`. Rendering is UNVERIFIED (no Qt here).
+- **Reproducibility.** `docs/REPRODUCIBILITY.md` has the exact `pip-compile --generate-hashes` and `make_notices.py` steps for a clean venv; `requirements.lock` was **not** generated (no network); `tests/test_lockfile.py` validates it once it exists.
+- **Property and fuzz tests.** `tests/test_properties.py` (placeholder round-trip, translation-memory key stability, glossary index == full scan; seeded stdlib driver plus a hypothesis wrapper when installed; mutation-checked)
+  and `tests/test_importer_fuzz.py` (CSV, Anki text, TMX/TBX, JSON, XLSX, packs, backups: only a `ValueError` with a message may escape). **Product bugs found and fixed:** `csv.Error` and
+  `RecursionError` (nested JSON, `core/jsonsafe.py`) escaped the importers, a damaged `.xlsx` raised `BadZipFile`, `parse_pack` let a plain `ValueError` bypass the dialog's `PackError`.
+- **CI.** Informational jobs `coverage` (prints the measured report), `security` (bandit, pip-audit), `sbom` (CycloneDX); `mypy core` without the global `--ignore-missing-imports`; `tests/test_ci_config.py`. The command lines of the new tools were
+  not run (UNVERIFIED). No coverage number has been measured.
+- **`docs/ACCESSIBILITY.md`** from `scripts/audit_accessibility.py` (static): measured items and an explicit list of what was not tested; `tests/test_accessibility_doc.py` keeps the numbers honest. 35 inputs have no accessible name,
+  no `setTabOrder`, the app ignores Windows High Contrast.
+
+### Product (Phase 5, nothing else was built)
+- **Hover translate** translates the OCR block under the cursor (smallest box on overlap, nearest within 12 px, else nothing) instead of the longest line; uses cheap engines only by default (never DeepL / Azure);
+  the LLM only with the new setting "AI hover" and at most `hover_llm_per_minute` (default 6) per rolling minute; `translate_texts(engines=...)` can only narrow the profile filter. Logic and tests in `core/hover.py`; Qt wiring UNVERIFIED.
+- **Vietnamese UI complete** for the popup toolbar and the older dialogs: 122 new key pairs in `core/i18n.py`, `popup.glossary` and `set.glossary` were untranslated, `tr(key, /, **values)` no longer breaks on a `{key}` placeholder,
+  tests for key parity, placeholders, untranslated strings and hard-coded literals. Layout at the minimum popup width in both languages: test written, UNVERIFIED.
+- Not built, as instructed: Watch mode, Explain, CJK reading, Vision, Compare.
+
+### Verification (4.0.1, sandbox only)
+Python 3.12.3 on Linux, stdlib `unittest`: **1124 tests OK, 6 skipped** (pypinyin x2, PyQt5 x2, lock file x2) from 964 at the start. Not run: `pytest`, `tests/ui`, golden images, `ruff`, `mypy`, hypothesis, any Windows step. See `docs/V4_GATE_REPORT.md` for the tick-list.
+
 ## [4.0.0] - "Evidence-grade release" (partial: see Not done; Windows behaviour unverified)
 ### Added (release engineering)
 - `--version` flag, `CHANGELOG.md`, CONTRIBUTING, CODE_OF_CONDUCT (placeholder), issue / PR templates, `release.yml` (template, never run), Dockerfile (never run), `scripts/reproduce.*`, CITATION.cff, pre-commit config, CI job `research`.
@@ -17,7 +90,32 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 ### Not done
 - Track P1-P6 (watch mode, explain, CJK reading, hover precision, vision, compare); X3-X5; Windows verification; the PySide6 option.
 
-### Verification on Windows (Python 3.14.6, PySide6 6.12.0)
-- `python -m pytest`: 1088 passed, 6 failed, 3 skipped (sau khi dọn file rác còn 5 failed)
-- `python -m ruff check .`: All checks passed (0 errors)
-- `python -m mypy core/`: 30 errors in 18 files (checked 65 source files; 6 missing library stubs, 24 type annotations/None checks)
+### Verification on Windows
+- **Environment:** Windows, Python 3.14.6, clean `.venv` installed from `requirements.lock` + `requirements-dev.lock` (plus `openpyxl`).
+- **Tests:** `1259 passed, 4 skipped, 0 failed` (`1121 passed, 4 skipped` non-UI; `138 passed` under `tests/ui`, including `16/16` golden tests after regenerating `glossary_*.png`).
+  - *Note:* Run with `-p no:hypothesispytest`, `OPENBLAS_NUM_THREADS=1`, and `QT_QPA_FONTDIR=C:\Windows\Fonts` due to Windows Application Control blocking native `.pyd` wheels (`hypothesis._native`, compiled `mypy`), tight virtual-memory commit limit, and PyQt5 `offscreen` font lookup.
+- **Coverage:** `92%` overall (`8043` statements, `2688` branches).
+- **Lint & Types:** `ruff check .` passed with 0 errors; `mypy core` (`--no-binary mypy`) reported `Success: no issues found in 68 source files`.
+- **Offline demo & screenshots:** `python main.py --demo` succeeded using `OCR: tesseract`; `python scripts/make_screenshots.py` generated all 6 screenshots cleanly.
+- **Extras caveat:** `rapidocr-onnxruntime<2,>=1.3` does not publish wheels for Python 3.14 (`<3.13` required), so `THIRD_PARTY_NOTICES.md` still flags optional extras not installed in this Python 3.14 venv.
+
+| Item | Value (as reported) |
+| :-- | :-- |
+| Python | 3.14.6, the **global** interpreter (`...\Programs\Python\Python314\Lib\site-packages`), not a clean venv: about 250 packages, many unrelated to this project (streamlit, torch, langchain, ...) |
+| Qt binding used | **PyQt5 5.15.11** (PyQt5-Qt5 5.15.2, PyQt5_sip 12.19.0); `pytest.ini` pins `qt_api = pyqt5`. PySide6 6.12.0 is *also installed* in that interpreter but the code does not import it. The earlier heading "PySide6 6.12.0" was wrong |
+| Test tools | pytest 8.4.2, pytest-qt 4.5.0, ruff 0.17.4, mypy 1.20.2 |
+| Libraries present | rapidfuzz 3.14.6, thefuzz 0.22.1, pytesseract 0.3.13, deep-translator 1.11.4, pypinyin 0.55.0, openpyxl 3.1.5, Pillow 12.3.0, numpy 2.5.4, winrt-* 3.2.1 (Windows OCR available) |
+| Libraries absent (optional paths never exercised) | keyring, argostranslate, rapidocr-onnxruntime, hypothesis, coverage |
+
+| Tool | Result |
+| :-- | :-- |
+| `python -m pytest -q -rf --tb=long` | **1088 passed, 6 failed, 3 skipped**, 29 warnings, 117.95 s |
+| `python -m ruff check .` | All checks passed (the rule set is deliberately narrow: `E9,F63,F7,F82`) |
+| `python -m mypy core/` | **30 errors in 18 files** (65 source files): 6 missing stubs / modules, 24 annotation or `None` issues |
+
+The 6 failures: `test_windows_backend_is_unavailable_off_windows` (asserts "unavailable" but the test runs on Windows with `winrt-*`
+installed), `test_no_user_data_or_artifacts_in_the_tree` (app.log, config.json, history.json, session.lock found in the checkout),
+`test_persistence_and_corruption_recovery` and `test_a_sensitive_match_writes_nothing_and_calls_no_online_engine` (WinError 32: an
+SQLite file is still open when the temporary folder is deleted), `test_lens_payload_pairs_results_with_blocks_after_empty_results_are_dropped`
+(`lens_payload()` returned `None`) and `test_context_page_round_trip_and_test_box` (`values()["web_rules"]` empty after adding a row).
+An earlier hand-written note in this file (1089 passed / 5 failed, ruff "2 failed") does not match the output pasted for this release and is replaced.

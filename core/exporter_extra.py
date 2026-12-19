@@ -13,7 +13,8 @@ import tempfile
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Tuple
 
-from .glossary import entry_pair, entry_pinyin, parse_contexts
+from . import jsonsafe
+from .glossary import entry_pair, entry_pinyin, entry_tag_list, parse_contexts
 from .sync import merge_snapshots
 
 BACKUP_FORMAT = "contextual-ui-translator/glossary"
@@ -45,7 +46,7 @@ def export_full_json(snapshot: Snapshot, path, app_version: str = "") -> int:
 def load_full_json(path) -> Snapshot:
     """The entries of a full backup, or of a plain ``{id: entry}`` file. Raises ``ValueError`` on anything else."""
     try:
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        data = jsonsafe.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise ValueError(f"cannot read the backup: {type(exc).__name__}")
     if isinstance(data, dict) and data.get("format") == BACKUP_FORMAT:
@@ -82,7 +83,7 @@ def apkg_notes(entries: Iterable[Tuple[str, dict]], target: Optional[str] = None
         src, src_text, tgt, tgt_text = entry_pair(entry, prefer_target=target)
         if not (src and tgt and src_text and tgt_text):
             continue
-        tags = [str(t).replace(" ", "_") for t in (entry.get("tags") if isinstance(entry.get("tags"), list) else [])]
+        tags = [str(t).replace(" ", "_") for t in entry_tag_list(entry)]
         tags += [c for c in sorted(parse_contexts(entry.get("context")))]
         notes.append({"id": eid, "front": src_text, "back": tgt_text, "pinyin": entry_pinyin(entry), "tags": tags})
     return notes

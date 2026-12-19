@@ -96,10 +96,18 @@ def build_registry(results: Path, study_results: Path, input_roots: Dict[str, Pa
         "x1.n_items": lambda: str(x1()["n_items"]),
         "x1.coverage_shipped_db_vi": lambda: pct(x1()["shipped_kb_coverage_vi_full_context"]["shipped_db"]),
         "x1.coverage_shipped_db_packs_vi": lambda: pct(x1()["shipped_kb_coverage_vi_full_context"]["shipped_db_packs"]),
-        "x1.oracle_ambiguous_acc_none_vi": lambda: pct(x1_cond(kb="oracle", context="none", lang="vi", subset="ambiguous")["accuracy_unanswered_wrong"]),
-        "x1.oracle_ambiguous_acc_full_vi": lambda: pct(x1_cond(kb="oracle", context="full", lang="vi", subset="ambiguous")["accuracy_unanswered_wrong"]),
-        "x1.oracle_ambiguous_holm_p_vi": lambda: x1_comp(kb="oracle", lang="vi", subset="ambiguous", A="none", B="full")["holm_p"],
-        "x1.shipped_packs_ambiguous_diff_vi": lambda: pct(x1_comp(kb="shipped_db_packs", lang="vi", subset="ambiguous", A="none", B="full")["diff_B_minus_A"]),
+        "x1.n_terms": lambda: str(x1()["n_terms"]),
+        "x1.n_unseen_items": lambda: str(x1()["kb_overlap"]["unseen"]["n_items"]),
+        "x1.n_unseen_terms": lambda: str(x1()["kb_overlap"]["unseen"]["n_terms"]),
+        # primary: mechanism test (oracle KB) on terms that are NOT in the shipped KBs, cluster-aware statistics
+        "x1.oracle_ambiguous_unseen_n_terms_vi": lambda: str(x1_cond(kb="oracle", context="full", lang="vi", subset="ambiguous_unseen")["n_terms"]),
+        "x1.oracle_ambiguous_unseen_acc_none_vi": lambda: pct(x1_cond(kb="oracle", context="none", lang="vi", subset="ambiguous_unseen")["accuracy_unanswered_wrong"]),
+        "x1.oracle_ambiguous_unseen_acc_full_vi": lambda: pct(x1_cond(kb="oracle", context="full", lang="vi", subset="ambiguous_unseen")["accuracy_unanswered_wrong"]),
+        "x1.oracle_ambiguous_unseen_holm_p_vi": lambda: x1_comp(kb="oracle", lang="vi", subset="ambiguous_unseen", A="none", B="full")["holm_p"],
+        # oracle-free: what the shipped glossary can do on terms it does not contain
+        "x1.shipped_packs_unseen_coverage_vi": lambda: pct(x1_cond(kb="shipped_db_packs", context="full", lang="vi", subset="unseen")["coverage"]),
+        # coverage-dependent and contaminated: terms that ARE in the shipped glossary
+        "x1.shipped_packs_seen_diff_vi": lambda: pct(x1_comp(kb="shipped_db_packs", lang="vi", subset="seen", A="none", B="full")["diff_B_minus_A"]),
         "x2.templated_reduction_vs_cache_vi": lambda: pct(x2_row(stream="templated", lang="vi")["reduction_vs_cache_only"]),
         "x2.templated_agreement_vi": lambda: pct(x2_row(stream="templated", lang="vi")["agreement_cache_plus_tm"]),
         "x2.templated_wrong_reuse_rate_vi": lambda: pct(x2_row(stream="templated", lang="vi")["wrong_reuse_rate"]),

@@ -7,7 +7,7 @@ import pytest
 
 pytest.importorskip("PyQt5.QtWidgets")
 
-from PyQt5.QtCore import QPoint  # noqa: E402
+from PyQt5.QtCore import QPoint, QRect  # noqa: E402
 from PyQt5.QtWidgets import QApplication, QFileDialog, QLineEdit, QMessageBox  # noqa: E402
 
 from core import packs as pk  # noqa: E402
@@ -133,11 +133,13 @@ def test_history_marks_selected_text_popups(qtbot, services):
 
 
 def test_lens_payload_pairs_results_with_blocks_after_empty_results_are_dropped(qtbot, services):
-    overlay = make(qtbot, services, texts=["hello world"])
+    # The Lens needs the screen rectangle of the capture: a popup built without one (clipboard / history) has no
+    # payload by design (see test_lens_payload_is_none_without_a_capture_rect). The first version of this test
+    # forgot the rectangle and could only ever see None.
+    overlay = make(qtbot, services, texts=["hello world"], rect=QRect(0, 0, 200, 100))
     blocks = [SimpleNamespace(text="a", bbox=(0, 0, 10, 10)), SimpleNamespace(text="b", bbox=(0, 20, 10, 30)),
               SimpleNamespace(text="c", bbox=(0, 40, 10, 50))]
     overlay.snapshot_image = object()
-    overlay.capture_rect = (0, 0, 100, 100)
     overlay.last_ocr = SimpleNamespace(blocks=blocks, texts=["a", "b", "c"])
     overlay._ocr_line_texts = ["a", "b", "c"]
     results = overlay.results
@@ -152,6 +154,13 @@ def test_lens_payload_pairs_results_with_blocks_after_empty_results_are_dropped(
     assert [t for _bbox, t in pairs] == ["A", "C"]
     assert [b for b, _t in pairs] == [(0, 0, 10, 10), (0, 40, 10, 50)]
     assert results is not overlay.results
+
+
+def test_lens_payload_is_none_without_a_capture_rect(qtbot, services):
+    overlay = make(qtbot, services, texts=["hello world"])                  # clipboard-like session: rect is None
+    overlay.last_ocr = SimpleNamespace(blocks=[SimpleNamespace(text="a", bbox=(0, 0, 10, 10))], texts=["a"])
+    assert overlay.capture_rect is None
+    assert overlay.lens_payload() is None
 
 
 # ---------------------------------------------------------------------------------------- settings
@@ -169,8 +178,14 @@ def test_context_page_round_trip_and_test_box(qtbot, config):
     page.test_edit.setText("arXiv:2401.01234")
     assert "arXiv" in page.test_result.text() or "academic" in page.test_result.text().lower()
     page.rules.setRowCount(0)
+    # "regex-like" is not a kind: the combo box fell back to "host", and a host rule is reduced to a hostname,
+    # which empties "(a+)+" so the row was (correctly) dropped. The intent - a regex-looking *title* pattern is stored
+    # as plain text and never compiled - is tested with a real kind.
     page._add_rule_row({"kind": "title_contains", "pattern": "(a+)+", "domain": "ide"})
-    assert page.values()["web_rules"][0]["pattern"] == "(a+)+"            # plain text, never compiled
+    assert page.values()["web_rules"][0] == {"kind": "title_contains", "pattern": "(a+)+", "domain": "ide"}
+    page.rules.setRowCount(0)
+    page._add_rule_row({"kind": "host", "pattern": "(a+)+", "domain": "ide"})
+    assert page.values()["web_rules"] == []                                # not a hostname: dropped, never compiled
 
 
 def test_sensitive_lists_are_editable(qtbot, config):

@@ -1,0 +1,47 @@
+{
+  "rendered_by": "scripts/make_screenshots.py",
+  "date": "2026-12-18",
+  "qt": "5.15.2",
+  "qpa_platform": "offscreen",
+  "os": "Windows-11-10.0.26300-SP0",
+  "python": "3.14.6",
+  "note": "offscreen renders of the real widgets with demo input; NOT Windows desktop captures",
+  "shots": [
+    {
+      "file": "overlay-academic_light.png",
+      "widget": "MultiLineOverlay",
+      "width": 460,
+      "height": 560
+    },
+    {
+      "file": "overlay-studio_dark.png",
+      "widget": "MultiLineOverlay",
+      "width": 460,
+      "height": 560
+    },
+    {
+      "file": "overlay-midnight_glass.png",
+      "widget": "MultiLineOverlay",
+      "width": 460,
+      "height": 560
+    },
+    {
+      "file": "overlay-sepia_paper.png",
+      "widget": "MultiLineOverlay",
+      "width": 460,
+      "height": 560
+    },
+    {
+      "file": "glossary-manager.png",
+      "widget": "GlossaryManagerWindow",
+      "width": 900,
+      "height": 600
+    },
+    {
+      "file": "study-mode.png",
+      "widget": "StudyWindow",
+      "width": 520,
+      "height": 520
+    }
+  ]
+}

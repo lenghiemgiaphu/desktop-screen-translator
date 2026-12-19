@@ -262,6 +262,24 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class MenuButtonStyleTests(unittest.TestCase):
+    """Export / Re-scan: Qt's own ::menu-indicator sat below the label (bottom right of the padding box)."""
+
+    def test_native_menu_indicator_is_switched_off_in_every_theme(self):
+        for theme in THEMES:
+            qss = styles.components_qss(theme)
+            self.assertRegex(qss, r"QPushButton::menu-indicator \{ image: none; width: 0px; height: 0px; \}", theme)
+
+    def test_menu_label_keeps_the_arrow_on_the_same_line(self):
+        label = styles.menu_label("Export")
+        self.assertEqual(label, "Export \u25be")
+        self.assertNotIn("\n", label)
+        self.assertTrue(label.startswith("Export"))
+
+    def test_arrow_glyph_has_no_hard_coded_colour(self):
+        self.assertNotRegex(Path(styles.__file__).read_text(encoding="utf-8").split("MENU_ARROW")[1][:200], r"#[0-9a-fA-F]{6}")
+
+
 class V3ThemeTests(unittest.TestCase):
     """Midnight Glass, Sepia Paper, System, accent derivation, design tokens and component styles."""
 

@@ -31,9 +31,10 @@ WEB_PROFILES = {
     "office": ("chrome.exe", "Untitled document - Google Docs - Google Chrome", "docs.google.com", "Google Docs in Chrome"),
     "design": ("chrome.exe", "Design file - Figma - Google Chrome", "figma.com", "Figma in Chrome"),
 }
-WEB_TERMS = {"ide": {"Branch", "Merge", "Pull", "Clone", "Stash", "Stage", "Patch", "Master", "Block", "Filter"},
-             "office": {"Page", "Table", "Template", "Share", "Field", "Group"},
-             "design": {"Frame", "Layer", "Group", "Mask", "Instance", "Pen", "Guide"}}
+WEB_TERMS = {"ide": {"Branch", "Merge", "Pull", "Clone", "Stash", "Stage", "Patch", "Master", "Block", "Filter",
+                     "Issue", "Comment", "Version", "Sync"},
+             "office": {"Page", "Table", "Template", "Share", "Field", "Group", "Review", "Comment", "Draft", "Style"},
+             "design": {"Frame", "Layer", "Group", "Mask", "Instance", "Pen", "Guide", "Constraint", "Prototype", "Fill"}}
 
 TABLE = """
 Branch|ide:Nhánh:分支:git branch picker in the status bar;office:Chi nhánh:分公司:company directory form field
@@ -101,6 +102,111 @@ Merge Cells|office:Gộp ô:合并单元格:table tools layout
 Source Control|ide:Quản lý nguồn:源代码管理:side bar view
 Incognito window|browser:Cửa sổ ẩn danh:无痕窗口:browser menu
 Downloads|browser:Tải xuống:下载:browser menu
+# ---- 4.0.1: added to balance the domains (browser, academic) and raise the number of distinct terms. Appended at the END so
+# the ids of the 167 earlier items do not change. Every row is still a draft_ai guess: nothing here was checked.
+Cookie|browser:Cookie:Cookie:site data and cookies settings;gaming:Bánh quy:饼干:cookie item in a cooking game
+Sync|browser:Đồng bộ hóa:同步:Chrome sync settings;ide:Đồng bộ hóa:同步:sync changes button in the status bar
+Window|browser:Cửa sổ:窗口:new window menu item;office:Cửa sổ:窗口:View tab window group;ide:Cửa sổ:窗口:Window menu
+Cast|browser:Truyền:投放:cast tab to a device;gaming:Dàn diễn viên:演员表:credits screen
+Zoom|browser:Thu phóng:缩放:page zoom control;design:Thu phóng:缩放:Zoom tool;gaming:Ngắm bắn:开镜:scope key binding
+Home|browser:Trang chủ:主页:Home button setting;office:Trang chủ:开始:Home tab
+Permissions|browser:Quyền:权限:site permissions;ide:Quyền:权限:file permissions in the explorer
+Feed|browser:Nguồn cấp dữ liệu:订阅源:RSS feed reader page;gaming:Cho ăn:喂食:pet feeding button
+Crash|browser:Sự cố:崩溃:tab crashed page;gaming:Sập game:闪退:crash report dialog
+Compatibility|browser:Tương thích:兼容性:compatibility view setting;office:Tương thích:兼容性:Compatibility Mode banner
+Snippet|ide:Đoạn mã mẫu:代码片段:user snippets;browser:Đoạn trích:摘要:search result snippet
+Breakpoint|ide:Điểm ngắt:断点:breakpoints view;browser:Điểm ngắt:断点:DevTools Sources breakpoints
+Header|office:Đầu trang:页眉:Insert header;browser:Tiêu đề:标头:DevTools request headers
+Theme|office:Giao diện:主题:Design tab themes;ide:Giao diện màu:颜色主题:color theme picker;browser:Chủ đề:主题:browser theme
+Hyperlink|office:Siêu kết nối:超链接:Insert hyperlink;browser:Liên kết:链接:copy link address
+Volume|academic:Tập:卷:journal volume;browser:Âm lượng:音量:media volume control;gaming:Âm lượng:音量:audio settings
+Submit|academic:Nộp bài:提交:submit manuscript;browser:Gửi:提交:submit form button
+Autofill|browser:Tự động điền:自动填充:autofill settings
+Passwords|browser:Mật khẩu:密码:password manager page
+Languages|browser:Ngôn ngữ:语言:browser language settings;office:Ngôn ngữ:语言:Review tab language
+Appearance|browser:Giao diện:外观:appearance settings;ide:Giao diện:外观:Appearance menu
+Privacy|browser:Quyền riêng tư:隐私:privacy and security;office:Quyền riêng tư:隐私:privacy options
+Network|browser:Mạng:网络:DevTools Network panel;gaming:Mạng:网络:network error message
+Reload|browser:Tải lại:重新加载:reload this page;ide:Tải lại:重新加载:Reload Window command
+Back|browser:Quay lại:后退:Back button;gaming:Lùi:后退:move backward key
+Forward|browser:Tiến:前进:Forward button;gaming:Tiến:前进:move forward key
+Stop|browser:Dừng:停止:stop loading this page;ide:Dừng:停止:stop debugging
+Pin|browser:Ghim:固定:pin tab;office:Ghim:固定:pin to recent files;ide:Ghim:固定:pin editor tab
+Mute|browser:Tắt tiếng:静音:mute site;gaming:Tắt tiếng:静音:mute voice chat
+Certificates|browser:Chứng chỉ:证书:manage HTTPS certificates
+Channel|gaming:Kênh:频道:server channel list;browser:Kênh:频道:video channel page
+Voice|gaming:Giọng nói:语音:voice chat settings;browser:Giọng nói:语音:speech settings
+Server|gaming:Máy chủ:服务器:server select;ide:Máy chủ:服务器:language server;browser:Máy chủ:服务器:proxy server settings
+Refresh|browser:Làm mới:刷新:refresh the page;gaming:Làm mới:刷新:refresh the shop;ide:Làm mới:刷新:refresh explorer
+Discussion|academic:Thảo luận:讨论:discussion section of a paper;browser:Thảo luận:讨论:forum discussion page
+Keywords|academic:Từ khóa:关键词:paper keywords;browser:Từ khóa:关键词:search keywords field
+Margin|office:Lề:页边距:Page Layout margins;browser:Lề:外边距:DevTools box model margin
+Journal|academic:Tạp chí:期刊:journal list;gaming:Nhật ký:日志:quest journal
+Issue|academic:Số:期:journal issue;ide:Vấn đề:议题:GitHub issues tab
+Paper|academic:Bài báo:论文:search results paper;office:Giấy:纸张:paper size setting
+Review|academic:Phản biện:评审:peer review status;office:Xem lại:审阅:Review tab;gaming:Đánh giá:评价:store review
+Title|academic:Tiêu đề:标题:paper title;gaming:Danh hiệu:称号:player title;office:Tiêu đề:标题:Title style
+Author|academic:Tác giả:作者:author list;office:Tác giả:作者:Author document property
+Proceedings|academic:Kỷ yếu:会议论文集:conference proceedings
+Section|academic:Mục:章节:paper section;office:Phần:分节符:section break
+Chapter|academic:Chương:章:book chapter;gaming:Chương:章节:story chapter
+Bibliography|academic:Thư mục tham khảo:参考文献:bibliography list;office:Thư mục:书目:Insert bibliography
+Preprint|academic:Bản in trước:预印本:preprint server
+Cited by|academic:Được trích dẫn bởi:被引用次数:scholar results
+Model|academic:Mô hình:模型:machine learning model;design:Mô hình:模型:3D model;gaming:Mô hình nhân vật:模型:character model viewer
+Dataset|academic:Tập dữ liệu:数据集:dataset download
+Training|academic:Huấn luyện:训练:model training curve;gaming:Luyện tập:训练:training mode
+Loss|academic:Hàm mất mát:损失:training loss plot;gaming:Thua:失败:match loss screen
+Sample|academic:Mẫu:样本:sample size;design:Lấy mẫu:取样:sample colour eyedropper
+Variable|academic:Biến:变量:statistical variable;ide:Biến:变量:variables panel
+Function|academic:Hàm:函数:plot of a function;office:Hàm:函数:Insert function;ide:Hàm:函数:function in the outline
+Axis|academic:Trục:轴:plot axis;office:Trục:坐标轴:chart axis
+Legend|academic:Chú giải:图例:figure legend;gaming:Huyền thoại:传奇:legend rank
+Cite|academic:Trích dẫn:引用:Cite button;office:Trích dẫn:引文:Insert citation
+Equation|office:Phương trình:公式:Insert equation;academic:Phương trình:方程:equation numbering
+Rank|gaming:Hạng:段位:ranked ladder;academic:Xếp hạng:排名:journal ranking
+Draft|office:Bản nháp:草稿:drafts folder;academic:Bản thảo:草稿:draft submission
+Version|academic:Phiên bản:版本:arXiv versions;office:Phiên bản:版本:version history;ide:Phiên bản:版本:version control
+Corpus|academic:Ngữ liệu:语料库:text corpus
+Related articles|academic:Bài viết liên quan:相关文章:scholar results
+Conclusion|academic:Kết luận:结论:paper section
+Supplementary|academic:Tài liệu bổ sung:补充材料:supplementary material
+Workspace|ide:Không gian làm việc:工作区:Workspace menu;design:Không gian làm việc:工作区:Photoshop workspace menu
+Terminal|ide:Terminal:终端:integrated terminal
+Outline|ide:Dàn ý:大纲:Outline view;office:Dàn bài:大纲:Outline view tab;design:Đường viền:轮廓:outline stroke
+Selection|ide:Vùng chọn:选择:Selection menu;design:Vùng chọn:选区:selection tool
+Wrap|office:Ngắt dòng:环绕:text wrapping;ide:Ngắt dòng:自动换行:word wrap
+Columns|office:Cột:分栏:Layout columns;ide:Cột:列:database columns
+Row|office:Hàng:行:table row;ide:Hàng:行:database rows
+Range|office:Phạm vi:范围:cell range;gaming:Tầm đánh:射程:attack range
+Sheet|office:Trang tính:工作表:worksheet tab;gaming:Bảng nhân vật:角色面板:character sheet
+Notebook|office:Sổ tay:笔记本:OneNote notebook;ide:Notebook:笔记本:Jupyter notebook
+Comment|office:Nhận xét:批注:Review tab comments;ide:Chú thích:注释:comment out lines
+Style|office:Kiểu:样式:styles gallery;design:Kiểu:样式:text styles
+Transition|office:Chuyển tiếp:切换:Transitions tab;ide:Chuyển tiếp:过渡:CSS transition property
+Slide|office:Trang chiếu:幻灯片:PowerPoint slide;gaming:Trượt:滑铲:slide key binding
+Constraint|design:Ràng buộc:约束:Figma constraints;ide:Ràng buộc:约束:database constraint
+Prototype|design:Nguyên mẫu:原型:Prototype tab;ide:Nguyên mẫu:原型:JavaScript prototype
+Fill|design:Tô màu:填充:Fill colour;office:Tô màu:填充:Shape Fill
+Crop|design:Cắt:裁剪:Crop tool;office:Cắt:裁剪:Crop picture
+Rotate|design:Xoay:旋转:Rotate tool;gaming:Xoay:旋转:rotate camera
+Align|design:Căn chỉnh:对齐:Align left;office:Căn chỉnh:对齐:Align text
+Canvas|design:Khung vẽ:画布:Canvas Size;ide:Canvas:画布:HTML canvas element
+Artboard|design:Bảng vẽ:画板:Illustrator artboards
+Stroke|design:Nét viền:描边:Stroke setting
+Quality|gaming:Chất lượng:画质:graphics quality;design:Chất lượng:质量:JPEG export quality
+Resolution|gaming:Độ phân giải:分辨率:video settings;design:Độ phân giải:分辨率:Image Size dialog
+Map|gaming:Bản đồ:地图:world map;ide:Ánh xạ:映射:map function
+Match|gaming:Trận đấu:比赛:match history;ide:Khớp:匹配:search match count
+Target|gaming:Mục tiêu:目标:lock target;ide:Mục tiêu:目标:build target
+Boss|gaming:Trùm:首领:boss fight tracker
+Lobby|gaming:Sảnh chờ:大厅:multiplayer lobby
+Cooldown|gaming:Thời gian hồi chiêu:冷却时间:skill cooldown
+Buff|gaming:Hiệu ứng tăng cường:增益:status buff
+Guild|gaming:Bang hội:公会:guild menu
+Season|gaming:Mùa:赛季:battle pass season
+Equipment|gaming:Trang bị:装备:equipment slots
+Mission|gaming:Nhiệm vụ:任务:mission select
 """
 
 
@@ -109,6 +215,8 @@ def build():
     n = 0
     senses_by_term = {}
     for line in TABLE.strip().splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):       # comments inside TABLE are allowed
+            continue
         term, senses = line.split("|", 1)
         parsed = []
         for s in senses.split(";"):
@@ -137,8 +245,9 @@ def build():
                     "process": proc, "window_title": title, "host": host, "app": app, "cue": cue,
                     "ambiguity_type": kind,
                     "gold": {"vi": [vi], "zh-CN": [zh]},
-                    "source": {"type": "ai_draft_general_knowledge", "verified": False,
-                               "note": "term believed to occur in the named application; not checked against a current release"},
+                    "source": {"type": "ai_draft_general_knowledge", "verified": False, "checked_against_documentation": False,
+                               "note": "term believed to occur in the named application; NOT checked against the application's "
+                                       "documentation or a current release (drafted without network access)"},
                     "annotators": ["ai_draft_1"], "status": "draft_ai",
                 })
     return items

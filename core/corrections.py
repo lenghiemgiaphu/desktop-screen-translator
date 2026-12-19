@@ -25,8 +25,10 @@ import tempfile
 import threading
 import time
 from pathlib import Path
-from typing import Callable, Dict, List, NamedTuple, Optional, Tuple
+from dataclasses import dataclass
+from typing import Callable, Dict, List, Optional, Tuple
 
+from . import jsonsafe
 from .text_utils import collapse_ws, nfkc
 
 log = logging.getLogger(__name__)
@@ -48,7 +50,9 @@ def _key(source: str, domain: str, lang: str) -> str:
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()
 
 
-class FixOutcome(NamedTuple):
+@dataclass(frozen=True)
+class FixOutcome:
+    # A NamedTuple cannot have a field called "count": it shadows tuple.count (mypy: assignment).
     action: str        # "counted" (first time / a different correction) | "suggest" (second time) | "never" | "ignored"
     count: int
 
@@ -69,7 +73,7 @@ class Corrections:
         if not self.path or not self.path.exists():
             return
         try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
+            data = jsonsafe.loads(self.path.read_text(encoding="utf-8"))
             if not isinstance(data, dict):
                 raise ValueError("not an object")
             records = data.get("records", {})

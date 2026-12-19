@@ -1,5 +1,7 @@
 """OCR backend layer: selection plans, fallback on empty / weak results, parsers, graceful absence."""
+import sys
 import unittest
+from unittest import mock
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -170,9 +172,26 @@ class AbsentBackendTests(unittest.TestCase):
         self.assertEqual(result.backend, "onnx")
         self.assertEqual(result.blocks[0].bbox[0], 5)
 
-    def test_windows_backend_is_unavailable_off_windows(self):
-        backend = WindowsOcrBackend()
+    def test_windows_backend_is_unavailable_when_the_winrt_modules_cannot_be_loaded(self):
+        # The old test asserted "unavailable" for WindowsOcrBackend() itself, which is only true off Windows: on a
+        # Windows machine with winrt-* installed (the owner's) the backend is rightly available. What must hold on
+        # every platform is: no modules -> unavailable, and recognise() refuses with a clear error.
+        with mock.patch("core.ocr.windows_ocr._load_modules", return_value=None):
+            backend = WindowsOcrBackend()
         self.assertFalse(backend.is_available())
+        with self.assertRaises(RuntimeError):
+            backend.recognize(IMG)
+
+    @unittest.skipIf(sys.platform.startswith("win"), "the platform guard is only observable off Windows")
+    def test_winrt_modules_are_never_loaded_off_windows(self):
+        from core.ocr.windows_ocr import _load_modules
+        self.assertIsNone(_load_modules())
+        self.assertFalse(WindowsOcrBackend().is_available())
+
+    def test_the_platform_guard_returns_none_for_a_non_windows_platform(self):
+        from core.ocr.windows_ocr import _load_modules
+        with mock.patch("core.ocr.windows_ocr.sys.platform", "linux"):
+            self.assertIsNone(_load_modules())
 
     def test_windows_backend_with_fake_winrt_modules(self):
         class Lang:

@@ -1,23 +1,67 @@
-# User data & runtime files
+# Generated at runtime (user data: never commit)
+# Everything the app writes into its data directory. Running from source makes that directory the repo
+# (config.data_dir() -> BASE_DIR), so every store is listed here AND in tests/test_repo_hygiene.py.
 config.json
 history.json
 glossary.json
-app.log
+corrections.json
+study_log.json
+glossary.sync-base.json
 session.lock
-capture.png
-.env
-tm.sqlite*
+capture*.png
+app.log
+app.log.*
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
+*.corrupt
 *.tmp
+/backups/
+/packs/
+# real screenshots may show private content: the owner decides whether to publish them
+/data/screens/images/
+.env
+.env.*
+
+# Build output
+dist/
+build/
+vendor/
+*.egg-info/
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Rolling backups written by the JSON stores
 *.bak1
 *.bak2
 *.bak3
+study/data/
+study/results/*
+!study/results/.gitkeep
+results/*
+!results/README.md
+!results/.gitkeep
 
-# Build & Python artifacts
-dist/
-build/
-__pycache__/
-*.pyc
-*.pyo
-.venv/
-venv/
-.pytest_cache/
+# Runtime user data
+config.json
+history.json
+session.lock
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal

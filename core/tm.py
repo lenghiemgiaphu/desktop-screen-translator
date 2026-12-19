@@ -86,10 +86,12 @@ class TranslationMemory:
             conn.executescript(_SCHEMA)
             conn.execute("SELECT COUNT(*) FROM tm").fetchone()          # raises DatabaseError on a damaged file
             conn.commit()
-            return conn
         except Exception:
+            # Release the file handle before the caller tries to move the damaged file aside: on Windows an open
+            # handle makes os.replace() fail with WinError 32 and the recovery would never happen.
             conn.close()
             raise
+        return conn
 
     def _open(self) -> sqlite3.Connection:
         if self.path:

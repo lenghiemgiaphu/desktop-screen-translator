@@ -21,6 +21,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
+from . import jsonsafe
 from .glossary import Glossary, entry_pair, parse_contexts
 from .text_utils import normalize_for_match
 
@@ -134,7 +135,7 @@ def _read_json_object(path: Path) -> Optional[Snapshot]:
     if not path.exists():
         return None
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = jsonsafe.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise SyncError(f"{path.name} cannot be read ({type(exc).__name__}); not touching it")
     if not isinstance(data, dict):
@@ -210,9 +211,11 @@ def last_backup_time(folder: Path) -> Optional[datetime]:
     if not found:
         return None
     m = BACKUP_PATTERN.match(found[-1].name)
+    if m is None:
+        return None
     try:
         return datetime.strptime(m.group(1), "%Y%m%d-%H%M%S")
-    except (ValueError, AttributeError):
+    except ValueError:
         return None
 
 

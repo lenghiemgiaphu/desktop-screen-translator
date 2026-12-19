@@ -24,6 +24,18 @@
 
 ---
 
+## Status and evidence
+
+Read this before quoting any number from this project (same honesty as [`DESCRIPTION.md`](./DESCRIPTION.md) section 0).
+
+* **Dataset:** the UICT evaluation set (`data/uict/`) was drafted by an AI assistant. Every item is `draft_ai` and none has been reviewed by a human, so no accuracy result is reportable yet (counts: [`DATASHEET.md`](./data/uict/DATASHEET.md)).
+* **No user study** has been run: only the protocol and analysis scripts exist (`study/`). **Real-screenshot OCR has not been evaluated**; the benchmark in `DESCRIPTION.md` is synthetic and was used for tuning.
+* **Tests:** on the owner's Windows run of v4.0.0 `pytest` gave 1088 passed, 6 failed, 3 skipped and `mypy core/` 30 errors ([`CHANGELOG.md`](./CHANGELOG.md), "Verification on Windows"). For 4.0.1 the assistant's sandbox ran the stdlib `unittest` runner only (1124 OK, 6 skipped); `pytest`, the Qt tests, `ruff` and `mypy` have not been re-run on Windows.
+* **Windows-only behaviour** (hotkeys, tray, DWM, TTS, UI Automation, installer) is unverified: no box in [`docs/MANUAL_QA.md`](./docs/MANUAL_QA.md) is ticked yet.
+* **AI assistance** is disclosed in [`docs/AI_ASSISTANCE.md`](./docs/AI_ASSISTANCE.md). The project claims to test a narrow question (does application context help pick ambiguous UI terms?), not to beat general translation engines.
+
+---
+
 ## Screenshots
 
 <div align="center">
@@ -67,7 +79,7 @@
 * **Hybrid Translation Chain:** Lookup order: `Glossary → Domain Packs → Local DB → Translation Memory → Cache → Engine Chain` (Google, MyMemory, LibreTranslate, Offline Argos, DeepL, Azure, and context-aware AI/LLM) with fallback & circuit breaker.
 * **Interactive UI & Overlays:** Multi-monitor High-DPI snipping, pinnable result cards (`📌`), in-place **Lens** overlay, hover-to-translate, selected-text capture without OCR, Pinyin & Windows TTS (`🔊`), 5 WCAG-checked themes, and `Ctrl+K` Command Palette.
 * **Personal Glossary & Study:** One-click `+ Save`, digit-safe fuzzy matching, SM-2 spaced repetition flashcards, quiz mode, and Anki (`.apkg` / CSV) / Markdown export.
-* **Privacy, Safety & Research (v4.0):** Local-first processing, HTTPS endpoint policy (`netpolicy`), zip-bomb protection on restore, Windows Credential Manager for API keys, password-manager guard rails, and a reproducible research harness (`python -m experiments.run_all`).
+* **Privacy, Safety & Research (v4.0):** Local-first processing, HTTPS endpoint policy (`netpolicy`), zip-bomb protection on restore, Credential Manager for API keys (optional `keyring`), password-manager guard rails, and a reproducible research harness (`python -m experiments.run_all`).
 
 *Supported languages: English, Vietnamese, Chinese (Simplified/Traditional), Japanese, Korean, French, German, Spanish, Russian, Thai.*
 
@@ -90,7 +102,7 @@ pip install -r requirements.txt
 python main.py
 ```
 
-*(Optional: run `python main.py --check` for environment diagnostics, or `pytest -v` to run the 350+ unit tests.)*
+*(Optional: run `python main.py --demo` to try the flow offline on synthetic images, `python main.py --check` for environment diagnostics, or `python -m pytest -q` to run the test suite; see "Status and evidence" for the last measured result.)*
 
 ### 3. Build Standalone `.exe`
 
@@ -121,7 +133,7 @@ Output: `dist/ContextualUITranslator.exe` + `dist/SHA256SUMS.txt`. User data is 
 ## Privacy
 
 * **Screenshots** are processed in memory and never written to disk.
-* **Only Google Translate** is enabled by default for unresolved lines (unofficial endpoint); all other online/AI engines are opt-in. API keys are stored in the **Windows Credential Manager**, never in `config.json`.
+* **Only Google Translate** is enabled by default for unresolved lines (unofficial endpoint); all other online/AI engines are opt-in. API keys go to the **Windows Credential Manager** only if the optional `keyring` package is installed (`pip install keyring`); otherwise they stay in memory for the session. They are never written to `config.json`.
 * **Telemetry & update checks** are strictly opt-in (off by default) and never collect text, paths, or screenshots. See [`docs/PRIVACY_AND_TELEMETRY.md`](./docs/PRIVACY_AND_TELEMETRY.md).
 
 ---

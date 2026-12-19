@@ -1,0 +1,371 @@
+"""Real-screenshot OCR tooling (4.0.1): annotator, consistency checker, deterministic split, frozen test hash, X3.
+
+All images here are GENERATED solid-colour PNGs in a temporary folder: they exercise the tooling, they are not data.
+"""
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import annotate_screens as an  # noqa: E402
+import screens_tools as st  # noqa: E402
+from experiments import x3_ocr  # noqa: E402
+
+
+def make_png(folder: Path, n: int, size=(120, 60)) -> Path:
+    path = folder / f"shot{n}.png"
+    Image.new("RGB", size, ((n * 37) % 256, (n * 91) % 256, (n * 53 + 7) % 256)).save(path)
+    return path
+
+
+def read_table(out: Path, name: str):
+    """Rows of results/x3_ocr_<name>.csv (the first line is the banner when the result is stamped)."""
+    import csv
+    lines = (out / f"x3_ocr_{name}.csv").read_text(encoding="utf-8").splitlines()
+    lines = [ln for ln in lines if not ln.startswith("#")]
+    rows = list(csv.DictReader(lines))
+    for r in rows:
+        for k, v in r.items():
+            if v in ("", None):
+                r[k] = None
+            else:
+                try:
+                    r[k] = float(v) if k not in ("backend", "category", "id", "lang", "app", "error", "note", "ci_excludes_0") else v
+                except ValueError:
+                    pass
+    return rows
+
+
+class Workspace:
+    """A temporary data/screens + a pile of generated screenshots, some falling on the dev and some on the test side."""
+
+    def __init__(self, n_images=24):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name)
+        self.root = self.dir / "screens"
+        self.cfg = dict(st.DEFAULT_CONFIG)
+        self.sources = [make_png(self.dir, n) for n in range(1, n_images + 1)]
+
+    def close(self):
+        self.tmp.cleanup()
+
+    def add(self, source, lines=("File", "Edit View", "Settings 12"), category="dialog", status_checked=False):
+        rec = an.add(source, category, "en", "Test App", "ann1", list(lines), self.root, confirm_no_personal_data=True,
+                     today="2026-12-10")
+        if status_checked:
+            rows = st.read_annotations(self.root)
+            for r in rows:
+                if r["id"] == rec["id"]:
+                    r["status"] = "checked"
+            st.write_annotations(rows, self.root)
+        return rec
+
+    def add_all(self, **kw):
+        return [self.add(s, lines=("Menu item", "Option enabled"), **kw) for s in self.sources]
+
+    def side(self, rec):
+        return st.split_of(rec["id"], self.cfg)
+
+
+class AnnotatorTests(unittest.TestCase):
+    def setUp(self):
+        self.ws = Workspace(4)
+        self.addCleanup(self.ws.close)
+
+    def test_add_records_everything_the_checker_needs(self):
+        rec = self.ws.add(self.ws.sources[0])
+        self.assertEqual(rec["id"], "scr-" + rec["sha256"][:12])
+        self.assertEqual((rec["width"], rec["height"], rec["status"], rec["contains_personal_data"]), (120, 60, "annotated", False))
+        self.assertTrue((self.ws.root / rec["image"]).is_file())
+        self.assertEqual(st.check_rows(st.read_annotations(self.ws.root), self.ws.root), [])
+
+    def test_refusals(self):
+        src = self.ws.sources[0]
+        with self.assertRaises(st.ScreensError):                                   # no confirmation about private content
+            an.add(src, "dialog", "en", "App", "ann1", ["File"], self.ws.root)
+        self.ws.add(src)
+        with self.assertRaises(st.ScreensError):                                   # same image twice
+            self.ws.add(src)
+        jpg = self.ws.dir / "x.jpg"
+        Image.new("RGB", (80, 80), "white").save(jpg)
+        with self.assertRaises(st.ScreensError):                                   # lossy format
+            an.add(jpg, "dialog", "en", "App", "ann1", ["File"], self.ws.root, confirm_no_personal_data=True)
+        with self.assertRaises(st.ScreensError):                                   # bad category-free input: empty lines
+            an.add(self.ws.sources[1], "dialog", "en", "App", "ann1", [], self.ws.root, confirm_no_personal_data=True)
+        with self.assertRaises(st.ScreensError):                                   # an e-mail address is not an annotator id
+            an.add(self.ws.sources[2], "dialog", "en", "App", "me@x.org", ["File"], self.ws.root, confirm_no_personal_data=True)
+
+    def test_cli_reads_lines_from_a_file_and_lists(self):
+        lines = self.ws.dir / "expected.txt"
+        lines.write_text("Save\n\n  Save As...  \nExport\n", encoding="utf-8")
+        argv = ["--data", str(self.ws.root), "add", str(self.ws.sources[0]), "--category", "menu", "--lang", "en", "--app", "Demo",
+                "--annotator", "ann1", "--lines-file", str(lines), "--confirm-no-personal-data"]
+        self.assertEqual(an.main(argv), 0)
+        self.assertEqual(st.read_annotations(self.ws.root)[0]["lines"], ["Save", "Save As...", "Export"])
+        self.assertEqual(an.main(["--data", str(self.ws.root), "list"]), 0)
+
+    def test_remove(self):
+        rec = self.ws.add(self.ws.sources[0])
+        self.assertTrue(an.remove(rec["id"], self.ws.root))
+        self.assertFalse(an.remove(rec["id"], self.ws.root))
+        self.assertFalse((self.ws.root / rec["image"]).exists())
+
+
+class CheckerTests(unittest.TestCase):
+    def setUp(self):
+        self.ws = Workspace(4)
+        self.addCleanup(self.ws.close)
+        self.rec = self.ws.add(self.ws.sources[0])
+
+    def problems(self):
+        return st.check_rows(st.read_annotations(self.ws.root), self.ws.root)
+
+    def mutate(self, **changes):
+        rows = st.read_annotations(self.ws.root)
+        rows[0].update(changes)
+        st.write_annotations(rows, self.ws.root)
+
+    def test_consistent_set_has_no_problems(self):
+        self.assertEqual(self.problems(), [])
+
+    def test_each_kind_of_inconsistency_is_reported(self):
+        cases = {
+            "category": ({"category": "nonsense"}, "category"),
+            "lang": ({"lang": "xx"}, "lang"),
+            "personal": ({"contains_personal_data": True}, "personal"),
+            "lines_empty_item": ({"lines": ["ok", "  "]}, "empty"),
+            "lines_spaces": ({"lines": [" padded"]}, "leading or trailing"),
+            "lines_tab": ({"lines": ["a\tb"]}, "control character"),
+            "lines_icon_only": ({"lines": ["***"]}, "no letter or digit"),
+            "lines_missing": ({"lines": []}, "non-empty list"),
+            "bad_id": ({"id": "scr-000000000000"}, "id must be"),
+            "bad_size": ({"width": 999}, "differs from the recorded"),
+            "annotator": ({"annotator": "Real Name"}, "annotator"),
+        }
+        for label, (change, needle) in cases.items():
+            with self.subTest(label):
+                self.mutate(**change)
+                self.assertTrue(any(needle in p for p in self.problems()), (label, self.problems()))
+                self.mutate(**{k: self.rec[k] for k in change})                    # restore
+
+    def test_an_edited_image_is_detected_by_its_hash(self):
+        Image.new("RGB", (120, 60), "black").save(self.ws.root / self.rec["image"])
+        self.assertTrue(any("sha256" in p for p in self.problems()))
+
+    def test_a_missing_image_and_a_missing_field_are_reported(self):
+        (self.ws.root / self.rec["image"]).unlink()
+        self.assertTrue(any("not found" in p for p in self.problems()))
+        rows = st.read_annotations(self.ws.root)
+        del rows[0]["lines"]
+        st.write_annotations(rows, self.ws.root)
+        self.assertTrue(any("missing lines" in p for p in self.problems()))
+
+    def test_cli_check_exit_codes(self):
+        self.assertEqual(st.main(["check", "--data", str(self.ws.root)]), 0)
+        self.mutate(category="nonsense")
+        self.assertEqual(st.main(["check", "--data", str(self.ws.root)]), 1)
+        empty = self.ws.dir / "empty"
+        self.assertEqual(st.main(["check", "--data", str(empty)]), 0)               # nothing to check is not an error
+
+
+class SplitTests(unittest.TestCase):
+    def test_split_is_a_pure_function_of_the_id(self):
+        ids = [f"scr-{i:012x}" for i in range(400)]
+        sides = [st.split_of(i) for i in ids]
+        self.assertEqual(sides, [st.split_of(i) for i in ids])
+        test_share = sides.count("test") / len(sides)
+        self.assertAlmostEqual(test_share, 0.3, delta=0.08)
+        self.assertNotEqual(sides, [st.split_of(i, {"seed": "other", "test_fraction": 0.3}) for i in ids])
+
+    def test_adding_images_never_moves_an_existing_one(self):
+        ws = Workspace(12)
+        self.addCleanup(ws.close)
+        first = [ws.add(s) for s in ws.sources[:6]]
+        before = {r["id"]: ws.side(r) for r in first}
+        for s in ws.sources[6:]:
+            ws.add(s)
+        rows = st.read_annotations(ws.root)
+        ids = st.split_ids(rows, ws.cfg)
+        for rid, side in before.items():
+            self.assertIn(rid, ids[side])
+
+    def test_config_is_validated_and_shipped_config_is_the_default(self):
+        self.assertEqual(st.read_config(st.DATA), st.DEFAULT_CONFIG)
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "split_config.json").write_text(json.dumps({"seed": "", "test_fraction": 0.3}), encoding="utf-8")
+            with self.assertRaises(st.ScreensError):
+                st.read_config(Path(d))
+
+
+class FreezeTests(unittest.TestCase):
+    def setUp(self):
+        self.ws = Workspace(30)
+        self.addCleanup(self.ws.close)
+
+    def problems(self):
+        return st.check_rows(st.read_annotations(self.ws.root), self.ws.root)
+
+    def test_freeze_refuses_an_empty_test_split_and_an_inconsistent_set(self):
+        dev_only = [s for s in self.ws.sources if st.split_of("scr-" + st.sha256_file(s)[:12]) == "dev"][:2]
+        for s in dev_only:
+            self.ws.add(s)
+        with self.assertRaises(st.ScreensError):
+            st.freeze(self.ws.root)
+
+    def test_freeze_then_every_change_to_the_test_split_is_caught(self):
+        recs = self.ws.add_all()
+        doc = st.freeze(self.ws.root, today="2026-12-10")
+        self.assertEqual(doc["n_test"] + doc["n_dev"], len(recs))
+        self.assertGreater(doc["n_test"], 0)
+        self.assertEqual(self.problems(), [])
+        # 1. a test annotation edited after the freeze
+        test_id = doc["test_ids"][0]
+        rows = st.read_annotations(self.ws.root)
+        original = [dict(r) for r in rows]
+        for r in rows:
+            if r["id"] == test_id:
+                r["lines"] = r["lines"] + ["Sneaky tweak"]
+        st.write_annotations(rows, self.ws.root)
+        self.assertTrue(any("test_content_sha256" in p for p in self.problems()))
+        # 2. a dev annotation may change freely
+        st.write_annotations(original, self.ws.root)
+        dev_id = next(r["id"] for r in original if r["id"] not in doc["test_ids"])
+        rows = [dict(r, lines=r["lines"] + ["fix"]) if r["id"] == dev_id else r for r in original]
+        st.write_annotations(rows, self.ws.root)
+        self.assertEqual(self.problems(), [])
+        # 3. a frozen test image removed
+        st.write_annotations([r for r in original if r["id"] != test_id], self.ws.root)
+        self.assertTrue(any("removed or re-assigned" in p for p in self.problems()))
+        # 4. a changed split rule
+        st.write_annotations(original, self.ws.root)
+        (self.ws.root / "split_config.json").write_text(json.dumps({"seed": "other", "test_fraction": 0.3}), encoding="utf-8")
+        self.assertTrue(any("split_config.json changed" in p for p in self.problems()))
+
+    def test_a_new_image_on_the_test_side_is_refused_after_the_freeze_and_refreeze_is_explicit(self):
+        extra = Workspace(60)
+        self.addCleanup(extra.close)
+        self.ws.add_all()
+        st.freeze(self.ws.root, today="2026-12-10")
+        before = st.read_frozen(self.ws.root)["test_content_sha256"]
+        late = [s for s in extra.sources[30:] if st.split_of("scr-" + st.sha256_file(s)[:12]) == "test"][0]
+        with self.assertRaises(st.ScreensError):
+            an.add(late, "dialog", "en", "App", "ann1", ["Late"], self.ws.root, confirm_no_personal_data=True)
+        with self.assertRaises(st.ScreensError):
+            st.freeze(self.ws.root)                                                # already frozen
+        late_dev = [s for s in extra.sources[30:] if st.split_of("scr-" + st.sha256_file(s)[:12]) == "dev"][0]
+        an.add(late_dev, "dialog", "en", "App", "ann1", ["Late dev"], self.ws.root, confirm_no_personal_data=True)
+        self.assertEqual(self.problems(), [])                                      # a dev image after the freeze is fine
+        again = st.freeze(self.ws.root, refreeze=True)
+        self.assertEqual(again["refrozen_from_sha256"], before)
+
+    def test_frozen_test_images_cannot_be_removed_silently(self):
+        self.ws.add_all()
+        doc = st.freeze(self.ws.root)
+        with self.assertRaises(st.ScreensError):
+            an.remove(doc["test_ids"][0], self.ws.root)
+
+
+class ScoreTests(unittest.TestCase):
+    def test_identical_text_has_zero_error_and_whitespace_is_normalised(self):
+        s = x3_ocr.score(["File  Edit", "Save"], ["File Edit", "  Save "])
+        self.assertEqual((s["char_edits"], s["word_edits"]), (0, 0))
+
+    def test_known_edit_distances(self):
+        s = x3_ocr.score(["Settings"], ["Setings"])                               # one deleted character
+        self.assertEqual((s["char_edits"], s["ref_chars"], s["word_edits"], s["ref_words"]), (1, 8, 1, 1))
+        s = x3_ocr.score(["open file"], [])
+        self.assertEqual((s["char_edits"], s["word_edits"]), (9, 2))
+
+
+class X3Tests(unittest.TestCase):
+    def setUp(self):
+        self.ws = Workspace(30)
+        self.addCleanup(self.ws.close)
+        self.out = self.ws.dir / "out"
+
+    def perfect(self, image):
+        return ["Menu item", "Option enabled"]
+
+    def noisy(self, image):
+        return ["Menu itm", "Option enabld"]
+
+    def test_not_run_without_screenshots(self):
+        path, reason = x3_ocr.execute("dev", out_dir=self.out, data_root=self.ws.root, runners={"fake": self.perfect})
+        self.assertIsNone(path)
+        self.assertIn("no annotated screenshots", reason)
+        self.assertFalse((self.out / "x3_ocr.json").exists())                      # nothing is written, nothing is invented
+
+    def test_not_run_for_an_inconsistent_set_and_without_a_backend(self):
+        self.ws.add_all()
+        path, reason = x3_ocr.execute("dev", out_dir=self.out, data_root=self.ws.root, runners={})
+        self.assertIsNone(path)
+        self.assertIn("no OCR backend", reason)
+        rows = st.read_annotations(self.ws.root)
+        rows[0]["category"] = "nonsense"
+        st.write_annotations(rows, self.ws.root)
+        path, reason = x3_ocr.execute("dev", out_dir=self.out, data_root=self.ws.root, runners={"fake": self.perfect})
+        self.assertIsNone(path)
+        self.assertIn("inconsistent", reason)
+
+    def test_dev_split_runs_and_is_always_stamped(self):
+        self.ws.add_all()
+        path, reason = x3_ocr.execute("dev", out_dir=self.out, data_root=self.ws.root, quick=True,
+                                      runners={"tesseract_raw": self.noisy, "tesseract": self.perfect})
+        self.assertEqual(reason, "")
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["banner"], x3_ocr.BANNER_DEV)
+        self.assertTrue(doc["not_for_reporting"])
+        self.assertEqual(doc["split"], "dev")
+        by = {(r["backend"], r["category"]): r for r in read_table(self.out, "summary")}
+        self.assertEqual(by[("tesseract", "all")]["cer_micro"], 0.0)
+        self.assertGreater(by[("tesseract_raw", "all")]["cer_micro"], 0.0)
+        self.assertEqual(by[("tesseract", "all")]["n_images"], doc["n_images"])
+        paired = {r["category"]: r for r in read_table(self.out, "paired_raw_vs_adaptive")}
+        self.assertGreater(paired["all"]["mean_cer_raw_minus_adaptive"], 0.0)
+        self.assertEqual(paired["all"]["ci_excludes_0"], "True")
+        n_dev = len(st.split_ids(st.read_annotations(self.ws.root), self.ws.cfg)["dev"])
+        self.assertEqual(doc["n_images"], n_dev)                                   # only the dev images were read
+
+    def test_test_split_needs_a_valid_freeze_and_the_banner_follows_the_annotation_status(self):
+        self.ws.add_all()
+        path, reason = x3_ocr.execute("test", out_dir=self.out, data_root=self.ws.root, runners={"fake": self.perfect})
+        self.assertIsNone(path)
+        self.assertIn("not frozen", reason)
+        st.freeze(self.ws.root)
+        path, _ = x3_ocr.execute("test", out_dir=self.out, data_root=self.ws.root, quick=True, runners={"fake": self.perfect})
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["banner"], x3_ocr.BANNER_UNCHECKED)                   # single annotator, not yet checked
+        self.assertEqual(doc["frozen_test_sha256"], st.read_frozen(self.ws.root)["test_content_sha256"])
+        rows = st.read_annotations(self.ws.root)
+        for r in rows:
+            r["status"] = "checked"
+        st.write_annotations(rows, self.ws.root)
+        # a status change is not part of the frozen content, so the freeze still holds and the banner disappears
+        path, _ = x3_ocr.execute("test", out_dir=self.out, data_root=self.ws.root, quick=True, runners={"fake": self.perfect})
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual((doc["banner"], doc["not_for_reporting"]), ("", False))
+
+    def test_a_backend_that_raises_is_a_result_not_a_crash(self):
+        self.ws.add_all()
+
+        def boom(image):
+            raise RuntimeError("engine died")
+        path, _ = x3_ocr.execute("dev", out_dir=self.out, data_root=self.ws.root, quick=True, runners={"boom": boom})
+        row = next(r for r in read_table(self.out, "summary") if r["category"] == "all")
+        self.assertEqual(row["n_errors"], row["n_images"])
+        self.assertEqual(row["cer_micro"], 1.0)                                    # nothing read = every character wrong
+
+    def test_shipped_data_folder_is_empty_so_x3_is_not_run(self):
+        path, reason = x3_ocr.execute("dev", out_dir=self.out, runners={"fake": self.perfect})
+        self.assertIsNone(path)
+        self.assertIn("no annotated screenshots", reason)
+
+
+if __name__ == "__main__":
+    unittest.main()

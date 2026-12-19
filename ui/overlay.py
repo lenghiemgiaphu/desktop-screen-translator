@@ -28,7 +28,7 @@ from ui.effects import alive, stagger_in
 from ui.pinnable import EdgeGrips, PinnableWindow
 from ui.services import AppServices
 from ui.palette_dialog import CommandPalette
-from ui.styles import badge_qss, card_qss, components_qss, copied_qss, overlay_qss, saved_qss
+from ui.styles import badge_qss, card_qss, components_qss, copied_qss, menu_label, overlay_qss, saved_qss
 from ui.workers import PipelineJob, WorkerSignals
 
 log = logging.getLogger(__name__)
@@ -109,7 +109,8 @@ class ResultCard(QWidget):
             self._build_translation_band(layout, translated_text, error_text, pinyin if side == "translation" else "")
         if result is not None and result.source is Source.GLOSSARY and getattr(self, "trans_label", None) is not None:
             self.trans_label.setProperty("hit", True)           # the matched stored term gets a subtle highlight
-            self.trans_label.setToolTip(f"{result.badge} \u2022 context: {result.entry_context or 'global'}")
+            self.trans_label.setToolTip(tr("ov.card_tip", badge=result.badge,
+                                                  context=result.entry_context or tr("gl.global").lower()))
         if hover_actions:
             self._set_actions_idle(True)
             for btn in self.findChildren(QPushButton):
@@ -139,7 +140,7 @@ class ResultCard(QWidget):
             self.save_btn = QPushButton("+")
             self.save_btn.setObjectName("SaveBtn")
             self.save_btn.setFixedSize(24, 23)
-            self.save_btn.setToolTip("Save this translation to your glossary (glossary.json)")
+            self.save_btn.setToolTip(tr("ov.save_this_translation_to"))
             self.save_btn.clicked.connect(lambda: self.save_requested.emit(self.result))
             row.addWidget(self.save_btn)
         row.addWidget(self.btn_copy_trans)
@@ -262,27 +263,29 @@ class ResultCard(QWidget):
         pills.setSpacing(6)
         if badge_text:
             badge = QLabel(badge_text)
+            badge.setWordWrap(True)
             badge.setStyleSheet(badge_qss(badge_kind, self.theme))
             pills.addWidget(badge)
         if context_text:
             ctx = QLabel(context_text)
+            ctx.setWordWrap(True)
             ctx.setStyleSheet(badge_qss("context", self.theme))
             pills.addWidget(ctx)
         pills.addStretch()
         if can_save:
-            self.save_btn = QPushButton("+ Save")
+            self.save_btn = QPushButton(tr("ov.save"))
             self.save_btn.setObjectName("SaveBtn")
             self.save_btn.setFixedHeight(20)
             self.save_btn.setCursor(Qt.PointingHandCursor)
-            self.save_btn.setToolTip("Save this translation to your glossary (glossary.json)")
+            self.save_btn.setToolTip(tr("ov.save_this_translation_to"))
             self.save_btn.clicked.connect(lambda: self.save_requested.emit(self.result))
             pills.addWidget(self.save_btn)
         if can_retry:
-            self.retry_btn = QPushButton("Retry")
+            self.retry_btn = QPushButton(tr("popup.retry"))
             self.retry_btn.setObjectName("SaveBtn")
             self.retry_btn.setFixedHeight(20)
             self.retry_btn.setCursor(Qt.PointingHandCursor)
-            self.retry_btn.setToolTip("Translate the lines that failed again")
+            self.retry_btn.setToolTip(tr("ov.translate_the_lines_that"))
             self.retry_btn.clicked.connect(lambda: self.retry_requested.emit())
             pills.addWidget(self.retry_btn)
         if self.result is not None and self.result.ok:
@@ -369,14 +372,14 @@ class ResultCard(QWidget):
         """A compact speaker button; it only emits a signal, the overlay owns the speech engine."""
         btn = QPushButton("\U0001F50A")
         btn.setObjectName(name)
-        btn.setFixedSize(30, height)
+        btn.setFixedSize(max(46, btn.fontMetrics().horizontalAdvance(btn.text()) + 14), height)
         btn.setCursor(Qt.PointingHandCursor)
         btn.setToolTip(tip)
         btn.clicked.connect(lambda: self.speak_requested.emit(text, lang, kind))
         return btn
 
     def _copy_button(self, name: str, height: int, tip: str, text: str) -> QPushButton:
-        btn = QPushButton("Copy")
+        btn = QPushButton(tr("popup.copy"))
         btn.setObjectName(name)
         btn.setFixedSize(46, height)
         btn.setCursor(Qt.PointingHandCursor)
@@ -388,7 +391,7 @@ class ResultCard(QWidget):
         QApplication.clipboard().setText(text)
         btn.setText("\u2713")
         btn.setStyleSheet(copied_qss(self.theme))
-        QTimer.singleShot(1000, lambda: (btn.setText("Copy"), btn.setStyleSheet("")) if alive(btn) else None)
+        QTimer.singleShot(1000, lambda: (btn.setText(tr("popup.copy")), btn.setStyleSheet("")) if alive(btn) else None)
 
     def mark_saved(self, label: str = "\u2713 Saved") -> None:
         if self.save_btn:
@@ -398,7 +401,7 @@ class ResultCard(QWidget):
 
     def mark_save_failed(self, reason: str) -> None:
         if self.save_btn:
-            self.save_btn.setText("Not saved")
+            self.save_btn.setText(tr("ov.not_saved"))
             self.save_btn.setToolTip(reason)
 
 
@@ -616,7 +619,7 @@ class MultiLineOverlay(PinnableWindow, QWidget):
 
         header = QHBoxLayout()
         header.setSpacing(7)
-        self.title_lbl = QLabel("Translate to:")
+        self.title_lbl = QLabel(tr("ov.translate_to"))
         self.title_lbl.setObjectName("HeaderTitle")
 
         names = list(LANG_MAP.keys())
@@ -624,7 +627,7 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         self.lang_combo.addItems(names)
         self.lang_combo.setEditable(True)
         self.lang_combo.setInsertPolicy(QComboBox.NoInsert)
-        self.lang_combo.lineEdit().setPlaceholderText("Search language...")
+        self.lang_combo.lineEdit().setPlaceholderText(tr("ov.search_language"))
         self.lang_combo.setCurrentText(self.target_lang)
         completer = QCompleter(names, self)
         completer.setCaseSensitivity(Qt.CaseInsensitive)
@@ -639,10 +642,10 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         self.lang_combo.lineEdit().editingFinished.connect(
             lambda: self._commit_language(self.lang_combo.currentText()))
 
-        self.history_btn = QPushButton("History")
+        self.history_btn = QPushButton(tr("popup.history"))
         self.history_btn.setObjectName("HeaderBtn")
         self.history_btn.setCursor(Qt.PointingHandCursor)
-        self.history_btn.setToolTip("View last 100 translations")
+        self.history_btn.setToolTip(tr("ov.view_last_100_translations"))
         self.history_btn.clicked.connect(self.toggle_history_mode)
 
         self.pin_btn = QPushButton("\U0001F4CC")
@@ -655,7 +658,7 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         self.close_btn.setFixedSize(26, 26)
         self.close_btn.setCursor(Qt.PointingHandCursor)
         self.close_btn.clicked.connect(self.close)
-        self.close_btn.setToolTip("Close (Esc)")
+        self.close_btn.setToolTip(tr("ov.close_esc"))
 
         header.addWidget(self.title_lbl)
         header.addWidget(self.lang_combo)
@@ -675,8 +678,7 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         self.domain_combo.setObjectName("DomainCombo")
         for domain, label in all_domain_choices():
             self.domain_combo.addItem(label, domain)
-        self.domain_combo.setToolTip("Lock the context domain, e.g. Academic for a paper open in Chrome "
-                                     "(Auto = detect from the active app). Translations refresh immediately.")
+        self.domain_combo.setToolTip(tr("ov.domain_tip"))
         self.domain_combo.activated[int].connect(
             lambda i: self.set_domain_override(self.domain_combo.itemData(i)))
         ctx_row.addWidget(self.ctx_pill)
@@ -693,14 +695,14 @@ class MultiLineOverlay(PinnableWindow, QWidget):
 
         split = QHBoxLayout()
         split.setSpacing(0)
-        self.rescan_btn = QPushButton("Re-scan")
+        self.rescan_btn = QPushButton(tr("popup.rescan"))
         self.rescan_btn.setObjectName("HeaderBtn")
         self.rescan_btn.setCursor(Qt.PointingHandCursor)
         self.rescan_btn.clicked.connect(lambda: self.request_rescan(MODE_SMART))
         self.rescan_arrow = QPushButton("\u25be")
         self.rescan_arrow.setObjectName("SplitArrow")
         self.rescan_arrow.setCursor(Qt.PointingHandCursor)
-        self.rescan_arrow.setToolTip("More re-scan options")
+        self.rescan_arrow.setToolTip(tr("ov.more_re_scan_options"))
         self.rescan_menu = QMenu(self)
         for label, mode in (("Re-scan same snapshot (re-run OCR)", MODE_SNAPSHOT),
                             ("Re-scan live screen", MODE_LIVE),
@@ -711,23 +713,24 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         split.addWidget(self.rescan_btn)
         split.addWidget(self.rescan_arrow)
 
-        self.export_btn = QPushButton("Export")
+        self.export_btn = QPushButton(menu_label(tr("popup.export")))         # arrow inside the label (see ui/styles.py)
+        self.export_btn.setAccessibleName(tr("popup.export"))
         self.export_btn.setObjectName("HeaderBtn")
         self.export_btn.setCursor(Qt.PointingHandCursor)
-        self.export_btn.setToolTip("Export what was scanned in this window")
+        self.export_btn.setToolTip(tr("ov.export_what_was_scanned"))
         self.export_menu = QMenu(self)
         for label, kind in (("Anki / Quizlet CSV", "csv"), ("Markdown vocabulary sheet", "md"),
                             ("JSON (full fields)", "json"), ("Copy all as table (tab-separated)", "clipboard")):
             self.export_menu.addAction(label, lambda k=kind: self.export_results(k))
         self.export_btn.setMenu(self.export_menu)
 
-        self.glossary_btn = QPushButton("Glossary")
+        self.glossary_btn = QPushButton(tr("popup.glossary"))
         self.glossary_btn.setObjectName("HeaderBtn")
         self.glossary_btn.setCursor(Qt.PointingHandCursor)
-        self.glossary_btn.setToolTip("Open the Glossary Manager (entries you saved)")
+        self.glossary_btn.setToolTip(tr("ov.open_the_glossary_manager"))
         self.glossary_btn.clicked.connect(lambda: self.glossary_requested.emit())
 
-        self.save_all_btn = QPushButton("Save")
+        self.save_all_btn = QPushButton(tr("popup.save"))
         self.save_all_btn.setObjectName("SaveAllBtn")
         self.save_all_btn.setCursor(Qt.PointingHandCursor)
         self.save_all_btn.clicked.connect(lambda: self.save_all())
@@ -756,9 +759,9 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         bar.setSpacing(6)
         self.history_search = QLineEdit()
         self.history_search.setObjectName("HistorySearch")
-        self.history_search.setPlaceholderText("Search translation history...")
+        self.history_search.setPlaceholderText(tr("ov.search_translation_history"))
         self.history_search.textChanged.connect(self.render_history)
-        self.clear_hist_btn = QPushButton("Clear All")
+        self.clear_hist_btn = QPushButton(tr("ov.clear_all"))
         self.clear_hist_btn.setObjectName("DangerBtn")
         self.clear_hist_btn.setCursor(Qt.PointingHandCursor)
         self.clear_hist_btn.clicked.connect(self.handle_clear_history)
@@ -953,8 +956,12 @@ class MultiLineOverlay(PinnableWindow, QWidget):
                                 self.effective_context().domain) if usable else 0
         selecting = bool(self.selected_cards())
         self.save_all_btn.setStyleSheet("")                  # back to the window stylesheet
-        label = "Save selected" if selecting else "Save"
-        self.save_all_btn.setText(f"{label} ({pending})" if pending else label)
+        if selecting:
+            label = tr("popup.save_selected")
+            text = f"{label} ({pending})" if pending else label
+        else:
+            text = tr("popup.save_n", n=pending) if pending else tr("popup.save")
+        self.save_all_btn.setText(text)
         self.save_all_btn.setEnabled(usable)
         self.save_all_btn.setToolTip("Save everything shown here to your Glossary (Ctrl+S). Saving twice "
                                      "does not create duplicates." if usable else
@@ -1165,7 +1172,7 @@ class MultiLineOverlay(PinnableWindow, QWidget):
             self.capture_rect is not None or self.snapshot_image is not None or bool(self.texts))
         self.rescan_btn.setEnabled(usable)
         self.rescan_arrow.setEnabled(usable)
-        self.rescan_btn.setText("Scanning\u2026" if self.loading and self._rescanning else "Re-scan")
+        self.rescan_btn.setText("Scanning\u2026" if self.loading and self._rescanning else tr("popup.rescan"))
         if not self.has_capture or (self.capture_rect is None and self.snapshot_image is None and not self.texts):
             tip = "Nothing to re-scan: this window has no capture"
         elif self.capture_rect is None and self.snapshot_image is None:
@@ -1554,13 +1561,13 @@ class MultiLineOverlay(PinnableWindow, QWidget):
             self.title_lbl.hide()
             self.lang_combo.hide()
             self.history_toolbar.show()
-            self.history_btn.setText("Back")
+            self.history_btn.setText(tr("wiz.back"))
             self.render_history()
         else:
             self.title_lbl.show()
             self.lang_combo.show()
             self.history_toolbar.hide()
-            self.history_btn.setText("History")
+            self.history_btn.setText(tr("popup.history"))
             if initial:
                 return                                # the first job paints its own loading state
             # Returning from history must neither re-translate nor write history again.

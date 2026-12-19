@@ -5,8 +5,11 @@ leaked credentials, user data in the tree, debug prints, hard-coded theme colour
 and Qt threading rules that cannot be unit-tested without a GUI.
 """
 import ast
+import fnmatch
 import importlib.util
 import re
+import struct
+import subprocess
 import tempfile
 import unittest
 import zipfile
@@ -21,6 +24,46 @@ def project_files(*suffixes):
         if path.is_file() and not (set(path.relative_to(ROOT).parts) & SKIP_DIRS):
             if not suffixes or path.suffix in suffixes:
                 yield path
+
+
+# Everything the app writes into its data directory. When it runs from source that directory IS the repository
+# (config.data_dir() -> BASE_DIR), so each of these can end up beside the code: none may be committed.
+RUNTIME_NAMES = frozenset({
+    "config.json", "history.json", "glossary.json", "corrections.json", "study_log.json",
+    "glossary.sync-base.json", "app.log", "session.lock", "capture.png", ".env"})
+RUNTIME_PATTERNS = ("*.sqlite", "*.sqlite-wal", "*.sqlite-shm", "*.sqlite-journal", "*.corrupt", "*.tmp",
+                    "*.bak1", "*.bak2", "*.bak3", "app.log.*")
+RUNTIME_DIRS = frozenset({"backups", "packs"})          # <data_dir>/backups and <data_dir>/packs (not starter_packs)
+
+
+def is_runtime_file(relative: Path) -> bool:
+    name = relative.name
+    if name in RUNTIME_NAMES or any(fnmatch.fnmatch(name, pat) for pat in RUNTIME_PATTERNS):
+        return True
+    return len(relative.parts) > 1 and relative.parts[0] in RUNTIME_DIRS
+
+
+def files_that_would_be_committed():
+    """Tracked + untracked-but-not-ignored files when this is a git checkout, else every file on disk.
+
+    A developer who ran the app from source legitimately has *ignored* runtime files (app.log, config.json);
+    those must not fail the test. An unpacked zip has no .git, so there every file counts.
+    """
+    if (ROOT / ".git").exists():
+        try:
+            out = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+                                 cwd=str(ROOT), capture_output=True, timeout=30, check=True).stdout
+            return [ROOT / n for n in out.decode("utf-8").split("\0") if n and (ROOT / n).is_file()]
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return list(project_files())
+
+
+def png_size(path: Path):
+    data = path.read_bytes()[:24]
+    if data[:8] != b"\x89PNG\r\n\x1a\n" or data[12:16] != b"IHDR":
+        return None
+    return struct.unpack(">II", data[16:24])
 
 
 def load_script(name: str):
@@ -45,15 +88,39 @@ class SecretsAndStrayFilesTests(unittest.TestCase):
                 self.assertIsNone(re.search(pattern, text), f"{path.relative_to(ROOT)} matches {pattern}")
 
     def test_no_user_data_or_artifacts_in_the_tree(self):
-        forbidden = {"config.json", "history.json", "glossary.json", "app.log", "session.lock", "capture.png", ".env"}
-        found = [str(p.relative_to(ROOT)) for p in project_files()
-                 if p.name in forbidden or p.suffix == ".tmp" or p.name.endswith((".bak1", ".bak2", ".bak3"))]
-        self.assertEqual(found, [])
+        found = [str(p.relative_to(ROOT)) for p in files_that_would_be_committed()
+                 if is_runtime_file(p.relative_to(ROOT))]
+        self.assertEqual(found, [], "runtime files in the tree: delete them (they are user data) and keep them in .gitignore")
+
+    def test_runtime_file_detector_knows_every_store(self):
+        for name in ("tm.sqlite", "tm.sqlite-wal", "tm.sqlite-shm", "study_log.json", "corrections.json",
+                     "tm.sqlite.corrupt", "config.json.bak1", "app.log.1", "backups/x.zip", "packs/p.cutpack.json"):
+            self.assertTrue(is_runtime_file(Path(name)), name)
+        for name in ("database.json", "starter_packs/starter-git-vscode.cutpack.json", "data/uict/uict_draft.jsonl",
+                     "study/example_data/x.json", "docs/benchmark_results.json"):
+            self.assertFalse(is_runtime_file(Path(name)), name)
+
+    def test_assets_are_real_images(self):
+        """A 1x4 px 'screenshot' once shipped in assets/; every PNG must be a plausible image."""
+        for path in (ROOT / "assets").glob("*.png"):
+            size = png_size(path)
+            self.assertIsNotNone(size, f"{path.name} is not a PNG")
+            self.assertGreaterEqual(min(size), 16, f"{path.name} is {size[0]}x{size[1]} px")
+            self.assertNotRegex(path.name, r"^Screenshot \d{4}-", f"{path.name}: rename it or delete it")
 
     def test_gitignore_covers_user_data_and_build_output(self):
         ignore = (ROOT / ".gitignore").read_text(encoding="utf-8").split()
         for entry in ("config.json", "history.json", "session.lock", "dist/", "build/", ".env", "__pycache__/"):
             self.assertIn(entry, ignore)
+        def covered(entry: str) -> bool:
+            return entry in ignore or any(fnmatch.fnmatch(entry, tok) for tok in ignore if not tok.startswith(("#", "!")))
+
+        for name in sorted(RUNTIME_NAMES):
+            self.assertTrue(covered(name), f".gitignore does not cover the runtime file {name}")
+        for pattern in RUNTIME_PATTERNS:
+            self.assertTrue(covered(pattern), f".gitignore does not cover the pattern {pattern}")
+        for folder in sorted(RUNTIME_DIRS):
+            self.assertIn(f"/{folder}/", ignore, f".gitignore does not cover the data folder {folder}/")
 
     def test_no_crlf_line_endings(self):
         crlf = [str(p.relative_to(ROOT)) for p in project_files(".py", ".md", ".sql", ".txt", ".yml", ".spec")
@@ -88,28 +155,38 @@ class DocumentationTruthTests(unittest.TestCase):
                 self.assertIn(f"`{value}`", doc, value)
 
     def test_readme_has_no_hardcoded_exact_test_count(self):
-        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        readme = (ROOT / "DESCRIPTION.md").read_text(encoding="utf-8")
         self.assertNotRegex(readme, r"\b(27[0-9]|28[0-9]|3[0-4][0-9]) (unit )?tests\b")
 
-    def _all_docs_text(self) -> str:
-        parts = [(ROOT / "README.md").read_text(encoding="utf-8")]
-        desc = ROOT / "DESCRIPTION.md"
-        if desc.exists():
-            parts.append(desc.read_text(encoding="utf-8"))
-        return "\n".join(parts)
-
     def test_readme_documents_every_hotkey_setting(self):
-        docs = self._all_docs_text()
+        readme = (ROOT / "DESCRIPTION.md").read_text(encoding="utf-8")
         for key in ("hotkey", "retranslate_hotkey", "clipboard_hotkey", "save_history", "telemetry_enabled"):
-            self.assertIn(f"`{key}`", docs)
+            self.assertIn(f"`{key}`", readme)
 
     def test_file_tree_in_readme_matches_the_repository(self):
-        docs = self._all_docs_text()
+        readme = (ROOT / "DESCRIPTION.md").read_text(encoding="utf-8")
         for path in list((ROOT / "core").glob("*.py")) + list((ROOT / "ui").glob("*.py")):
             if path.name != "__init__.py":
-                self.assertIn(path.name, docs, path.name)
+                self.assertIn(path.name, readme, path.name)
         for path in (ROOT / "scripts").glob("*.py"):
-            self.assertIn(path.name, docs, path.name)
+            self.assertIn(path.name, readme, path.name)
+
+
+class DocumentLinkTests(unittest.TestCase):
+    def test_relative_markdown_links_and_referenced_docs_exist(self):
+        link = re.compile(r"\]\((?!https?:|mailto:|#)([^)#\s]+)")
+        mentioned = re.compile(r"`((?:docs|data|study|scripts|experiments)/[A-Za-z0-9_./-]+\.(?:md|json|py|jsonl))`")
+        broken = []
+        for path in project_files(".md"):
+            text = path.read_text(encoding="utf-8")
+            for target in link.findall(text):
+                if not (path.parent / target).exists():
+                    broken.append(f"{path.relative_to(ROOT)} -> {target}")
+            if path.name in ("QUESTIONS.md", "SCREENSHOT_PROTOCOL.md", "README.md"):
+                for target in mentioned.findall(text):
+                    if "<" not in target and "*" not in target and not (ROOT / target).exists():
+                        broken.append(f"{path.relative_to(ROOT)} mentions {target}")
+        self.assertEqual(broken, [])
 
 
 class CodeHygieneTests(unittest.TestCase):

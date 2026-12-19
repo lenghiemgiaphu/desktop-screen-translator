@@ -65,7 +65,7 @@ class PacksDialog(QDialog):
         export.clicked.connect(lambda: self.export_glossary())
         row2.addWidget(export)
         row2.addStretch()
-        close = QPushButton("OK")
+        close = QPushButton(tr("ok"))
         close.setAutoDefault(False)
         close.clicked.connect(self.close)
         row2.addWidget(close)

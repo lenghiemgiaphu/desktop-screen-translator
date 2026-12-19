@@ -12,15 +12,14 @@
 
 | Measurement | Median |
 | :-- | --: |
-| Import of config + core + engines + srs + sync (cold, median of 5 processes) | 64 ms |
-| `EngineChain.translate_batch` overhead, 30 lines, instant fake engine | 0.016 ms |
-| `Glossary.term_hints`, 30 lines against 5 000 entries | 1.95 ms (was 127 ms before a substring pre-check) |
-| `fit_font_size`, one 300x18 box | 0.039 ms |
-| `build_lens_items`, 30 regions on 900x600 | 13.4 ms |
-| Command palette rank, 16 commands | 0.38 ms |
-| `find_duplicates`, 5 000 entries | 20 ms |
-| `merge_snapshots` (three-way), 5 000 + 5 000 entries | 9 ms |
-
+| Import of config + core + engines + srs + sync (cold, median of 5 processes) | 280.958 ms |
+| EngineChain.translate_batch overhead, 30 lines, instant fake engine | 0.030 ms |
+| Glossary.term_hints, 30 lines against 5 000 entries | 4.628 ms |
+| fit_font_size, one 300x18 box | 0.135 ms |
+| build_lens_items, 30 regions on 900x600 | 47.440 ms |
+| Command palette rank, 16 commands | 0.265 ms |
+| find_duplicates, 5 000 entries | 50.029 ms |
+| merge_snapshots (3-way), 5 000 + 5 000 entries | 13.171 ms |
 OCR accuracy / latency of the available backends: `docs/benchmark_backends.md` (Tesseract only was available; Windows OCR and RapidOCR were not installed, so no number is claimed for them).
 
 ## Dependency sizes

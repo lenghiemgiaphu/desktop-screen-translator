@@ -13,9 +13,18 @@ Evaluate whether the foreground application / site helps pick the right translat
   academic), foreground `process`, `window_title`, `host` (as the app would see them), `cue` (minimal usage cue),
   `ambiguity_type` (`polysemy` = Vietnamese gold differs between senses; `zh_variant` = only Chinese differs;
   `control_same` = context cannot matter; `unambiguous`), `gold` for `vi` and `zh-CN`, `source`, `annotators`, `status`.
-* **Size (run `python scripts/uict_tools.py stats`): 167 items, 65 distinct terms, 57 terms with >= 2 domains.** This is
-  below the 300-item target; 23 of the 167 are "web" re-statements of an existing sense in a browser tab (same gold,
-  different foreground context), so they are not independent senses.
+* **Size (run `python scripts/uict_tools.py stats`; true numbers at 4.0.1): 375 items, 168 distinct terms, 138 terms with >= 2
+  domains.** `n_items` is NOT the sample size for inference: items of one term share the term, the translations and often
+  the cue, so they are not independent. **The effective unit is the term (`n_terms` = 168)**, and every experiment reports both
+  `n_items` and `n_terms`. 34 of the 375 are "web" re-statements of an existing sense in a browser tab (same gold, different
+  foreground context).
+* By domain: ide 88, office 76, gaming 73, design 50, browser 49, academic 39 (browser and academic were 12 and 5 in 4.0.0).
+  By ambiguity type: polysemy 190, zh_variant 53, control_same 102, unambiguous 30. All 375 are `draft_ai`; none is `reviewed`.
+* Release 4.0.1 added 208 items / 103 terms (appended after the original 167, whose ids did not change) to balance the domains and
+  to reach >= 150 distinct terms. They are as unchecked as the rest: `source.checked_against_documentation = false` on every item.
+* `kb_overlap` (computed on load by `scripts/uict_tools.py`, never stored in the file, a stored value is a validation error):
+  whether the item's term is also an English term of the shipped `database.json` or a starter pack. At 4.0.1: 61 items / 25 terms
+  are "seen", 314 items / 143 terms "unseen" (`python scripts/uict_tools.py overlap`).
 * Languages: en -> vi, en -> zh-CN only.
 
 ## Collection process
@@ -30,8 +39,11 @@ typical, hand-written, contain no personal data.
 * Known weaknesses: several Vietnamese / Chinese glosses are judgement calls (e.g. Figma "Frame", Photoshop "Guide"
   in vi, Chrome "Profile" in zh); some terms may not be single UI strings in the current releases; gaming senses
   depend on the title.
-* Overlap with the shipped glossary: the project's `database.json` and starter packs were drafted in the same way, so
-  coverage numbers measured with them are not independent.
+* **Contamination.** The project's `database.json`, the starter packs and these items were all drafted by the same assistant, so
+  on "seen" terms the shipped glossary agrees with the gold partly because one author wrote both. X1 therefore reports seen and
+  unseen terms separately and labels every headline block (see `docs/research/QUESTIONS.md`, threats to validity).
+* **Small effective sample.** 168 terms, of which 143 are unseen; per-language ambiguity subsets are smaller still. Wide
+  intervals are expected and are the honest result.
 
 ## Uses
 Intended: RQ1 experiments (X1), after review. Not intended: training, ranking commercial MT systems, any claim about

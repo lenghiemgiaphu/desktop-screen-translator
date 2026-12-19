@@ -442,7 +442,7 @@ class ConfigV3Tests(unittest.TestCase):
         self.assertFalse(cfg.hotkey_conflicts("f8", "f9", "f10", "ctrl+shift+l"))
 
     def test_version(self):
-        self.assertEqual(cfg.APP_VERSION, "4.0.0")
+        self.assertRegex(cfg.APP_VERSION, r"^\d+\.\d+\.\d+$")          # agreement with CITATION.cff: tests/test_version_consistency.py
 
 
 if __name__ == "__main__":

@@ -2,6 +2,7 @@
 
     python main.py            start the tray application
     python main.py --check    print an environment diagnosis and exit
+    python main.py --demo     run the flow offline on bundled synthetic UI images (glossary + memory only) and exit
 """
 from __future__ import annotations
 
@@ -717,11 +718,18 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Contextual UI Screen Translator")
     parser.add_argument("--check", action="store_true", help="print an environment diagnosis and exit")
     parser.add_argument("--version", action="store_true", help="print the version and exit")
+    parser.add_argument("--demo", action="store_true",
+                        help="offline demo on bundled synthetic UI images (glossary and memory only: no keys, no network)")
+    parser.add_argument("--demo-lang", default="Vietnamese", help="target language of --demo (default: Vietnamese)")
     parser.add_argument("--autostart", action="store_true", help=argparse.SUPPRESS)   # set by the Windows Run key
     args = parser.parse_args()
     if args.version:
         import config as _config
         print(f"Contextual UI Screen Translator {_config.APP_VERSION}")
+        return 0
+    if args.demo:
+        from core.demo import run_demo
+        sys.stdout.write(run_demo(args.demo_lang))
         return 0
     setup_logging()
     if args.check:

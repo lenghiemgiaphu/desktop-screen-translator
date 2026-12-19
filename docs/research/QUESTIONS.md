@@ -30,17 +30,42 @@ No claim of "state of the art", "outperforms" or "novel" is made anywhere in the
 * **Hypothesis H1.** With the same glossary, adding the foreground application (process, then window title, then site)
   increases normalised exact-match accuracy on the *ambiguity subset* of UICT versus domain = `general`.
 * **Design.** X1 (`experiments/x1_context.py`): knowledge bases `shipped_db`, `shipped_db_packs`, `oracle`; context modes
-  `none / process / process_title / full`; paired McNemar (exact), paired bootstrap CI of the accuracy difference,
-  Cohen's h, Holm correction over all comparisons.
+  `none / process / process_title / full`. **Unit of analysis: the term** (UICT items of one term are not independent;
+  see "Threats to validity"). Primary inference: cluster bootstrap CI of the accuracy difference (whole terms resampled),
+  exact term-level sign test on per-term accuracy differences, Holm correction over all comparisons run. Secondary, labelled
+  `_SECONDARY` in the output: item-level McNemar and item-level bootstrap/Wilson (they assume independent items and overstate
+  certainty). Also reported: sign-flip permutation p, Cohen's h. Every table carries `n_items` and `n_terms`.
 * **Metric.** Accuracy with unanswered = wrong, coverage, accuracy among answered; per language (vi, zh-CN) and subset
-  (all, ambiguous, web-hosted).
-* **Refuted if** (per KB, language) the Holm-adjusted p >= 0.05 **or** the 95 % bootstrap CI of the gain on the
+  (all, ambiguous, web-hosted, seen, unseen, ambiguous_unseen).
+* **Headline.** The context-effect number is the oracle-KB *mechanism test on UNSEEN terms* (`ambiguous_unseen`), with the
+  oracle caveat stated next to it; the oracle-free shipped-KB result on unseen terms (mostly coverage 0) and the
+  coverage-dependent shipped-KB result on seen terms are reported beside it, each labelled in the output (`headline` block).
+  A number on seen terms is never a headline.
+* **Refuted if** (per KB, language) the Holm-adjusted term-level p >= 0.05 **or** the 95 % cluster-bootstrap CI of the gain on the
   ambiguity subset includes 0, **or** the gain is < 5 percentage points. A gain only in the `oracle` KB and none in the
   shipped KBs means: context selects senses correctly *when the glossary has them*, but the shipped data are too small
   to matter - report exactly that.
 * **Known limits.** `oracle` coverage is perfect by construction (a mechanism test). The shipped KB and the UICT draft
   were authored with the same assistant, so overlap is not independent evidence of real-world coverage. The MT-only
   baseline needs an engine; it is `NOT RUN` unless the owner records answers (`--mt-answers`).
+
+### Threats to validity of RQ1 (added in 4.0.1, before any reportable result)
+
+1. **Non-independent items.** 375 items but 168 distinct terms (65 of 167 in 4.0.0). Item-level tests treat every item as an
+   independent trial; with items nested in terms, they overstate certainty (synthetic demonstration with clustering changing the
+   answer: `tests/test_experiments.py::ClusterStatsTests`). Mitigation: terms are resampled / compared as units.
+2. **Contamination by shared authorship.** The shipped `database.json`, the starter packs and the UICT items were drafted by the
+   same assistant. A term present in both ("seen": 61 of 375 items, 25 terms at 4.0.1, computed by `scripts/uict_tools.py overlap`)
+   can look correct because one author wrote both sides. Mitigation: X1 reports seen and unseen separately; the headline uses
+   unseen terms; seen-term numbers are labelled coverage-dependent and contaminated.
+3. **The oracle is a mechanism test.** Its glossary is built from the gold of the same items, so coverage is perfect and the number
+   measures sense selection only. On unseen terms the oracle-free (shipped-KB) comparison has almost no coverage, so the effect of
+   context on a *real* glossary cannot be estimated from this dataset; that needs an independent glossary or real user vocabulary.
+4. **Single, unreviewed annotator.** All items are `draft_ai`: gold translations may be wrong, and no inter-annotator agreement
+   exists. Results stay `NOT FOR REPORTING` until items are reviewed (`REVIEW.md`).
+5. **Window title / host are hand-written** and match the context rules the app ships; a real title would be noisier.
+6. **Multiple comparisons.** 144 comparisons per run (3 KBs x 2 languages x 6 subsets x 4 context pairs) share one Holm family,
+   which is conservative; subsets overlap, so the tests are not independent either.
 
 ## RQ2 - Does the learned-template translation memory reduce engine calls and latency without lowering accuracy?
 
@@ -81,9 +106,9 @@ No claim of "state of the art", "outperforms" or "novel" is made anywhere in the
 
 | Date | Change | Reason |
 | :-- | :-- | :-- |
-| - | none yet | - |
+| 2026-12-10 (4.0.1) | RQ1 design: primary inference is now a cluster bootstrap CI plus an exact term-level sign test (Holm over all comparisons); item-level McNemar / bootstrap / Wilson kept as SECONDARY; seen / unseen subsets, a labelled headline and threats to validity added; dataset grown from 167 to 375 draft items (65 to 168 terms) | UICT items are clustered by term and the shipped glossaries share an author with the items. Made BEFORE any reportable run: every item is still `draft_ai`, so no result was seen that could have motivated it. |
 
-## References 
+## References (only items the author is sure exist; verify page numbers before final submission)
 
 * McNemar, Q. (1947). Note on the sampling error of the difference between correlated proportions or percentages.
   *Psychometrika* 12(2), 153-157.

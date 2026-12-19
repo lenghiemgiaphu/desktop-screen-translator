@@ -1,12 +1,13 @@
 """Opt-in update check against the project's GitHub releases (never downloads or installs anything)."""
 from __future__ import annotations
 
-import json
 import re
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from typing import Callable, Optional, Tuple
+
+from . import jsonsafe
 
 DEFAULT_REPO = "lenghiemgiaphu/UI_Screen_Translator_Tool"
 API = "https://api.github.com/repos/{repo}/releases/latest"
@@ -55,7 +56,7 @@ def check_for_update(current: str, repo: str = DEFAULT_REPO, *, timeout: float =
         "Accept": "application/vnd.github+json", "User-Agent": f"ContextualUITranslator/{current}"})
     try:
         with (opener or urllib.request.urlopen)(request, timeout=timeout) as resp:
-            data = json.loads(resp.read(300_000).decode("utf-8"))
+            data = jsonsafe.loads(resp.read(300_000).decode("utf-8"))
     except (urllib.error.URLError, OSError, ValueError, TimeoutError):
         return None
     info = parse_release(data)

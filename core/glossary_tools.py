@@ -17,8 +17,8 @@ from pathlib import Path
 from typing import Dict, FrozenSet, Iterable, List, Optional, Sequence, Set, Tuple
 
 from .context_detector import GLOBAL_CONTEXT
-from .glossary import (NON_LANGUAGE_KEYS, Glossary, context_value, entry_languages, entry_pair, is_language_key,
-                       parse_contexts)
+from .glossary import (NON_LANGUAGE_KEYS, Glossary, context_value, entry_languages, entry_pair, entry_tag_list,
+                       is_language_key, parse_contexts)
 from .text_utils import normalize_for_match
 
 Snapshot = Dict[str, dict]
@@ -94,7 +94,7 @@ def merge_group(snapshot: Snapshot, keep_id: str, merge_ids: Sequence[str],
             keep["pinyin"] = e["pinyin"]
     tags: List[str] = []
     for e in pool:
-        for t in (e.get("tags") if isinstance(e.get("tags"), list) else []):
+        for t in entry_tag_list(e):
             if t not in tags:
                 tags.append(t)
     if tags:
@@ -139,8 +139,7 @@ def apply_bulk(snapshot: Snapshot, ids: Iterable[str], *, context=None, add_tags
             if parse_contexts(entry.get("context")) != parse_contexts(context) or "context" not in entry:
                 entry["context"] = context_value(context)
         if add or remove:
-            tags = [t for t in (entry.get("tags") if isinstance(entry.get("tags"), list) else [])
-                    if str(t).lower() not in remove]
+            tags = [t for t in entry_tag_list(entry) if str(t).lower() not in remove]
             for t in add:
                 if t.lower() not in {str(x).lower() for x in tags}:
                     tags.append(t)
@@ -289,7 +288,10 @@ def parse_csv_text(text: str, default_pair: Tuple[str, str]) -> List[ImportRow]:
     except csv.Error:
         dialect = csv.excel
     reader = csv.reader(io.StringIO(text), dialect)
-    rows = [r for r in reader if any(c.strip() for c in r)]
+    try:
+        rows = [r for r in reader if any(c.strip() for c in r)]
+    except csv.Error as exc:                           # a stray CR, a field over the 128 KB limit ...
+        raise ValueError(f"invalid CSV: {exc}") from None
     if not rows:
         return []
     header = [c.strip().lower() for c in rows[0]]
@@ -351,18 +353,38 @@ def parse_xlsx(path: Path, default_pair: Tuple[str, str]) -> List[ImportRow]:
         raise ValueError("reading .xlsx needs the optional 'openpyxl' package")
     if path.stat().st_size > MAX_IMPORT_BYTES:
         raise ValueError("file is larger than 20 MB")
-    wb = load_workbook(path, read_only=True, data_only=True)
     try:
-        ws = wb.active
-        rows = [["" if c is None else str(c) for c in r] for r in ws.iter_rows(values_only=True)]
-    finally:
-        wb.close()
+        with path.open("rb") as fh:
+            wb = load_workbook(fh, read_only=True, data_only=True)
+            try:
+                ws = wb.active
+                if ws is None:
+                    raise ValueError("not a readable .xlsx workbook (no active sheet)")
+                rows = [["" if c is None else str(c) for c in r] for r in ws.iter_rows(values_only=True)]
+            finally:
+                wb.close()
+    except ValueError:
+        raise
+    except Exception as exc:                  # BadZipFile, KeyError, InvalidFileException, XML errors ... of a damaged file
+        raise ValueError(f"not a readable .xlsx workbook ({type(exc).__name__})") from None
     buf = io.StringIO()
     csv.writer(buf).writerows(r for r in rows[:MAX_IMPORT_ROWS + 1] if any(c.strip() for c in r))
     return parse_csv_text(buf.getvalue(), default_pair)
 
 
 _XML_LANG = "{http://www.w3.org/XML/1998/namespace}lang"
+
+
+def _seg_text(tuv) -> str:
+    """Text of the ``<seg>`` child of a TMX ``<tuv>`` ('' when there is none)."""
+    seg = tuv.find("seg")
+    return "".join(seg.itertext()) if seg is not None else ""
+
+
+def _context_text(value) -> str:
+    """``context_value`` may return a list of keys: the import row wants one comma-separated string."""
+    ctx = context_value(value)
+    return ctx if isinstance(ctx, str) else ",".join(ctx)
 
 
 def parse_tmx_or_tbx(text: str) -> List[ImportRow]:
@@ -380,7 +402,7 @@ def parse_tmx_or_tbx(text: str) -> List[ImportRow]:
     for el in root.iter():
         tag = el.tag.split("}")[-1]
         if tag == "tu":
-            groups.append([(short(v.get(_XML_LANG) or v.get("lang") or ""), "".join((v.find("seg").itertext()) if v.find("seg") is not None else ""))
+            groups.append([(short(v.get(_XML_LANG) or v.get("lang") or ""), _seg_text(v))
                            for v in el if v.tag.split("}")[-1] == "tuv"])
         elif tag == "termEntry":
             groups.append([(short(ls.get(_XML_LANG) or ""), "".join(next((t for t in ls.iter() if t.tag.split("}")[-1] == "term"), ET.Element("x")).itertext()))
@@ -411,8 +433,7 @@ def parse_file(path, default_pair: Tuple[str, str] = ("en", "vi")) -> List[Impor
         return parse_tmx_or_tbx(text)
     if suffix == ".json":
         from .exporter import _parse_json            # reuse the proven JSON reader (app JSON and row lists)
-        return [ImportRow(i, r.source_lang, r.front, r.target_lang, r.back, r.pinyin,
-                          context_value(r.context) if isinstance(context_value(r.context), str) else ",".join(context_value(r.context)))
+        return [ImportRow(i, r.source_lang, r.front, r.target_lang, r.back, r.pinyin, _context_text(r.context))
                 for i, r in enumerate(_parse_json(path), 1)]
     if suffix in (".txt", ".tsv") and (text.startswith("#") or "\t" in text.split("\n", 1)[0]):
         return parse_anki_text(text, default_pair)
@@ -478,7 +499,7 @@ def commit(glossary: Glossary, rows: Sequence[ImportRow], overwrite_conflicts: O
         report.added += out.action == "added"
         report.updated += out.action == "updated"
         report.skipped += out.action == "skipped"
-        extra = {}
+        extra: Dict[str, object] = {}
         if r.tags:
             extra["tags"] = r.tags
         if r.note:

@@ -24,7 +24,7 @@ class CommandPalette(QDialog):
         self.setWindowFlags(Qt.Dialog | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
         self.setAttribute(Qt.WA_TranslucentBackground, True)
         self.setStyleSheet(components_qss(theme))
-        self.setAccessibleName("Command palette")
+        self.setAccessibleName(tr("ui.command_palette"))
         outer = QVBoxLayout(self)
         outer.setContentsMargins(16, 16, 16, 16)
         box = QFrame()

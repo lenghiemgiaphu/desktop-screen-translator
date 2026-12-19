@@ -65,8 +65,8 @@ def border_pixels(image, box: Rect, margin: int = 2) -> List[RGB]:
 
 
 def luminance(rgb: RGB) -> float:
-    def lin(c: int) -> float:
-        c = c / 255
+    def lin(channel: int) -> float:
+        c = channel / 255
         return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
     r, g, b = rgb
     return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
@@ -141,7 +141,9 @@ def fit_font_size(text: str, box_w: float, box_h: float,
     while lo <= hi:
         mid = (lo + hi) // 2
         size = mid / 2
-        lines = wrap_text(text, box_w, lambda s, size=size: measure(s, size))
+        def measure_at(s: str, size: float = size) -> float:             # size bound per iteration
+            return measure(s, size)
+        lines = wrap_text(text, box_w, measure_at)
         if len(lines) * size * line_height <= box_h and all(measure(l, size) <= box_w + 0.5 for l in lines):
             best, lo = (size, lines), mid + 1
         else:

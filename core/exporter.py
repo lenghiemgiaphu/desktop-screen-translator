@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, List, Optional, Tuple, Union
 
+from . import jsonsafe
 from .context_detector import DOMAIN_LABELS, GLOBAL_CONTEXT
 from .glossary import Glossary, entry_languages, entry_pairs, entry_pinyin, parse_contexts
 from .history import HistoryStore
@@ -410,7 +411,7 @@ def _normalize_context(context) -> Union[str, List[str]]:
 
 def _parse_json(path: Path) -> List[_ImportRow]:
     with open(path, "r", encoding="utf-8-sig") as fh:
-        data = json.load(fh)
+        data = jsonsafe.load(fh)
     rows: List[_ImportRow] = []
     if isinstance(data, dict):
         for _entry_id, entry in data.items():
@@ -433,6 +434,7 @@ def _entry_to_rows(entry: dict) -> List[_ImportRow]:
     if not translations:
         return []
     declared = entry.get("src_lang")
+    source_lang: Optional[str]
     if isinstance(declared, str) and declared in translations:        # glossary.json entries
         source_lang = declared
     else:
@@ -455,15 +457,22 @@ def _entry_to_rows(entry: dict) -> List[_ImportRow]:
 def _parse_csv(path: Path) -> List[_ImportRow]:
     rows: List[_ImportRow] = []
     with open(path, "r", encoding="utf-8-sig", newline="") as fh:
-        reader = csv.DictReader(fh)
-        if not reader.fieldnames:
-            return rows
-        for index, obj in enumerate(reader, 1):
-            row = _row_from_obj(obj)
-            if row is None:
-                log.warning("CSV row %d skipped: missing Front/Back", index)
-            else:
-                rows.append(row)
+        try:
+            return _read_csv_rows(fh, rows)
+        except csv.Error as exc:                       # a stray CR, a field over the 128 KB limit ...
+            raise ValueError(f"invalid CSV: {exc}") from None
+
+
+def _read_csv_rows(fh, rows: List[_ImportRow]) -> List[_ImportRow]:
+    reader = csv.DictReader(fh)
+    if not reader.fieldnames:
+        return rows
+    for index, obj in enumerate(reader, 1):
+        row = _row_from_obj(obj)
+        if row is None:
+            log.warning("CSV row %d skipped: missing Front/Back", index)
+        else:
+            rows.append(row)
     return rows
 
 

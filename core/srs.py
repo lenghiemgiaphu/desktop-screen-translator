@@ -130,7 +130,7 @@ class StudySession:
     """Walks a queue; failed cards return after ``RELEARN_GAP`` others. ``clock`` returns today's date."""
 
     def __init__(self, queue: Sequence[StudyCard], clock: Callable[[], date] = date.today,
-                 timer: Callable[[], float] = None):                       # type: ignore[assignment]
+                 timer: Optional[Callable[[], float]] = None):
         import time
         self._timer = timer or time.monotonic
         self.clock = clock

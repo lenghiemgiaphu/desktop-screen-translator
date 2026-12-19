@@ -36,10 +36,11 @@ toolkit (`study/`), a fail-closed report builder, and the portfolio documents (`
 
 | Item | Status |
 | :-- | :-- |
-| UICT dataset (`data/uict/`) | 167 draft items, **all `draft_ai`**, none reviewed, no inter-annotator agreement yet (target was 300+) |
-| X1 context ablation | harness done and tested; **no reportable result** until items are reviewed |
+| UICT dataset (`data/uict/`) | 375 draft items over 168 distinct terms (the unit of analysis: items of one term are not independent), **all `draft_ai`**, none reviewed or checked against documentation, no inter-annotator agreement yet; 61 items / 25 terms also appear in the shipped glossaries (contaminated, reported separately) |
+| X1 context ablation | harness done and tested (cluster-aware statistics, seen / unseen terms); **no reportable result** until items are reviewed |
 | X2 translation memory | runs on synthetic streams with a fake engine (mechanism check only); see `results/` after running |
-| X3 real-screenshot OCR, X4 watch gating, X5 Windows profile | **not run** (no screenshot set, no Watch mode, no Windows machine) |
+| X3 real-screenshot OCR | tooling built and tested on generated images (`scripts/annotate_screens.py`, `scripts/screens_tools.py`, `experiments/x3_ocr.py`); **not run**: no real screenshot has been annotated |
+| X4 watch gating, X5 Windows profile | **not run** (no Watch mode, no Windows machine) |
 | User study (RQ5) | toolkit only; **no participants, no data** |
 | Technical report | template builds only from reportable results; currently refuses to build |
 
@@ -73,7 +74,7 @@ It started as a single-file prototype (`snipping_tool.py`). This version is a mo
 | UX | hard-coded Tesseract path, primary monitor, language reset on every scan | auto-discovery, settings dialog, multi-monitor + High-DPI, persistent `config.json`, `+ Save` to your glossary |
 | Telemetry | none | **opt-in**, validated allow-list of numbers / enums only (no text, paths or screenshots), insert-only RLS + CHECK constraints on Supabase |
 | Packaging | run from source | one-file PyInstaller `.exe` (`build.spec` + `scripts/build_exe.py`), data in `%APPDATA%`, SHA-256 checksums |
-| Evidence | none | 350+ unit tests (incl. regression tests for every audited bug), CI on Windows + Linux, a reproducible CER / WER / latency benchmark |
+| Evidence | none | a unit-test suite (incl. regression tests for every audited bug; last measured counts: see README "Status and evidence"), CI on Windows + Linux, a reproducible CER / WER / latency benchmark |
 
 ---
 
@@ -149,6 +150,9 @@ contextual-ui-translator/
 ├── config.py                   # config.json manager, data dir (incl. portable mode), Tesseract auto-discovery
 ├── core/                       # Qt-free engine (unit-tested and benchmarked headlessly)
 │   ├── context_detector.py     # foreground process/title (ctypes) -> domain; custom domains + per-app rules
+│   ├── demo.py                 # v4.0.1 `main.py --demo`: offline flow on bundled SYNTHETIC images (glossary + memory only, no Qt)
+│   ├── hover.py                # v4.0.1 hover translate: block under the cursor, cheap-engine policy, per-minute LLM cap
+│   ├── jsonsafe.py             # v4.0.1 json.load(s) that turns RecursionError (deeply nested JSON) into a plain ValueError
 │   ├── ocr_engine.py           # preprocessing, multi-pass OCR, bounding-box layout (the Tesseract backend core)
 │   ├── glossary.py             # context-weighted fuzzy matching, term hints, thread-safe persistence
 │   ├── glossary_tools.py       # duplicates / conflicts, bulk edit, find & replace, import preview + commit
@@ -233,7 +237,12 @@ contextual-ui-translator/
 │   ├── benchmark_backends.py   # the same cases for every available OCR backend
 │   ├── measure_core.py         # micro-measurements of the Qt-free v3 code paths
 │   ├── build_uict_draft.py     # v4.0 regenerates the AI-drafted UICT items (status draft_ai)
-│   ├── uict_tools.py           # v4.0 UICT validate / stats / Cohen kappa / promote / export (reviewed-only guard)
+│   ├── uict_tools.py           # v4.0 UICT validate / stats / overlap / Cohen kappa / promote / export (reviewed-only guard); kb_overlap is computed
+│   ├── screens_tools.py        # v4.0.1 real-screenshot OCR set: schema, consistency checker, dev/test split, frozen test hash
+│   ├── audit_accessibility.py  # v4.0.1 static accessibility audit (contrast, accessible names, shortcuts); numbers feed docs/ACCESSIBILITY.md
+│   ├── annotate_screens.py     # v4.0.1 CLI annotator (expected text per line; deliberately no OCR pre-fill)
+│   ├── make_demo_images.py     # v4.0.1 renders assets/demo/*.png (synthetic UI drawings) + demo.json
+│   ├── make_screenshots.py     # v4.0.1 renders the real widgets offscreen into assets/generated/ (+ MANIFEST.json); needs PyQt5
 │   ├── build_report.py         # v4.0 fills the report template from results/; fails on missing, stale or draft results
 │   ├── make_notices.py         # v4.0 THIRD_PARTY_NOTICES.md from installed package metadata (never from memory)
 │   ├── dependency_sizes.py     # on-disk size of the (optional) dependencies
@@ -324,7 +333,7 @@ From word boxes the pipeline rebuilds lines, splits rows at very wide gaps (labe
 5. **History** shows the last 100 translations.
 6. **`Ctrl+K`** opens the command palette; **`Ctrl+R`** re-scans, **`Ctrl+E`** exports, **`Ctrl+M`** toggles the compact view, click / `Ctrl` / `Shift` select cards (then Save / Export act on the selection), **`Ctrl+Shift+L`** toggles the Lens, tray -> *Study...* starts a review.
 
-`python main.py --check` prints an environment diagnosis (missing packages, Tesseract path and packs, glossary, config, telemetry on/off). The device id and API key are hidden, so the output is safe to paste into a bug report.
+`python main.py --demo` runs the whole flow offline on bundled synthetic UI images (glossary and translation memory only: no key, no network; if no OCR backend is installed it says so and uses the images' known text, which is not OCR; source runs only: the packaged .exe is a windowed app without a console). `python main.py --check` prints an environment diagnosis (missing packages, Tesseract path and packs, glossary, config, telemetry on/off). The device id and API key are hidden, so the output is safe to paste into a bug report.
 
 ---
 
@@ -447,7 +456,7 @@ pytest -v          # or, with no extra dependency: python -m unittest discover -
 
 The suite needs neither Qt nor a Tesseract binary (CI runs it on Windows and Linux). `pytest tests/ui` runs the offscreen Qt layer and `GOLDEN_UPDATE=1 pytest tests/ui/test_golden.py` regenerates the golden images (see the docstring of that file).
 
-350+ tests cover glossary scoring (shortcut stripping, CJK normalisation, context boost/penalty), OCR preprocessing and geometry (synthetic PIL images, bounding-box fixtures, mocked Tesseract, monospace repair, code and STEM tokens), the translator (routing, caching, batching, offline handling, timeouts, stuck-request cap), configuration and context detection, exports (UTF-8 BOM, CSV formula neutralisation, Markdown escaping), the theme engine (WCAG contrast), and — added after the pre-release audit — **privacy and concurrency regressions**: telemetry never carries paths or text (a real traceback with a `C:\Users\...` path is fed through the pipeline), opting out discards queued events, shutdown is bounded when the network hangs, the glossary survives a read/save race, and `schema.sql` is parsed and compared with the Python allow-list so the two cannot drift. Where practical the regression tests were confirmed to fail against the original code (for example the glossary race); the privacy tests feed a real traceback with a `C:\\Users\\...` path through the pipeline.
+The test suite covers glossary scoring (shortcut stripping, CJK normalisation, context boost/penalty), OCR preprocessing and geometry (synthetic PIL images, bounding-box fixtures, mocked Tesseract, monospace repair, code and STEM tokens), the translator (routing, caching, batching, offline handling, timeouts, stuck-request cap), configuration and context detection, exports (UTF-8 BOM, CSV formula neutralisation, Markdown escaping), the theme engine (WCAG contrast), and — added after the pre-release audit — **privacy and concurrency regressions**: telemetry never carries paths or text (a real traceback with a `C:\Users\...` path is fed through the pipeline), opting out discards queued events, shutdown is bounded when the network hangs, the glossary survives a read/save race, and `schema.sql` is parsed and compared with the Python allow-list so the two cannot drift. Where practical the regression tests were confirmed to fail against the original code (for example the glossary race); the privacy tests feed a real traceback with a `C:\\Users\\...` path through the pipeline.
 
 The Qt layer, hotkey and Win32 calls need a real desktop; verify them with [`docs/MANUAL_QA.md`](docs/MANUAL_QA.md).
 

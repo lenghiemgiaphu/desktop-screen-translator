@@ -48,7 +48,7 @@ from core.i18n import tr
 from ui.detail_panel import DetailPanel
 from ui.illustrations import Illustration
 from ui.palette_dialog import CommandPalette
-from ui.styles import badge_qss, components_qss, glossary_qss
+from ui.styles import badge_qss, components_qss, glossary_qss, menu_label
 
 log = logging.getLogger(__name__)
 
@@ -108,20 +108,20 @@ class GlossaryEntryEditor(QDialog):
         choices = language_choices()
 
         self.src_combo = QComboBox()
-        self.src_combo.addItem("Auto-detect", AUTO)
+        self.src_combo.addItem(tr("gl.auto_detect"), AUTO)
         self.tgt_combo = QComboBox()
         for label, code in choices:
             self.src_combo.addItem(label, code)
             if code != UNDETERMINED:
                 self.tgt_combo.addItem(label, code)
         self.source_edit = QLineEdit()
-        self.source_edit.setPlaceholderText("e.g. task manager")
+        self.source_edit.setPlaceholderText(tr("gl.e_g_task_manager"))
         self.translation_edit = QLineEdit()
-        self.translation_edit.setPlaceholderText("e.g. Trình quản lý tác vụ")
+        self.translation_edit.setPlaceholderText(tr("gl.e_g_tr_nh"))
         self.pinyin_edit = QLineEdit()
-        self.pinyin_edit.setPlaceholderText("e.g. rèn wù guǎn lǐ qì")
-        self.pinyin_btn = QPushButton("Auto")
-        self.pinyin_btn.setToolTip("Fill in the Pinyin of the Chinese text")
+        self.pinyin_edit.setPlaceholderText(tr("gl.e_g_r_n"))
+        self.pinyin_btn = QPushButton(tr("set.ocr_auto"))
+        self.pinyin_btn.setToolTip(tr("gl.fill_in_the_pinyin"))
         self.pinyin_btn.setEnabled(pinyin_available())
         self.pinyin_btn.setAutoDefault(False)
         self.pinyin_btn.clicked.connect(self._auto_pinyin)
@@ -129,28 +129,28 @@ class GlossaryEntryEditor(QDialog):
         pin_row.addWidget(self.pinyin_edit, stretch=1)
         pin_row.addWidget(self.pinyin_btn)
 
-        form.addRow("Source language", self.src_combo)
-        form.addRow("Source", self.source_edit)
-        form.addRow("Translation language", self.tgt_combo)
-        form.addRow("Translation", self.translation_edit)
-        form.addRow("Pinyin", pin_row)
+        form.addRow(tr("gl.source_language"), self.src_combo)
+        form.addRow(tr("gl.source"), self.source_edit)
+        form.addRow(tr("gl.translation_language"), self.tgt_combo)
+        form.addRow(tr("gl.translation"), self.translation_edit)
+        form.addRow(tr("gl.pinyin"), pin_row)
 
         self.context_list = QListWidget()                # checkable domains; none checked = Global
         self.context_list.setMaximumHeight(96)
         for value, label in CONTEXT_CHOICES:
             self._add_context_item(value, label)
-        form.addRow("Context", self.context_list)
+        form.addRow(tr("set.context"), self.context_list)
 
         self.note_edit = QPlainTextEdit()
         self.note_edit.setMaximumHeight(52)
-        form.addRow("Note", self.note_edit)
-        self.star_check = QCheckBox("Starred")
+        form.addRow(tr("gl.note"), self.note_edit)
+        self.star_check = QCheckBox(tr("mgr.starred"))
         form.addRow("", self.star_check)
         self.meta_label = QLabel("")
         form.addRow("", self.meta_label)
         root.addLayout(form)
 
-        self.all_label = QLabel("All translations")
+        self.all_label = QLabel(tr("gl.all_translations"))
         self.all_table = QTableWidget(0, 2)
         self.all_table.setHorizontalHeaderLabels(["Language", "Text"])
         self.all_table.horizontalHeader().setStretchLastSection(True)
@@ -220,7 +220,7 @@ class GlossaryEntryEditor(QDialog):
         if not duplicate:
             created, updated, uses = entry.get("created", ""), entry.get("updated", ""), entry.get("uses", "")
             if created or uses != "":
-                self.meta_label.setText(f"Added {created}   Updated {updated}   Used {uses}x")
+                self.meta_label.setText(tr("gl.meta", created=created, updated=updated, uses=uses))
         langs = entry_languages(entry)
         self._extra_langs = {k: v for k, v in langs.items() if k not in (self.src_lang, self.tgt_lang)}
         if self._extra_langs and not duplicate:          # more than two languages: show them all
@@ -265,10 +265,10 @@ class GlossaryEntryEditor(QDialog):
     def accept(self) -> None:
         vals = self.values()
         if not vals["source"] or not vals["translation"]:
-            QMessageBox.warning(self, "Invalid entry", "Source and translation must not be empty.")
+            QMessageBox.warning(self, tr("gl.invalid_entry"), tr("gl.empty_fields"))
             return
         if vals["src_lang"] == vals["tgt_lang"]:
-            QMessageBox.warning(self, "Invalid entry", "Source and translation language must differ.")
+            QMessageBox.warning(self, tr("gl.invalid_entry"), tr("gl.same_lang"))
             return
         super().accept()
 
@@ -278,12 +278,12 @@ class DatabasePickerDialog(QDialog):
 
     def __init__(self, database: Glossary, config: Config, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Import from Database")
+        self.setWindowTitle(tr("gl.import_from_database"))
         self.setStyleSheet(glossary_qss(config.get("theme")))
         self.setMinimumSize(480, 420)
         root = QVBoxLayout(self)
         self.search_edit = QLineEdit()
-        self.search_edit.setPlaceholderText("Search source or translation...")
+        self.search_edit.setPlaceholderText(tr("gl.search_source_or_translation"))
         self.search_edit.textChanged.connect(self._filter)
         root.addWidget(self.search_edit)
         self.list = QListWidget()
@@ -294,7 +294,7 @@ class DatabasePickerDialog(QDialog):
             self.list.addItem(item)
         root.addWidget(self.list, stretch=1)
         bottom = QHBoxLayout()
-        self.select_all_btn = QPushButton("Select all")
+        self.select_all_btn = QPushButton(tr("popup.select_all"))
         self.select_all_btn.setAutoDefault(False)
         self.select_all_btn.clicked.connect(self.list.selectAll)
         bottom.addWidget(self.select_all_btn)
@@ -369,17 +369,17 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
 
         top = QHBoxLayout()
         self.search_edit = QLineEdit()
-        self.search_edit.setPlaceholderText("Search every language and pinyin...")
+        self.search_edit.setPlaceholderText(tr("gl.search_every_language_and"))
         self.search_edit.textChanged.connect(lambda _t: self._search_timer.start())
         self.filter_combo = QComboBox()
-        self.filter_combo.addItem("All contexts", "")
-        self.filter_combo.addItem("Global", GLOBAL_CONTEXT)
+        self.filter_combo.addItem(tr("gl.all_contexts"), "")
+        self.filter_combo.addItem(tr("gl.global"), GLOBAL_CONTEXT)
         for value, label in CONTEXT_CHOICES:
             self.filter_combo.addItem(label, value)
         self.filter_combo.currentIndexChanged.connect(lambda _i: self._refresh())
         self.view_combo = QComboBox()
-        self.view_combo.setToolTip("View as: one row per entry, or only entries that have a given language pair")
-        self.view_combo.addItem("View as: Auto", VIEW_AUTO)
+        self.view_combo.setToolTip(tr("gl.view_as_one_row"))
+        self.view_combo.addItem(tr("gl.view_as_auto"), VIEW_AUTO)
         self.view_combo.currentIndexChanged.connect(lambda _i: self._refresh())
         self.pin_btn = QPushButton("\U0001F4CC")
         self.pin_btn.setObjectName("PinBtn")
@@ -400,14 +400,14 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
         self.details_btn.setChecked(True)
         self.details_btn.setAutoDefault(False)
         self.details_btn.toggled.connect(lambda on: self.detail.setVisible(on))
-        self.tools_btn = QPushButton("Tools")
+        self.tools_btn = QPushButton(tr("gl.tools"))
         self.tools_btn.setAutoDefault(False)
         tools = QMenu(self)
         tools.addAction(tr("mgr.duplicates"), self.find_duplicates)
         tools.addAction(tr("mgr.bulk"), self.bulk_edit)
         tools.addAction(tr("mgr.replace"), self.find_replace)
         tools.addSeparator()
-        tools.addAction("Command palette (Ctrl+K)", self.open_palette)
+        tools.addAction(tr("gl.command_palette_ctrl_k"), self.open_palette)
         self.tools_btn.setMenu(tools)
         top.addWidget(self.search_edit, stretch=1)
         top.addWidget(self.star_chip)
@@ -422,7 +422,7 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
 
         self.banner = QLabel("")
         self.banner.setWordWrap(True)
-        self.reset_btn = QPushButton("Reset to bundled...")
+        self.reset_btn = QPushButton(tr("gl.reset_to_bundled"))
         self.reset_btn.setAutoDefault(False)
         self.reset_btn.clicked.connect(lambda: self.reset_to_bundled())
         banner_row = QHBoxLayout()
@@ -507,9 +507,10 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
                                     "Copy selected entries of the bundled database into your glossary")
         self.import_db_btn.setVisible(self.mode == KIND_GLOSSARY and self.database is not None)
         self.import_btn = button("Import...", self.import_file)
-        self.export_btn = QPushButton("Export")
+        self.export_btn = QPushButton(menu_label("Export"))
+        self.export_btn.setAccessibleName(tr("popup.export"))
         self.export_btn.setAutoDefault(False)
-        self.export_btn.setToolTip("Exports the selected rows, else the filtered view, else everything")
+        self.export_btn.setToolTip(tr("gl.exports_the_selected_rows"))
         menu = QMenu(self)
         for label, kind in (("Anki CSV", "csv"), ("Markdown", "md"), ("JSON", "json")):
             menu.addAction(label, lambda k=kind: self.export_rows(k))
@@ -600,7 +601,7 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
                 if col in (COL_SRC, COL_TGT):
                     item.setToolTip(f"{chip_text(row.src_lang if col == COL_SRC else row.tgt_lang)}")
                 if col == COL_PAIR and UNDETERMINED in (row.src_lang, row.tgt_lang):
-                    item.setToolTip("Language not determined - edit the entry to set it")
+                    item.setToolTip(tr("gl.language_not_determined_edit"))
                 self.table.setItem(r, col, item)
             if row.entry_id in selected:
                 self.table.selectRow(r)
@@ -636,14 +637,14 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
     def bulk_edit(self) -> None:
         ids = self.selected_ids()
         if not ids:
-            self.status_label.setText("Select entries first")
+            self.status_label.setText(tr("gl.select_entries_first"))
             return
         dialog = BulkEditDialog(len(ids), self.config.get("theme"), self)
         if dialog.exec_() != QDialog.Accepted:
             return
         new_snapshot, changed = glossary_tools.apply_bulk(self.glossary.snapshot(), ids, **dialog.options())
         if self._mutate(lambda: self.glossary.restore(new_snapshot)):
-            self.status_label.setText(f"{changed} entries changed")
+            self.status_label.setText(tr("gl.entries_changed", n=changed))
 
     def find_replace(self) -> None:
         dialog = FindReplaceDialog(self.glossary.snapshot(), self.config.get("theme"), self.selected_ids(), self)
@@ -654,7 +655,7 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
             return
         new_snapshot = glossary_tools.apply_changes(self.glossary.snapshot(), changes)
         if self._mutate(lambda: self.glossary.restore(new_snapshot)):
-            self.status_label.setText(f"{len(changes)} replacement(s) applied")
+            self.status_label.setText(tr("gl.replacements_applied", n=len(changes)))
 
     def palette_commands(self) -> List[Command]:
         return [Command("add", tr("mgr.add"), "new entry", ""), Command("edit", tr("mgr.edit"), "", "Enter"),
@@ -746,7 +747,7 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
         try:
             result = change()
         except (OSError, ValueError) as exc:
-            QMessageBox.warning(self, "Not saved", str(exc))
+            QMessageBox.warning(self, tr("ov.not_saved"), str(exc))
             return None
         self.undo_stack.push(before)
         self._refresh()
@@ -767,7 +768,7 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
             return outcome
         outcome = self._mutate(change)
         if outcome not in (None, True) and outcome.action == "skipped":
-            self.status_label.setText("Already stored with the same context - nothing was added")
+            self.status_label.setText(tr("gl.already_stored_with_the"))
 
     def duplicate_selected(self) -> None:
         entry_id = self._current_id()
@@ -792,8 +793,8 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
         ids = self.selected_ids()
         if not ids:
             return
-        text = f"Delete entry {ids[0]}?" if len(ids) == 1 else f"Delete {len(ids)} entries?"
-        if QMessageBox.question(self, "Delete", text, QMessageBox.Yes | QMessageBox.No,
+        text = tr("gl.delete_one", id=ids[0]) if len(ids) == 1 else tr("gl.delete_many", n=len(ids))
+        if QMessageBox.question(self, tr("gl.delete_title"), text, QMessageBox.Yes | QMessageBox.No,
                                 QMessageBox.No) != QMessageBox.Yes:
             return
         self._mutate(lambda: self.glossary.delete_many(ids))
@@ -817,7 +818,7 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
         try:
             self.glossary.restore(snapshot)
         except OSError as exc:
-            QMessageBox.warning(self, "Not saved", str(exc))
+            QMessageBox.warning(self, tr("ov.not_saved"), str(exc))
         self._refresh()
 
     # ------------------------------------------------------------ import / export
@@ -829,8 +830,8 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
             return
         counts = self._mutate(lambda: self.glossary.import_entries(self.database, picker.selected_ids()))
         if isinstance(counts, dict):
-            self.status_label.setText(f"Imported from database: {counts['added']} added, "
-                                      f"{counts['updated']} updated, {counts['skipped']} already there")
+            self.status_label.setText(tr("gl.imported_db", added=counts["added"], updated=counts["updated"],
+                                         skipped=counts["skipped"]))
 
     def import_file(self) -> None:
         """Import with a preview and a per-row report; nothing is written until the user confirms."""
@@ -841,11 +842,11 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
         try:
             rows = glossary_tools.parse_file(path, (DEFAULT_PREFER_SOURCE, self._target_default()))
         except Exception as exc:  # noqa: BLE001 - show the reason, never crash
-            QMessageBox.critical(self, "Import failed", str(exc))
+            QMessageBox.critical(self, tr("gl.import_failed"), str(exc))
             return
         rows = glossary_tools.preview(self.glossary, rows)
         if not rows:
-            QMessageBox.information(self, tr("mgr.import"), "The file has no usable rows.")
+            QMessageBox.information(self, tr("mgr.import"), tr("gl.no_rows"))
             return
         dialog = ImportPreviewDialog(rows, self.config.get("theme"), self)
         if dialog.exec_() != QDialog.Accepted:
@@ -855,8 +856,8 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
         self.undo_stack.push(before)
         self._refresh()
         extra = f"; {len(report.errors)} problem(s)" if report.errors else ""
-        self.status_label.setText(f"Imported: {report.added} added, {report.updated} updated, "
-                                  f"{report.overwritten} overwritten, {report.skipped} skipped{extra}")
+        self.status_label.setText(tr("gl.imported", added=report.added, updated=report.updated,
+                                     overwritten=report.overwritten, skipped=report.skipped, extra=extra))
 
     def _target_default(self) -> str:
         return lang_codes(self.config.get("last_target_lang"))["db"]
@@ -874,7 +875,7 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
     def export_rows(self, kind: str) -> Optional[Path]:
         rows = self._vocab_rows(self._rows_to_export())
         if not rows:
-            self.status_label.setText("Nothing to export")
+            self.status_label.setText(tr("gl.nothing_to_export"))
             return None
         names = {"csv": ("glossary_anki.csv", "CSV (*.csv)"), "md": ("glossary_notes.md", "Markdown (*.md)"),
                  "json": ("glossary_export.json", "JSON (*.json)")}
@@ -891,16 +892,16 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
                 Path(path).write_text(json.dumps([r.__dict__ for r in rows], ensure_ascii=False, indent=2),
                                       encoding="utf-8")
         except Exception as exc:  # noqa: BLE001
-            QMessageBox.critical(self, "Export failed", str(exc))
+            QMessageBox.critical(self, tr("gl.export_failed"), str(exc))
             return None
-        self.status_label.setText(f"Exported {len(rows)} rows to {path}")
+        self.status_label.setText(tr("gl.exported", n=len(rows), path=path))
         return Path(path)
 
     def copy_selected(self) -> None:
         rows = self._vocab_rows([r for r in self._rows if r.entry_id in set(self.selected_ids())])
         if rows:
             QApplication.clipboard().setText(exporter.rows_to_tsv(rows))
-            self.status_label.setText(f"Copied {len(rows)} rows")
+            self.status_label.setText(tr("gl.copied_rows", n=len(rows)))
 
     def speak_selected(self) -> None:
         ids = self.selected_ids()
@@ -913,15 +914,13 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
         """Database mode: replace database.json with the bundled copy (a backup is kept; undoable)."""
         if self.mode != KIND_DATABASE:
             return False
-        if QMessageBox.question(self, "Reset to bundled",
-                                "Replace ALL entries with the bundled database? Your changes are lost "
-                                "(a backup is kept as database.json.bak1, and Undo restores them).",
+        if QMessageBox.question(self, tr("gl.reset_title"), tr("gl.reset_text"),
                                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
             return False
         try:
             data = json.loads(self.bundled_path.read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:
-            QMessageBox.critical(self, "Reset failed", f"Could not read the bundled database: {exc}")
+            QMessageBox.critical(self, tr("gl.reset_failed"), tr("gl.reset_read", error=exc))
             return False
         return bool(self._mutate(lambda: self.glossary.restore(data)))
 
@@ -930,12 +929,12 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
         if not self.selected_ids():
             return
         menu = QMenu(self)
-        menu.addAction("Edit", self.edit_selected)
-        menu.addAction("Delete", self.delete_selected)
-        menu.addAction("Copy", self.copy_selected)
-        speak = menu.addAction("Speak", self.speak_selected)
+        menu.addAction(tr("mgr.edit"), self.edit_selected)
+        menu.addAction(tr("mgr.delete"), self.delete_selected)
+        menu.addAction(tr("popup.copy"), self.copy_selected)
+        speak = menu.addAction(tr("popup.speak"), self.speak_selected)
         speak.setEnabled(self.speech is not None and getattr(self.speech, "available", False))
-        menu.addAction("Star / unstar", self.toggle_star)
+        menu.addAction(tr("gl.star_unstar"), self.toggle_star)
         menu.exec_(self.table.viewport().mapToGlobal(pos))
 
     # ----------------------------------------------------------- header state

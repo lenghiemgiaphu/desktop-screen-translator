@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import importlib
 from dataclasses import dataclass
-from typing import List, Optional, Sequence, Union
+from typing import Any, List, Optional, Sequence, Union
 
 from . import codes
 from .base import Capabilities, EngineContext, EngineError, ErrorKind, EngineResult, TranslationEngine
@@ -31,7 +31,7 @@ class PackInfo:
     to_code: str
     size_mb: float
     installed: bool
-    ref: object = None
+    ref: Any = None                      # the argostranslate package object (it has .download())
 
 
 def _size_mb(pkg) -> float:

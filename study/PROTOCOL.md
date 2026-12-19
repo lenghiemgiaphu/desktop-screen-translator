@@ -10,6 +10,16 @@ tool and half with the manual baseline (their own browser, dictionary or transla
 Counterbalancing: participants alternate which condition comes first (A-B / B-A) and the task-to-condition assignment is
 swapped between the two groups (task set 1 with tool for odd participants, with manual for even ones).
 
+**Order counterbalancing (how to do it and how it is checked).** Assign participants to the two sequences in strict alternation
+(P01 tool-first, P02 manual-first, P03 tool-first, ...) so that the numbers differ by at most 1 at any time; do not choose
+the sequence by who "seems comfortable". Record in `tasks.csv` the optional column `order` = the order in which that participant
+did the task (1, 2, 3, ...). `python study/analyze.py` then reports how many participants did the tool first / the manual
+baseline first and adds a note when they differ by more than 1; without the `order` column it says that order effects
+cannot be checked. Counterbalancing spreads learning and fatigue across conditions but does not remove them: with fewer than
+about 12 participants the order groups are too small to test for an order effect, so it is only reported descriptively.
+Every task should be done under BOTH conditions across participants; the script lists tasks done under one condition only
+(their difficulty would be confounded with the condition).
+
 ## 2. Participants
 Adults (18+) who can read English UI text and Vietnamese; target **pilot n >= 3, then n >= 12**. Recruit from classmates /
 online communities; no payment-dependent pressure; no one the owner grades or supervises. Under-18 participants require a
@@ -39,11 +49,15 @@ Photograph / copy only the participant's *answers* (text), strip ids and conditi
 * No data go into the repository: `study/data/` is git-ignored.
 
 ## 7. Data files (`study/data/`)
-`tasks.csv`: `participant_id, task_id, condition (tool|manual), time_s, score (0|1|2)` plus optional `order, scorer_id`.
+`tasks.csv`: `participant_id, task_id, condition (tool|manual), time_s, score (0|1|2)` plus optional `order, scorer_id`
+(`order` is needed for the counterbalancing check in section 1).
 `sus.csv`: `participant_id, q1 ... q10` (1-5), optional `language`.
 Analysis: `python study/analyze.py --data study/data`. Fixtures in `study/example_data/` are **SYNTHETIC - NEVER CITE**.
 
 ## 8. Power and threats to validity (honest note)
+* **Success is analysed per participant.** The pooled success rate over all tasks is descriptive only (participants who did more
+  tasks weigh more; the tasks of one participant are not independent). The script reports each participant's success rate per
+  condition and tests the paired per-participant difference (exact Wilcoxon, bootstrap CI of the mean difference).
 * n = 12 in a within-subject design can detect only large effects; the exact Wilcoxon test cannot reach p < 0.05 with fewer than
   6 non-zero pairs. Report effect sizes and bootstrap CIs, not just p.
 * Internal: learning effects (mitigated by counterbalancing, not removed); the facilitator is the developer (experimenter bias:
