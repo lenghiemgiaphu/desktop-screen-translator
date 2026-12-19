@@ -10,6 +10,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import List, Optional
 
+from . import jsonsafe
+
 log = logging.getLogger(__name__)
 
 HISTORY_TIME_FORMAT = "%Y-%m-%d %H:%M"      # v2.4: with the year
@@ -48,7 +50,7 @@ class HistoryStore:
             return []
         try:
             with open(self.path, "r", encoding="utf-8") as fh:
-                data = json.load(fh)
+                data = jsonsafe.load(fh)
             return data if isinstance(data, list) else []
         except (OSError, ValueError) as exc:
             log.warning("Could not read history %s: %s", self.path, exc)

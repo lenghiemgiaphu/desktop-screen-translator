@@ -14,6 +14,7 @@ import uuid
 from pathlib import Path
 from typing import Dict, List, Optional
 
+from core import jsonsafe
 from core.context_detector import BUILTIN_DOMAIN_NAMES, sanitize_app_rules, sanitize_custom_domains
 from core.sensitive import (BUILTIN_PROCESSES, BUILTIN_TITLE_KEYWORDS, sanitize_app_profiles, sanitize_process_list,
                             sanitize_text_list)
@@ -25,7 +26,7 @@ from core.updates import DEFAULT_REPO, valid_repo
 
 log = logging.getLogger(__name__)
 
-APP_VERSION = "4.0.0"
+APP_VERSION = "4.0.1"
 
 APP_NAME = "Contextual UI Screen Translator"
 APP_SERVER_NAME = "ContextualUITranslatorSingleInstance_v3"
@@ -95,6 +96,8 @@ DEFAULTS: Dict[str, object] = {
     "auto_hide_seconds": 0,          # unpinned popup closes itself after N seconds (0 = never)
     "hover_translate": False,        # hold the modifier and hover text to translate it (off by default)
     "hover_modifier": "alt",         # "alt" | "ctrl" | "shift"
+    "hover_allow_llm": False,        # hover may use the paid AI (LLM) engine: OFF by default, hover uses cheap engines only
+    "hover_llm_per_minute": 6,       # cap on hover translations that may use the LLM per rolling minute (1-60)
     "keep_examples": False,          # OPT-IN: store the scanned sentence as an example with a saved term
     "study_new_per_day": 20,
     "study_reviews_per_day": 200,
@@ -234,13 +237,14 @@ def _sanitize_v3(raw: dict, out: dict) -> None:
         if raw.get(key) in allowed:
             out[key] = raw[key]
     for key in ("use_accent_colour", "compact_mode", "hover_actions", "ocr_ui_automation", "autostart", "update_check",
-                "hover_translate", "keep_examples", "snap_to_edge", "onboarding_done", "engine_hint_shown"):
+                "hover_translate", "hover_allow_llm", "keep_examples", "snap_to_edge", "onboarding_done", "engine_hint_shown"):
         if isinstance(raw.get(key), bool):
             out[key] = raw[key]
     out["popup_opacity"] = _int_in(raw.get("popup_opacity"), 85, 100, 100)
     out["auto_hide_seconds"] = _int_in(raw.get("auto_hide_seconds"), 0, 600, 0)
     out["backup_interval_hours"] = _int_in(raw.get("backup_interval_hours"), 0, 24 * 90, 24)
     out["backup_keep"] = _int_in(raw.get("backup_keep"), 1, 365, 14)
+    out["hover_llm_per_minute"] = _int_in(raw.get("hover_llm_per_minute"), 1, 60, 6)
     out["study_new_per_day"] = _int_in(raw.get("study_new_per_day"), 0, 500, 20)
     out["study_reviews_per_day"] = _int_in(raw.get("study_reviews_per_day"), 0, 5000, 200)
     out["translation_engines"] = sanitize_engine_list(raw.get("translation_engines"))
@@ -305,13 +309,13 @@ def sanitize(raw: dict, apply_env: bool = True) -> dict:
     # disabled (""), which the UI treats as "not registered"
     seen: Dict[str, str] = {}
     for key, _label in HOTKEY_KEYS:
-        combo = out[key]
+        combo = str(out[key] or "")
         if not combo:
             continue
         if combo not in seen:
             seen[combo] = key
             continue
-        fallback = DEFAULTS[key]
+        fallback = str(DEFAULTS[key] or "")
         if fallback in seen:
             fallback = ""
         if fallback:
@@ -382,7 +386,7 @@ class Config:
         if self.path.exists():
             try:
                 with open(self.path, "r", encoding="utf-8") as fh:
-                    loaded = json.load(fh)
+                    loaded = jsonsafe.load(fh)
                 raw = loaded if isinstance(loaded, dict) else {}
             except (OSError, ValueError) as exc:
                 log.warning("Ignoring unreadable config %s: %s", self.path, exc)

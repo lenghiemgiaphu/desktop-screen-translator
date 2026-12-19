@@ -4,6 +4,7 @@ from __future__ import annotations
 from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtWidgets import QLabel, QWidget
 
+from core.i18n import tr
 from ui.effects import fade_in
 
 
@@ -13,7 +14,7 @@ class Toast(QLabel):
         self.setObjectName("Toast")
         self.setAttribute(Qt.WA_TransparentForMouseEvents, True)
         self.setAlignment(Qt.AlignCenter)
-        self.setAccessibleName("Notification")
+        self.setAccessibleName(tr("ui.notification"))
         self.effects = effects
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)

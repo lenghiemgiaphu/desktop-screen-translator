@@ -67,7 +67,8 @@ def available_pairs(entries: Iterable[Tuple[str, dict]]) -> List[Tuple[str, str,
 def _row(entry_id: str, entry: dict, src: str, tgt: str) -> ViewRow:
     langs = entry_languages(entry)
     contexts = parse_contexts(entry.get("context"))
-    created = entry.get("created") if isinstance(entry.get("created"), str) else ""
+    raw_created = entry.get("created")
+    created = raw_created if isinstance(raw_created, str) else ""
     uses = entry.get("uses")
     hay = " ".join([entry_id, *langs.values(), entry_pinyin(entry), str(entry.get("note", ""))]).lower()
     return ViewRow(

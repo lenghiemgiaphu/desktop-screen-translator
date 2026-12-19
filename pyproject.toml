@@ -7,3 +7,24 @@ extend-exclude = ["dist", "build", "vendor"]
 # Deliberately narrow: only real bugs (syntax errors, undefined names).
 # Pre-existing style issues must not fail the build.
 select = ["E9", "F63", "F7", "F82"]
+
+[tool.mypy]
+files = ["core"]
+# No global ignore_missing_imports: a missing module is only tolerated where it is listed below.
+warn_unused_configs = true
+
+[[tool.mypy.overrides]]
+# Optional libraries without type stubs / py.typed (the owner's 4.0.0 run: 5 import-untyped + 1 import-not-found).
+# openpyxl is NOT listed: its stubs come from types-openpyxl (requirements-dev.txt).
+module = ["deep_translator", "deep_translator.*", "thefuzz", "thefuzz.*", "pytesseract", "pytesseract.*",
+          "uiautomation", "uiautomation.*"]
+ignore_missing_imports = true
+
+[tool.coverage.run]
+source = ["core", "config", "experiments"]
+branch = true
+omit = ["tests/*"]
+
+[tool.coverage.report]
+show_missing = false
+skip_empty = true

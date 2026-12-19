@@ -12,7 +12,7 @@ import os
 import re
 import sys
 from dataclasses import dataclass, replace
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple, cast
 
 GENERAL = "general"
 GLOBAL_CONTEXT = "global"  # glossary entries valid in every application
@@ -63,7 +63,9 @@ def set_custom_domains(raw) -> None:
 def domain_adjustments(domain: Optional[str]) -> Tuple[int, int]:
     """``(boost, penalty)`` for a domain (the global constants unless the user customised it)."""
     spec = CUSTOM_DOMAINS.get(domain or "")
-    return (int(spec["boost"]), int(spec["penalty"])) if spec else (10, 10)
+    if not spec:
+        return (10, 10)
+    return (int(cast(int, spec["boost"])), int(cast(int, spec["penalty"])))     # sanitize_custom_domains stores ints
 
 
 def all_domain_choices() -> Tuple[Tuple[Optional[str], str], ...]:
@@ -246,7 +248,11 @@ def get_foreground_hwnd() -> int:
 
 def _win32_foreground() -> AppContext:  # pragma: no cover - Windows only
     import ctypes
+    import sys
     from ctypes import wintypes
+
+    if sys.platform !="win32":
+        raise RuntimeError("Windows only")
 
     user32 = ctypes.WinDLL("user32", use_last_error=True)
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)

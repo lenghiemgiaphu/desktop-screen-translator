@@ -321,9 +321,13 @@ class HybridTranslator:
     # ----------------------------------------------------------------- API
     def translate_texts(self, texts: Sequence[str], target_lang_name: str,
                         context: Optional[AppContext] = None,
-                        use_failure_cache: bool = True) -> List[TranslationResult]:
+                        use_failure_cache: bool = True,
+                        engines: Optional[Sequence[str]] = None) -> List[TranslationResult]:
         """Translate ``texts``. ``use_failure_cache=False`` (the Retry button) re-sends lines that
-        failed in the last 30 s instead of answering with the remembered error."""
+        failed in the last 30 s instead of answering with the remembered error.
+
+        ``engines`` restricts THIS call to those engine ids (hover translate uses it to stay on cheap engines); the
+        application profile's own filter still applies on top, so the call can only get narrower, never wider."""
         codes = lang_codes(target_lang_name)
         db_code, gt_code = codes["db"], codes["gt"]
         domain = context.domain if context else GENERAL
@@ -397,7 +401,8 @@ class HybridTranslator:
                     results[idx] = TranslationResult(text, "", Source.ERROR, error="online translation is off",
                                                      error_kind=BLOCKED_SENSITIVE)
             elif self.chain is not None:
-                self._translate_with_chain(bucket, items, gt_code, db_code, context, results, domain, sensitive)
+                self._translate_with_chain(bucket, items, gt_code, db_code, context, results, domain, sensitive,
+                                           only=self._narrow(engines))
             else:
                 self._translate_pending(bucket, items, gt_code, results, domain)
 
@@ -415,7 +420,9 @@ class HybridTranslator:
 
     # ------------------------------------------------------------ internals
     def _chunks(self, items: List[Tuple[int, str]]) -> List[List[Tuple[int, str]]]:
-        chunks, current, size = [], [], 0
+        chunks: List[List[Tuple[int, str]]] = []
+        current: List[Tuple[int, str]] = []
+        size = 0
         for item in items:
             cost = len(item[1]) + 1
             if current and size + cost > self.batch_char_limit:
@@ -501,15 +508,22 @@ class HybridTranslator:
         except Exception:  # noqa: BLE001 - learning is best effort
             log.debug("translation memory learn failed", exc_info=True)
 
+    def _narrow(self, engines: Optional[Sequence[str]]) -> Optional[Tuple[str, ...]]:
+        """The engine ids allowed for one call: the profile filter, further restricted by ``engines`` when given."""
+        profile = self.engine_filter
+        if engines is None:
+            return profile
+        return tuple(e for e in engines if profile is None or e in profile)
+
     def _translate_with_chain(self, source: str, items: List[Tuple[int, str]], gt_code: str, db_code: str,
                               context: Optional[AppContext],
                               results: List[Optional[TranslationResult]], domain: str = GENERAL,
-                              sensitive: bool = False) -> None:
+                              sensitive: bool = False, only: Optional[Sequence[str]] = None) -> None:
         from .langguess import detect_source_lang
         for chunk in self._chunks(items):
             texts = [t for _, t in chunk]
             outcomes = self.chain.translate_batch(texts, source, gt_code, self._engine_context(texts, db_code, context),
-                                                  offline_only=sensitive, only=self.engine_filter)
+                                                  offline_only=sensitive, only=only)
             for (idx, text), outcome in zip(chunk, outcomes):
                 if isinstance(outcome, ChainOutcome):
                     detected = outcome.detected_lang or ""

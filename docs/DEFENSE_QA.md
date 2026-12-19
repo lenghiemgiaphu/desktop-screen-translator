@@ -31,9 +31,9 @@ benchmark, always with "synthetic, seed 7, tuned on it". Where an answer says [r
 21. **Why McNemar?** Paired binary outcomes (same items, two conditions); exact test for small discordant counts.
 22. **Why bootstrap and Holm?** CI of the accuracy difference without distribution assumptions; Holm controls family-wise error over all comparisons I ran (all are reported).
 23. **What is the oracle KB and why is it not cheating?** It is labelled a mechanism test (perfect coverage by construction); I never present it as coverage.
-24. **Is UICT reliable?** Not yet: 167 AI-drafted items, none reviewed, no agreement statistic. After review I report Cohen's kappa. [show `uict_tools.py stats`]
+24. **Is UICT reliable?** Not yet: 375 AI-drafted items over 168 distinct terms (the unit of analysis), none reviewed, no agreement statistic. After review I report Cohen's kappa. [show `uict_tools.py stats`]
 25. **What is Cohen's kappa and why undefined sometimes?** Chance-corrected agreement; undefined if a rater never varies.
-26. **Why not 300+ items?** Time; the true number is reported (167, of which 23 are re-statements in a browser context).
+26. **Why only 168 terms?** Time; items of one term are not independent, so the honest sample size is the number of terms (168 of 375 items, 34 of them re-statements in a browser context), and the statistics resample terms.
 27. **How do you avoid test-on-train?** Frozen test split for real screenshots (not built yet); reviewed-only guard; synthetic seed 7 declared contaminated.
 28. **Threats to validity?** Internal (draft gold, tuning on synthetic), external (two languages, six domains), construct (exact match is strict).
 29. **What does the user study do?** Within-subject tool vs manual lookup, SUS, paired Wilcoxon, effect sizes; pilot n >= 3 then n >= 12. [not run]

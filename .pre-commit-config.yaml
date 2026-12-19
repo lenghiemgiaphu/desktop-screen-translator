@@ -1,0 +1,14 @@
+# Unverified: install with `pip install pre-commit && pre-commit install`.
+repos:
+  - repo: local
+    hooks:
+      - id: unit-tests
+        name: unittest (fast, Qt-free)
+        entry: python -m unittest discover -s tests -t .
+        language: system
+        pass_filenames: false
+      - id: uict-validate
+        name: UICT dataset schema
+        entry: python scripts/uict_tools.py validate
+        language: system
+        pass_filenames: false

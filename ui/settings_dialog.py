@@ -84,7 +84,7 @@ class SettingsDialog(QDialog):
         self.nav = QListWidget()
         self.nav.setObjectName("NavList")
         self.nav.setFixedWidth(170)
-        self.nav.setAccessibleName("Settings sections")
+        self.nav.setAccessibleName(tr("st.settings_sections"))
         for key in NAV:
             self.nav.addItem(tr(key))
         self.pages = QStackedWidget()
@@ -154,11 +154,11 @@ class SettingsDialog(QDialog):
         self.opacity_slider.valueChanged.connect(lambda v: self.opacity_label.setText(f"{v} %"))
         self.compact_cb = QCheckBox(tr("popup.compact"))
         self.compact_cb.setChecked(c.get("compact_mode"))
-        self.hover_actions_cb = QCheckBox("Show card buttons only on hover / focus")
+        self.hover_actions_cb = QCheckBox(tr("st.show_card_buttons_only"))
         self.hover_actions_cb.setChecked(c.get("hover_actions"))
         self.unpinned_combo = QComboBox()
-        self.unpinned_combo.addItem("Move behind other windows when I click elsewhere (default)", "behind")
-        self.unpinned_combo.addItem("Stay on top", "ontop")
+        self.unpinned_combo.addItem(tr("st.move_behind_other_windows"), "behind")
+        self.unpinned_combo.addItem(tr("st.stay_on_top"), "ontop")
         self.unpinned_combo.setCurrentIndex(max(self.unpinned_combo.findData(c.get("unpinned_behavior")), 0))
         self.autohide_spin = QSpinBox()
         self.autohide_spin.setRange(0, 600)
@@ -179,7 +179,7 @@ class SettingsDialog(QDialog):
         form.addRow(tr("set.opacity"), row)
         form.addRow("", self.compact_cb)
         form.addRow("", self.hover_actions_cb)
-        form.addRow("Unpinned popup", self.unpinned_combo)
+        form.addRow(tr("st.unpinned_popup"), self.unpinned_combo)
         form.addRow(tr("set.auto_hide"), self.autohide_spin)
         form.addRow(tr("set.language"), self.language_combo)
         root.addLayout(form)
@@ -230,7 +230,17 @@ class SettingsDialog(QDialog):
             self.hover_mod.addItem(m.upper(), m)
         self.hover_mod.setCurrentIndex(max(self.hover_mod.findData(self.config.get("hover_modifier")), 0))
         form.addRow("", self.hover_cb)
-        form.addRow("Hover key", self.hover_mod)
+        form.addRow(tr("st.hover_key"), self.hover_mod)
+        self.hover_llm_cb = QCheckBox(tr("set.hover_llm"))
+        self.hover_llm_cb.setChecked(bool(self.config.get("hover_allow_llm")))
+        self.hover_llm_spin = QSpinBox()
+        self.hover_llm_spin.setRange(1, 60)
+        self.hover_llm_spin.setAccessibleName(tr("set.hover_llm_cap"))
+        self.hover_llm_spin.setValue(int(self.config.get("hover_llm_per_minute")))
+        self.hover_llm_spin.setEnabled(self.hover_llm_cb.isChecked())
+        self.hover_llm_cb.toggled.connect(self.hover_llm_spin.setEnabled)
+        form.addRow("", self.hover_llm_cb)
+        form.addRow(tr("set.hover_llm_cap"), self.hover_llm_spin)
         self.sel_uia_cb = QCheckBox(tr("sel.uia_only"))
         self.sel_uia_cb.setChecked(bool(self.config.get("selection_uia_only")))
         form.addRow("", self.sel_uia_cb)
@@ -248,6 +258,8 @@ class SettingsDialog(QDialog):
             self.backend_combo.setCurrentIndex(0)
             self.hover_cb.setChecked(False)
             self.hover_mod.setCurrentIndex(0)
+            self.hover_llm_cb.setChecked(False)
+            self.hover_llm_spin.setValue(6)
             self.sel_uia_cb.setChecked(False)
         self._reset_fns[1] = reset
         return page
@@ -272,8 +284,8 @@ class SettingsDialog(QDialog):
         root.addWidget(self._section("Tesseract OCR executable"))
         row = QHBoxLayout()
         self.tess_edit = QLineEdit(c.get("tesseract_path"))
-        self.tess_edit.setPlaceholderText("Leave empty to auto-detect")
-        browse = QPushButton("Browse\u2026")
+        self.tess_edit.setPlaceholderText(tr("st.leave_empty_to_auto"))
+        browse = QPushButton(tr("st.browse"))
         browse.setAutoDefault(False)
         browse.clicked.connect(self._browse)
         row.addWidget(self.tess_edit, stretch=1)
@@ -297,7 +309,7 @@ class SettingsDialog(QDialog):
         if self.installed:
             root.addLayout(grid)
         else:
-            root.addWidget(QLabel("No supported packs found. Check the Tesseract path above."))
+            root.addWidget(QLabel(tr("st.no_supported_packs_found")))
 
         root.addWidget(self._section("Recognition"))
         self.engine_combo = QComboBox()
@@ -309,11 +321,11 @@ class SettingsDialog(QDialog):
         form = QFormLayout()
         form.addRow(tr("set.ocr_engine"), self.engine_combo)
         root.addLayout(form)
-        self.group_cb = QCheckBox("Merge wrapped lines into paragraphs before translating")
+        self.group_cb = QCheckBox(tr("st.merge_wrapped_lines_into"))
         self.group_cb.setChecked(c.get("auto_group_paragraphs"))
-        self.invert_cb = QCheckBox("Automatically invert Dark Mode screenshots")
+        self.invert_cb = QCheckBox(tr("st.automatically_invert_dark_mode"))
         self.invert_cb.setChecked(c.get("dark_mode_auto_invert"))
-        self.uia_cb = QCheckBox("Experimental: read native controls through UI Automation (off by default)")
+        self.uia_cb = QCheckBox(tr("st.experimental_read_native_controls"))
         self.uia_cb.setChecked(c.get("ocr_ui_automation"))
         for w in (self.group_cb, self.invert_cb, self.uia_cb):
             root.addWidget(w)
@@ -334,7 +346,7 @@ class SettingsDialog(QDialog):
         page, root = self._page()
         c = self.config
         root.addWidget(self._section(tr("set.engines")))
-        hint = QLabel("Drag to reorder. The first enabled engine that answers wins; the next one is the fallback.")
+        hint = QLabel(tr("st.drag_to_reorder_the"))
         hint.setObjectName("Status")
         hint.setWordWrap(True)
         root.addWidget(hint)
@@ -387,10 +399,10 @@ class SettingsDialog(QDialog):
         self.test_btn = QPushButton(tr("set.engine_test"))
         self.test_btn.setAutoDefault(False)
         self.test_btn.clicked.connect(lambda: self._test_engine())
-        self.clear_key_btn = QPushButton("Remove stored key")
+        self.clear_key_btn = QPushButton(tr("st.remove_stored_key"))
         self.clear_key_btn.setAutoDefault(False)
         self.clear_key_btn.clicked.connect(lambda: self._clear_key())
-        self.packs_btn = QPushButton("Manage language packs\u2026")
+        self.packs_btn = QPushButton(tr("st.manage_language_packs"))
         self.packs_btn.setAutoDefault(False)
         self.packs_btn.clicked.connect(lambda: self.manage_packs_requested.emit())
         btns = QHBoxLayout()
@@ -497,7 +509,7 @@ class SettingsDialog(QDialog):
         if eid:
             self._pending_keys[eid] = ""
             self.f_key.clear()
-            self.f_key.setPlaceholderText("will be removed when you press OK")
+            self.f_key.setPlaceholderText(tr("st.will_be_removed_when"))
 
     def _test_engine(self) -> None:
         eid = self._current_engine_id()
@@ -527,8 +539,8 @@ class SettingsDialog(QDialog):
         root.addWidget(self._section(tr("set.glossary")))
         form = QFormLayout()
         self.sync_edit = QLineEdit(c.get("sync_folder"))
-        self.sync_edit.setPlaceholderText("Off - choose a OneDrive / Dropbox / network folder to sync")
-        pick = QPushButton("Browse\u2026")
+        self.sync_edit.setPlaceholderText(tr("st.off_choose_a_onedrive"))
+        pick = QPushButton(tr("st.browse"))
         pick.setAutoDefault(False)
         pick.clicked.connect(self._browse_sync)
         srow = QHBoxLayout()
@@ -546,7 +558,7 @@ class SettingsDialog(QDialog):
         open_b.setAutoDefault(False)
         open_b.clicked.connect(lambda: self.open_backups_requested.emit())
         form.addRow(tr("set.backup"), self.backup_spin)
-        form.addRow("Backups to keep", self.backup_keep)
+        form.addRow(tr("st.backups_to_keep"), self.backup_keep)
         form.addRow("", open_b)
         self.examples_cb = QCheckBox(tr("set.keep_examples"))
         self.examples_cb.setChecked(c.get("keep_examples"))
@@ -556,8 +568,8 @@ class SettingsDialog(QDialog):
         self.new_spin.setValue(c.get("study_new_per_day"))
         self.rev_spin.setRange(0, 5000)
         self.rev_spin.setValue(c.get("study_reviews_per_day"))
-        form.addRow("New cards per day", self.new_spin)
-        form.addRow("Reviews per day", self.rev_spin)
+        form.addRow(tr("st.new_cards_per_day"), self.new_spin)
+        form.addRow(tr("st.reviews_per_day"), self.rev_spin)
         root.addLayout(form)
         root.addWidget(self._section(tr("set.app_rules")))
         self.rules_edit = QPlainTextEdit()
@@ -615,14 +627,14 @@ class SettingsDialog(QDialog):
         page, root = self._page()
         c = self.config
         root.addWidget(self._section(tr("set.privacy")))
-        self.history_cb = QCheckBox("Keep a local history of translations (history.json)")
+        self.history_cb = QCheckBox(tr("st.keep_a_local_history"))
         self.history_cb.setChecked(c.get("save_history"))
-        self.snapshot_cb = QCheckBox("Keep the last capture in memory for Re-scan")
+        self.snapshot_cb = QCheckBox(tr("st.keep_the_last_capture"))
         self.snapshot_cb.setChecked(c.get("keep_rescan_snapshot"))
-        self.snapshot_cb.setToolTip("The captured image stays in memory only (never written to disk).")
-        self.telemetry_cb = QCheckBox("Share anonymous usage statistics (off by default)")
+        self.snapshot_cb.setToolTip(tr("st.the_captured_image_stays"))
+        self.telemetry_cb = QCheckBox(tr("st.share_anonymous_usage_statistics"))
         self.telemetry_cb.setChecked(c.get("telemetry_enabled"))
-        self.telemetry_cb.setToolTip("Counts, timings and feature names only - never text or screenshots.")
+        self.telemetry_cb.setToolTip(tr("st.counts_timings_and_feature"))
         for w in (self.history_cb, self.snapshot_cb, self.telemetry_cb):
             root.addWidget(w)
         root.addWidget(self._section(tr("priv.tm")))
@@ -744,36 +756,36 @@ class SettingsDialog(QDialog):
             text = edit.combo()
             if not text:
                 if key == "hotkey":
-                    QMessageBox.warning(self, "Invalid hotkey", "The capture hotkey must not be empty.")
+                    QMessageBox.warning(self, tr("st.invalid_hotkey"), tr("st.capture_empty"))
                     return
                 continue
             if normalize_hotkey(text) is None:
-                QMessageBox.warning(self, "Invalid hotkey", f"{labels[key]}: use letters, digits and '+', e.g. f8 or ctrl+shift+t.")
+                QMessageBox.warning(self, tr("st.invalid_hotkey"), tr("st.hotkey_format", label=labels[key]))
                 return
         conflicts = hotkey_conflicts(**{key: e.combo() for key, e in self.hotkey_edits.items()})
         if conflicts:
-            QMessageBox.warning(self, "Duplicate hotkeys", "\n".join(conflicts))
+            QMessageBox.warning(self, tr("st.duplicate_hotkeys"), "\n".join(conflicts))
             return
         path = self.tess_edit.text().strip()
         if path and not os.path.isfile(path):
-            QMessageBox.warning(self, "Tesseract not found", "That file does not exist.")
+            QMessageBox.warning(self, tr("st.tess_missing"), tr("st.file_missing"))
             return
         if self.lang_boxes and not any(b.isChecked() for b in self.lang_boxes.values()):
-            QMessageBox.warning(self, "OCR languages", "Select at least one language pack.")
+            QMessageBox.warning(self, tr("st.ocr_languages"), tr("st.pick_pack"))
             return
         sync = self.sync_edit.text().strip()
         if sync and not os.path.isdir(sync):
-            QMessageBox.warning(self, tr("set.sync_folder"), "That folder does not exist.")
+            QMessageBox.warning(self, tr("set.sync_folder"), tr("st.folder_missing"))
             return
         domains_raw = self.parse_domains(self.domains_edit.toPlainText())
         domains = sanitize_custom_domains(domains_raw)
         if len(domains) != len(domains_raw):
             QMessageBox.warning(self, tr("set.custom_domains"),
-                                "Some custom domains were rejected (names: 2-24 lowercase letters / digits, not a built-in name).")
+                                tr("st.domains_rejected"))
             return
         rules_raw = self.parse_rules(self.rules_edit.toPlainText())
         if len(sanitize_app_rules(rules_raw, domains)) != len(rules_raw):
-            QMessageBox.warning(self, tr("set.app_rules"), "Some rules point to an unknown domain.")
+            QMessageBox.warning(self, tr("set.app_rules"), tr("st.rules_unknown"))
             return
         self._store_engine_fields()
         for eid, value in self._pending_keys.items():              # keys go to the Credential Manager only
@@ -810,6 +822,8 @@ class SettingsDialog(QDialog):
             "hotkey_backend": self.backend_combo.currentData(),
             "hover_translate": self.hover_cb.isChecked(),
             "hover_modifier": self.hover_mod.currentData(),
+            "hover_allow_llm": self.hover_llm_cb.isChecked(),
+            "hover_llm_per_minute": self.hover_llm_spin.value(),
             "tesseract_path": self.tess_edit.text().strip(),
             # empty list = "use every installed pack" (auto)
             "ocr_languages": [] if set(checked) == set(self.installed) else checked,

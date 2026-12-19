@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import logging
 import signal
-from typing import Callable, Optional, Tuple
+from typing import Any, Callable, Optional, Tuple, Union
 
 log = logging.getLogger(__name__)
 
@@ -54,8 +54,9 @@ def guard_native_filter(handler: Callable[..., FilterResult],
     return guarded
 
 
-def install_sigint_handler(quit_callback: Callable[[], None]) -> Optional[Callable]:
-    """Install a SIGINT handler that calls ``quit_callback``. Returns the previous handler (None if unavailable).
+def install_sigint_handler(quit_callback: Callable[[], None]) -> Optional[Union[Callable[..., Any], int]]:
+    """Install a SIGINT handler that calls ``quit_callback``. Returns the previous handler as ``signal.signal`` reports it (a callable, or the
+    SIG_DFL / SIG_IGN constants), or None if unavailable.
 
     ``signal.signal`` only works in the main thread; elsewhere (or on exotic platforms) this is a no-op.
     """

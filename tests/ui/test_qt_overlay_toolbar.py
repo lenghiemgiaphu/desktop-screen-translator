@@ -61,6 +61,33 @@ def test_toolbar_fits_at_the_minimum_width_in_both_themes(qtbot, services, confi
         assert 0 <= b.mapTo(bar, QPoint(0, 0)).x() and right <= bar.width()
 
 
+@pytest.mark.parametrize("theme", list(THEMES))
+def test_export_arrow_sits_inside_the_button_on_the_label_line(qtbot, services, config, theme):
+    """Regression: Qt drew the menu indicator at the bottom right, under the label and over the border."""
+    config.update(theme=theme)
+    overlay = make(qtbot, services, texts=["Settings"])
+    overlay.resize(360, 300)                                             # MIN_POPUP_SIZE width
+    overlay.show()
+    qtbot.waitExposed(overlay)
+    btn = overlay.export_btn
+    assert btn.text() == "Export \u25be" and btn.accessibleName() == "Export"
+    assert btn.sizeHint().width() <= btn.width()                         # label (with arrow) is not clipped
+    assert abs(btn.height() - overlay.glossary_btn.height()) <= 1        # the indicator no longer changes the height
+    image = btn.grab().toImage()
+    w, h = image.width(), image.height()
+    background = image.pixelColor(5, h // 2)
+    rows, cols = [], []
+    for y in range(3, h - 3):                                            # skip the 1 px border and rounded corners
+        for x in range(3, w - 3):
+            c = image.pixelColor(x, y)
+            if abs(c.red() - background.red()) + abs(c.green() - background.green()) + abs(c.blue() - background.blue()) > 120:
+                rows.append(y)
+                cols.append(x)
+    assert rows, "nothing drawn inside the button"
+    assert abs((min(rows) + max(rows)) / 2 - h / 2) <= 3                 # ink (label + arrow) is vertically centred
+    assert max(cols) <= w - 5                                            # the arrow is inside the right edge
+
+
 def test_save_twice_does_not_duplicate_and_reports_already_saved(qtbot, services, glossary):
     overlay = make(qtbot, services, texts=["Settings", "hello world"])
     first = overlay.save_all()

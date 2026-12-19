@@ -32,6 +32,7 @@ from core.sensitive import match_sensitive, resolve_profile, sanitize_app_profil
 from core.tm import TranslationMemory
 from core.engines.registry import build_chain, is_default_chain
 from core.glossary_tools import Snapshot  # noqa: F401  (documented type)
+from core.hover import HoverBudget, cursor_in_image, hover_line
 from core.lens_layout import Throttle
 from core.ocr.onnx_ocr import OnnxBackend
 from core.ocr.selector import AutoOcr
@@ -90,6 +91,7 @@ class AppExtras(QObject):
         self._sync_busy = False
         self._backup_busy = False
         self.throttle = Throttle()
+        self.hover_budget = HoverBudget(self.config.get("hover_allow_llm"), self.config.get("hover_llm_per_minute"))
         self.host_reader = HostReader()
         data = cfg_mod.data_dir()
         self.corrections = Corrections(data / "corrections.json")
@@ -305,7 +307,7 @@ class AppExtras(QObject):
         overlay = self.ctl.overlay
         payload = overlay.lens_payload() if overlay is not None else None
         if payload is None or overlay.capture_rect is None:
-            self.ctl.notify("Nothing to overlay yet: scan an area first (the Lens needs the recognised boxes).")
+            self.ctl.notify(i18n.tr("ui.lens_nothing"))
             return
         image, blocks = payload
         rect = overlay.capture_rect
@@ -316,6 +318,7 @@ class AppExtras(QObject):
 
     # --------------------------------------------------------------------------- hover translate
     def apply_hover(self) -> None:
+        self.hover_budget.configure(self.config.get("hover_allow_llm"), self.config.get("hover_llm_per_minute"))
         if self.config.get("hover_translate"):
             self._hover_timer.start(HOVER_POLL_MS)
         else:
@@ -335,20 +338,23 @@ class AppExtras(QObject):
         from ui.snipper import capture_rect, qimage_to_pil
         if self.hover_card is not None:
             self.hover_card.hide()                          # never grab our own card
-        qimg = capture_rect(hover_capture_rect(pos))
+        region = hover_capture_rect(pos)
+        qimg = capture_rect(region)
         if qimg is None:
             return
         image, ctx = qimage_to_pil(qimg), self.detect_context()
         target = self.config.get("last_target_lang")
         services = self.ctl.services
+        dpr = image.width / max(1, region.width())                  # grabbed pixels per logical pixel
+        point = cursor_in_image((pos.x(), pos.y()), (region.x(), region.y()), dpr)
+        budget = self.hover_budget
 
         def work():
             result = services.ocr.recognize(image)
-            texts = result.texts
-            if not texts:
+            line = hover_line(result, point, 12.0 * dpr)             # the block under the cursor, never "the longest line"
+            if not line:
                 return None
-            line = max(texts, key=len) if len(texts) > 1 else texts[0]
-            tr = services.translator.translate_texts([line], target, ctx)[0]
+            tr = services.translator.translate_texts([line], target, ctx, engines=budget.engines())[0]
             return (pos, f"{line}\n→ {tr.translated}") if tr.ok else None
         self.pool.start(_FuncJob("hover", work, self.signals))
 

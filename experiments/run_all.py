@@ -21,7 +21,7 @@ if str(ROOT) not in sys.path:
 if str(ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(ROOT / "scripts"))
 
-from experiments import x1_context, x2_tm  # noqa: E402
+from experiments import x1_context, x2_tm, x3_ocr  # noqa: E402
 from experiments.common import RESULTS, provenance  # noqa: E402
 
 
@@ -37,21 +37,34 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     cfg = json.loads(args.config.read_text(encoding="utf-8"))
     status = {}
     items_path = ROOT / cfg["uict_items"]
+    import uict_tools
+    all_items = uict_tools.load_items(items_path)
+    overlap = uict_tools.overlap_summary(all_items)
+    dataset = {"file": cfg["uict_items"], "n_items": len(all_items), "n_terms": uict_tools.n_terms(all_items),
+               "by_status": uict_tools.stats(all_items)["by_status"], "by_domain": uict_tools.stats(all_items)["by_domain"],
+               "kb_overlap_seen": overlap["seen"], "kb_overlap_unseen": overlap["unseen"]}
 
     try:
         path = x1_context.execute(items_path, args.seed, args.quick, args.allow_draft, args.out, args.mt_answers)
-        status["x1_context"] = {"status": "ran", "file": path.name, "not_for_reporting": bool(args.allow_draft)}
+        x1_doc = json.loads(path.read_text(encoding="utf-8"))
+        status["x1_context"] = {"status": "ran", "file": path.name, "not_for_reporting": bool(args.allow_draft),
+                                "n_items": x1_doc["n_items"], "n_terms": x1_doc["n_terms"]}
     except Exception as exc:  # noqa: BLE001 - report, do not hide
         status["x1_context"] = {"status": "NOT RUN", "reason": str(exc)}
     path = x2_tm.execute(args.seed, args.quick, args.out)
     status["x2_translation_memory"] = {"status": "ran", "file": path.name, "synthetic_stream_and_fake_engine": True}
+    x3_path, x3_reason = x3_ocr.execute("dev", args.seed, args.quick, args.out)
+    if x3_path is None:
+        status["x3_ocr_real_screens"] = {"status": "NOT RUN", "reason": x3_reason}
+    else:
+        status["x3_ocr_real_screens"] = {"status": "ran", "file": x3_path.name, "split": "dev", "not_for_reporting": True}
     for key, reason in cfg["not_run_reasons"].items():
         status[key] = {"status": "NOT RUN", "reason": reason}
 
     meta = provenance()
     meta.update({"seed": args.seed, "quick": args.quick})
     args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "status.json").write_text(json.dumps({"meta": meta, "experiments": status}, indent=2, ensure_ascii=False,
+    (args.out / "status.json").write_text(json.dumps({"meta": meta, "dataset": dataset, "experiments": status}, indent=2, ensure_ascii=False,
                                                     sort_keys=True) + "\n", encoding="utf-8", newline="\n")
     for name, st in status.items():
         print(f"{name:28s} {st['status']}" + (f"  - {st['reason']}" if st.get("reason") else ""))

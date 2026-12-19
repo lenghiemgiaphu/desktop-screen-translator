@@ -12,7 +12,7 @@ from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit,
                              QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
-from core import context_detector
+from core import context_detector, jsonsafe
 from core import sensitive as sens
 from core import web_context as wc
 from core.i18n import tr
@@ -209,7 +209,7 @@ class ContextPage(QWidget):
             return
         try:
             with open(path, "r", encoding="utf-8") as fh:
-                data = json.load(fh)
+                data = jsonsafe.load(fh)
             rules = wc.sanitize_web_rules(data)
         except (OSError, ValueError):
             self.test_result.setText(tr("ctx.import_failed"))

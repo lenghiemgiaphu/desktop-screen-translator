@@ -36,6 +36,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable, Dict, FrozenSet, Iterable, List, NamedTuple, Optional, Sequence, Tuple, Union
 
+from . import jsonsafe
 from .context_detector import GENERAL, GLOBAL_CONTEXT, domain_adjustments
 from .langguess import UNDETERMINED
 from .text_utils import has_han, is_shortcut, normalize_for_match, numeric_tokens
@@ -79,6 +80,12 @@ def entry_languages(entry) -> Dict[str, str]:
         return {}
     return {k: v.strip() for k, v in entry.items()
             if is_language_key(k) and isinstance(v, str) and v.strip()}
+
+
+def entry_tag_list(entry) -> list:
+    """The ``tags`` of an entry as a list (empty when missing or not a list); the items are returned as stored."""
+    raw = entry.get("tags") if isinstance(entry, dict) else None
+    return raw if isinstance(raw, list) else []
 
 
 def entry_pinyin(entry) -> str:
@@ -263,6 +270,8 @@ class Glossary:
         self.kind = kind
         self.path = Path(path) if path else None
         self.threshold = threshold
+        self.pack_id: Optional[str] = None          # set by PackManager for stores built from an installed pack
+        self.pack_name: Optional[str] = None
         self._lock = threading.RLock()
         self._raw: Dict[str, dict] = {}
         self._terms: List[_Term] = []
@@ -297,7 +306,7 @@ class Glossary:
                 try:
                     mtime = self.path.stat().st_mtime
                     with open(self.path, "r", encoding="utf-8") as fh:
-                        loaded = json.load(fh)
+                        loaded = jsonsafe.load(fh)
                 except OSError as exc:
                     # A transient read failure (file locked by AV, mid-write) must NOT wipe the
                     # in-memory entries: the next save() would otherwise persist an empty file.
@@ -362,7 +371,10 @@ class Glossary:
                 log.exception("glossary listener failed")
 
     def _bak(self, n: int) -> Path:
-        return self.path.with_name(f"{self.path.name}.bak{n}")
+        path = self.path
+        if path is None:
+            raise ValueError("a glossary without a file has no backups")
+        return path.with_name(f"{path.name}.bak{n}")
 
     def _rotate_backups(self) -> None:
         """Keep the last ``BACKUP_COUNT`` versions as ``<file>.bak1`` (newest) .. ``.bak3``."""
@@ -903,19 +915,19 @@ class Glossary:
                 self._changed = True
             return SaveOutcome(entry_id, action)
 
-        entry: Dict[str, object] = {source_lang: source_text, target_lang: translated}
+        new_entry: Dict[str, object] = {source_lang: source_text, target_lang: translated}
         if pinyin:
-            entry["pinyin"] = pinyin
-        entry["context"] = stored_context
+            new_entry["pinyin"] = pinyin
+        new_entry["context"] = stored_context
         if is_user_store:
             now = _now()
-            entry.update({"src_lang": source_lang, "created": now, "updated": now,
-                          "origin": origin or "scan"})
+            new_entry.update({"src_lang": source_lang, "created": now, "updated": now,
+                              "origin": origin or "scan"})
             if app:
-                entry["app"] = app
-            entry.update({"uses": 1, "note": "", "starred": False})
+                new_entry["app"] = app
+            new_entry.update({"uses": 1, "note": "", "starred": False})
         entry_id = self._next_id()
-        self._raw[entry_id] = entry                                  # type: ignore[assignment]
+        self._raw[entry_id] = new_entry
         self._changed = True
         return SaveOutcome(entry_id, "added")
 

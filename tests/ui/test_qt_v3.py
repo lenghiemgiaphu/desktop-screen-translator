@@ -329,12 +329,14 @@ def test_palette_commands_and_run_command(qtbot, services):
 
 
 def test_opacity_applies_only_when_unpinned(qtbot, services):
+    from PyQt5.QtWidgets import QApplication
+    if QApplication.platformName() == "offscreen":
+        pytest.skip("Qt offscreen platform plugin ignores window opacity")
     services.config.update(popup_opacity=90, effects="full")
     overlay = make_overlay(qtbot, services)
     assert overlay.windowOpacity() == pytest.approx(0.9, abs=0.02)
     overlay.set_pinned(True)
     assert overlay.windowOpacity() == pytest.approx(1.0)
-
 
 def test_glossary_hit_is_highlighted_and_error_text_is_specific(qtbot, services):
     from ui.overlay import ResultCard

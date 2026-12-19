@@ -58,7 +58,7 @@ def make_key(parsed: ph.Parsed, lang: str, domain: str) -> str:
     """Hash of (template, slot kinds, plural categories, target language, domain class)."""
     raw = "\x1f".join((parsed.template, ",".join(parsed.kinds), ph.plural_key(lang, parsed), (lang or "").lower(),
                        domain or "general"))
-    return hashlib.sha1(raw.encode("utf-8")).hexdigest()
+    return hashlib.sha1(raw.encode("utf-8"), usedforsecurity=False).hexdigest()
 
 
 class TranslationMemory:
@@ -86,10 +86,12 @@ class TranslationMemory:
             conn.executescript(_SCHEMA)
             conn.execute("SELECT COUNT(*) FROM tm").fetchone()          # raises DatabaseError on a damaged file
             conn.commit()
-            return conn
         except Exception:
+            # Release the file handle before the caller tries to move the damaged file aside: on Windows an open
+            # handle makes os.replace() fail with WinError 32 and the recovery would never happen.
             conn.close()
             raise
+        return conn
 
     def _open(self) -> sqlite3.Connection:
         if self.path:

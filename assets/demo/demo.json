@@ -1,0 +1,65 @@
+{
+  "synthetic": true,
+  "caption": "SYNTHETIC DEMO IMAGES: drawings made by scripts/make_demo_images.py, not screenshots of real applications and not evaluation data",
+  "memory_seed": {
+    "source": "3 files changed",
+    "target": "đổi 3 tệp",
+    "lang": "vi",
+    "domain": "ide"
+  },
+  "scenes": [
+    {
+      "image": "vscode_git.png",
+      "id": "vscode_git",
+      "process": "Code.exe",
+      "window_title": "main.py - project - Visual Studio Code",
+      "host": "",
+      "lines": [
+        "Branch",
+        "Merge",
+        "Stage Changes"
+      ],
+      "note": "'Branch' and 'Merge' in a code editor mean the version-control sense."
+    },
+    {
+      "image": "excel_sheet.png",
+      "id": "excel_sheet",
+      "process": "EXCEL.EXE",
+      "window_title": "Book1 - Excel",
+      "host": "",
+      "lines": [
+        "Branch",
+        "Merge Cells",
+        "Freeze Panes",
+        "Pivot Table"
+      ],
+      "note": "The same word 'Branch' in a spreadsheet is a company branch."
+    },
+    {
+      "image": "chrome_settings.png",
+      "id": "chrome_settings",
+      "process": "chrome.exe",
+      "window_title": "Settings - Google Chrome",
+      "host": "",
+      "lines": [
+        "Clear Browsing Data",
+        "Cookies and Site Data",
+        "Site Settings",
+        "On Startup"
+      ],
+      "note": "Browser settings terms from the shipped glossary."
+    },
+    {
+      "image": "terminal_memory.png",
+      "id": "terminal_memory",
+      "process": "Code.exe",
+      "window_title": "Terminal - project - Visual Studio Code",
+      "host": "",
+      "lines": [
+        "9 files changed",
+        "Quokka sync"
+      ],
+      "note": "'9 files changed' is answered by the translation memory (the demo seeds it with '3 files changed'); 'Quokka sync' is in no offline source, so the demo says so instead of calling an online engine."
+    }
+  ]
+}

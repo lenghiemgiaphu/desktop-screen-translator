@@ -38,7 +38,7 @@ class KeyCapture(QLineEdit):
         self.setObjectName("KeyCapture")
         self.setReadOnly(True)
         self.setPlaceholderText(tr("set.press_keys"))
-        self.setAccessibleName("Hotkey")
+        self.setAccessibleName(tr("wiz.step3"))
         self._combo = ""
         self.set_combo(combo)
 

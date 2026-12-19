@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
+from . import jsonsafe
 from .context_detector import BUILTIN_DOMAIN_NAMES, CUSTOM_DOMAINS
 from .glossary import KIND_PACK, Glossary, entry_languages, normalize_for_match
 
@@ -109,8 +110,8 @@ def parse_pack(raw: bytes, *, app_version: str = "3.1.0", path: Optional[Path] =
     if len(raw) > MAX_FILE_BYTES:
         raise PackError("The pack is larger than 5 MB.")
     try:
-        data = json.loads(raw.decode("utf-8-sig"))
-    except (UnicodeDecodeError, json.JSONDecodeError):
+        data = jsonsafe.loads(raw.decode("utf-8-sig"))
+    except ValueError:                       # UnicodeDecodeError, JSONDecodeError, jsonsafe's "nested too deeply"
         raise PackError("The file is not valid JSON.") from None
     if not isinstance(data, dict) or not isinstance(data.get("manifest"), dict) or not isinstance(data.get("entries"), dict):
         raise PackError("A pack needs a 'manifest' and an 'entries' object.")

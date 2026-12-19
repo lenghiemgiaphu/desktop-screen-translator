@@ -17,6 +17,8 @@ MAX_RESPONSE_BYTES = 2_000_000
 def request_json(url: str, *, payload: Optional[object] = None, headers: Optional[Dict[str, str]] = None,
                  timeout: float = 8.0, method: Optional[str] = None, form: Optional[Dict[str, str]] = None):
     """GET / POST ``url`` and parse the JSON answer. Raises :class:`EngineError` (never leaks headers)."""
+    if urllib.parse.urlparse(url).scheme not in ("http", "https"):
+        raise ValueError("Only http and https URLs are allowed")
     hdrs = {"User-Agent": USER_AGENT, "Accept": "application/json"}
     hdrs.update(headers or {})
     data = None
@@ -28,7 +30,7 @@ def request_json(url: str, *, payload: Optional[object] = None, headers: Optiona
         hdrs.setdefault("Content-Type", "application/x-www-form-urlencoded")
     req = urllib.request.Request(url, data=data, headers=hdrs, method=method or ("POST" if data else "GET"))
     try:
-        with urllib.request.urlopen(req, timeout=timeout, context=ssl.create_default_context()) as resp:
+        with urllib.request.urlopen(req, timeout=timeout, context=ssl.create_default_context()) as resp: #nosec B310
             body = resp.read(MAX_RESPONSE_BYTES + 1)
     except urllib.error.HTTPError as exc:
         retry = 0.0

@@ -1,46 +1,60 @@
-# v4.0 report: what shipped, what is verified, what is missing
+# v4.0.1 report ("Close the gaps honestly"): what shipped, what is verified, what is missing
 
-Prepared by an AI assistant with: Python 3.12.3, Linux sandbox, **no network, no Windows, no PyQt5, no pytest / ruff / mypy / rapidfuzz**,
-Tesseract not exercised. All test counts below come from `python -m unittest discover -s tests -t .` (stdlib), not from pytest.
+Prepared by an AI assistant with: Python 3.12.3, Linux sandbox, **no network, no Windows, no PyQt5, no pytest / ruff / mypy / hypothesis / rapidfuzz /
+pypinyin / coverage / bandit**; openpyxl and Pillow were present. All counts below come from `python -m unittest discover -s tests -t .` (stdlib), not from pytest.
+The owner's own Windows run of 4.0.0 is recorded in `CHANGELOG.md` ("Verification on Windows"); **nothing in 4.0.1 has been run on Windows.**
 
 ## Real test result
-964 tests ran, OK, 2 skipped (baseline before my changes: 879 OK, 2 skipped). `tests/ui` (offscreen Qt), golden images, ruff and mypy were **not run**.
-The README's older "~990 test functions" counts functions, not passes.
+| Run | Result |
+| :-- | :-- |
+| Owner, Windows, global Python 3.14.6, pytest, 4.0.0 | 1088 passed, **6 failed**, 3 skipped; `ruff`: all checks passed; `mypy core/`: **30 errors** |
+| Assistant, sandbox, unittest, 4.0.0 as received | 964 tests OK, 2 skipped |
+| Assistant, sandbox, unittest, 4.0.1 | **1124 tests OK, 6 skipped** (2 pypinyin missing, 2 PyQt5 missing, 2 `requirements.lock` not generated) |
+| `tests/ui` (offscreen Qt), golden images, ruff, mypy, hypothesis, coverage | **not run** in 4.0.1: UNVERIFIED until the owner runs them (see OWNER_TODO step 1) |
 
-## Acceptance (tick = done and tested here; UNVERIFIED = written but needs Windows / tools)
+The 6 failures of the owner's run were analysed one by one (root causes in `CHANGELOG.md`): 1 product bug (SQLite handle left open, recovery broken on Windows),
+5 test bugs / test-environment issues. The 30 mypy errors were fixed in the code by reading it; whether `mypy core` is now at zero is **UNVERIFIED**.
+
+## Acceptance tick-list
+Tick = done and tested here (unittest). UNVERIFIED = written but needs Windows / a tool that is not here. [ ] = not done.
+
 | Item | Status |
 | :-- | :-- |
-| P0.1 clean tree, hygiene test | [x] runtime files removed, root `contextual-ui-translator`, hygiene tests pass. Real name in LICENSE / CITATION / README URL left for the owner to decide |
-| P0.2 real pass counts | partial: unittest only (above) |
-| P0.3 plain-http endpoints | [x] `core/netpolicy.py` + tests; Settings warning text UNVERIFIED (no Qt) |
-| P0.4 Ctrl+C / native filter | [x] logic + tests with fakes; Qt wiring in `main.py` / `hotkeys_native.py` UNVERIFIED |
-| P0.5 restore zip-bomb limits | [x] tests |
-| P0.6 default-engine honesty | [x] docs; hint wiring UNVERIFIED |
-| P1-P6 (watch, explain, CJK, hover, vision, compare) | [ ] not built (decision #38) |
-| E0 research questions | [x] `docs/research/QUESTIONS.md` |
-| E1 UICT | partial: 167 draft items (target 300), tools + datasheet + review workflow done; **0 reviewed, no kappa** |
-| E2 screenshot tooling | [ ] not built |
-| E3 X1, X2 | [x] harness + tests. X1 has **no reportable result** (needs reviewed items). X6 partial (taxonomies inside X1/X2). X3, X4, X5 NOT RUN |
-| E4 study toolkit | [x] protocol, EN/VI consent + SUS (VI unvalidated), task cards, rubric, analyze.py + tests, synthetic fixtures; no study run |
-| E5 report | [x] template + fail-closed builder; correctly refuses to build today |
-| E6 reproducibility | partial: Dockerfile / reproduce scripts (never run), CITATION.cff; no lock file with hashes |
-| E7 `--demo` | [ ] not built |
-| Q1 coverage / hypothesis / fuzz | [ ] not done (importer robustness tests only for the backup zip) |
-| Q2 mypy / bandit / pip-audit / SBOM | [ ] not run; CI `research` job added |
-| Q3 threat model | [x] `docs/THREAT_MODEL.md` |
-| Q4 accessibility doc | [ ] not written |
-| Q5 licensing | [x] decision #35 + notices script (18 of 22 packages not installed here, so `THIRD_PARTY_NOTICES.md` is incomplete: regenerate in your venv). No PySide6 prototype |
-| Q6 release engineering | partial: `--version`, CHANGELOG, templates, release workflow (never run) |
-| Q7 performance budgets | [ ] nothing measured |
-| D1 README | partial: honest section 0 + licence; not a full rewrite; no new screenshots |
-| D2-D7 | [x] ARCHITECTURE, CODE_TOUR, DEFENSE_QA (45 Q), AI_ASSISTANCE, DEVELOPMENT_LOG, portfolio pack, OWNER_TODO |
+| 1.1 hygiene: runtime files removed, test fails on the dirty tree and passes on the clean one | [x] |
+| 1.2 CHANGELOG environment block from the owner's real `pip freeze` | [x] (PyQt5; PySide6 installed but unused; global interpreter noted) |
+| 1.3 CITATION.cff version + pointer, agreement test | [x] |
+| 1.4 README "Status and evidence", stale test counts removed | [x] |
+| 1.5 Export arrow inside the label | [x] QSS/label logic and tests; the offscreen layout test and the look on screen: **UNVERIFIED** |
+| 2.1 six failing tests | [x] causes found and fixed; re-run on Windows **UNVERIFIED**. The two Qt ones (lens payload, context page) were fixed by reading code and cannot run here |
+| 2.2 ruff findings | [x] nothing to fix: the owner's ruff run passed (the handoff said 2 findings) |
+| 2.3 mypy on core/ | 24 code errors fixed + 6 stub issues configured; **zero is UNVERIFIED**; CI job still non-blocking |
+| 3.1 cluster-aware statistics, n_items / n_terms everywhere, tests where clustering changes the answer | [x] |
+| 3.2 computed `kb_overlap`, seen / unseen in X1, labelled headline, threat to validity | [x] |
+| 3.3 dataset: browser >= 25, academic >= 25, >= 150 distinct terms | [x] browser 49, academic 39, 168 terms; **all draft_ai, none checked** |
+| 3.4 study: per-participant success, counterbalancing note and report | [x] |
+| 4.1 annotator, checker, split with frozen hash, X3 (NOT RUN without data) | [x] tooling and tests on generated images; **no real screenshot exists** |
+| 4.2 `main.py --demo` | [x] headless; runs offline; without an OCR backend it says so |
+| 4.3 `scripts/make_screenshots.py` | written, `--list` and the no-Qt path tested; **rendering UNVERIFIED** (no Qt here) |
+| 4.4 `requirements.lock` with hashes | [ ] **not generated**: exact commands in `docs/REPRODUCIBILITY.md`; validator test waits for the file |
+| 4.5 CI: coverage, bandit, pip-audit, SBOM; hypothesis properties; importer fuzz | jobs written (informational, commands **UNVERIFIED**); properties and fuzz [x] (stdlib driver; hypothesis wrapper untried); **no coverage number exists** |
+| 4.6 `docs/ACCESSIBILITY.md` | [x] measured items and an explicit not-tested list; no assistive technology was used |
+| 5.1 hover precision + cheap engines + LLM cap | [x] logic, config, tests; the Qt wiring in `_hover_tick` and the Settings widgets **UNVERIFIED** |
+| 5.2 Vietnamese UI | [x] key parity, placeholders, no hard-coded literals (tests); layout at minimum width in both languages **UNVERIFIED** (test written, skipped without PyQt5) |
+| 5.3 no Watch / Explain / CJK / Vision / Compare | [x] not built, as instructed |
+| Review of UICT items by humans, user study, real-screenshot OCR, Windows QA | [ ] owner (see OWNER_TODO) |
 
-## Measured here (commands in `docs/research/QUESTIONS.md`; synthetic, fake engine - mechanism check only)
-`python -m experiments.run_all --seed 1234` (2000 lines per stream, commit `3789e0bd0f36+dirty`, Python 3.12.3). Engine calls, cache only -> cache + memory:
-templated vi 572 -> 11 (98.1 % fewer); ru 572 -> 33 (94.2 %); ja 572 -> 400 (30.1 %, the word-order template is not learned);
-mixed vi 375 -> 23, ru 375 -> 45, ja 375 -> 252. Agreement with always-call output 100 % and 0 wrong reuses in every cell.
-**These numbers say nothing about real engines** (the fake engine follows rules written by the author) and 0 wrong reuse reflects the memory refusing to learn
-ambiguous alignments, not a proof of correctness. X1 numbers exist only as `NOT FOR REPORTING` debug output and are not quoted.
+## Bugs the new tests found in the product (not only in the tests)
+1. `TranslationMemory._connect()` left a half-open SQLite handle: damaged-file recovery failed on Windows (WinError 32).
+2. Importers raised `csv.Error`, `RecursionError` (deeply nested JSON, also in `parse_pack`), `zipfile.BadZipFile`, and a plain `ValueError` where the packs dialog expects `PackError`.
+3. `tr("hover.hint", key=...)` raised `TypeError` (a placeholder named `key`); the Vietnamese popup toolbar still said "Glossary".
+4. `check_rows` in the new screenshot tool compared a single new record with the frozen split (found by its own test).
+
+## Measured here (commands; synthetic, fake engine: mechanism check only)
+`python -m experiments.run_all --seed 1234` (Python 3.12.3, commit `24bbe31`, `rapidfuzz` not installed so the pure-Python fallback ran): X2, calls to the engine,
+cache only -> cache + memory: templated vi **98.1 %** fewer, agreement with always-call **100 %**, wrong reuse **0.0 %** (re-measured, same as 4.0.0).
+These numbers say nothing about real engines (the fake engine follows rules written by the author). X1 is **NOT RUN** (no reviewed item); X3 **NOT RUN** (no screenshots);
+X4, X5 NOT RUN; X6 partial. The dataset in `results/status.json`: 375 items, 168 terms, 61 items / 25 terms seen, 314 items / 143 terms unseen, all `draft_ai`.
+`python scripts/audit_accessibility.py`: 172 colour pairs over 4 themes, 0 failures, lowest text ratio 4.52; 119 controls found, 16 with an accessible name, 35 inputs without one, 0 `setTabOrder` calls.
 
 ## Open decisions for the owner
-Licence plan (#35), whether to keep the personal name in LICENSE / CITATION, reviewers for UICT, and whether to build Track P next.
+Licence plan (#35); whether to keep your personal name in LICENSE / CITATION; who reviews the UICT items; whether to build Watch (it must ship together with its X4 evaluation); whether to make the `types` CI job blocking after your first clean `mypy core`.

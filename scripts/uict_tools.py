@@ -2,6 +2,7 @@
 
     python scripts/uict_tools.py validate
     python scripts/uict_tools.py stats
+    python scripts/uict_tools.py overlap
     python scripts/uict_tools.py agreement --reviews data/uict/reviews.jsonl
     python scripts/uict_tools.py promote --reviews data/uict/reviews.jsonl
     python scripts/uict_tools.py export --out results/uict_reviewed.jsonl [--allow-draft]
@@ -10,6 +11,9 @@ Integrity rules (docs/research/QUESTIONS.md, section "Integrity"):
 * an item is "draft_ai" until a human reviewer's verdict promotes it to "reviewed";
 * `export` and every experiment use reviewed items only. `--allow-draft` writes a file whose every row is
   stamped "NOT FOR REPORTING";
+* ``kb_overlap`` (does the term also appear in the shipped database.json / starter packs?) is COMPUTED on every load,
+  never stored in the data file and never typed by hand: a stored ``kb_overlap`` is a validation error. Both the
+  KBs and the items were drafted by the same assistant, so seen terms are contaminated (QUESTIONS.md, threats);
 * review files whose name starts with ``example_`` are synthetic fixtures: they are accepted only for testing the
   tools, the output carries the banner "SYNTHETIC - NEVER CITE", and `promote` refuses them.
 
@@ -36,6 +40,8 @@ STATUSES = ("draft_ai", "reviewed")
 LANGS = ("vi", "zh-CN")
 VERDICTS = ("accept", "edit", "reject")
 AMBIGUITY = ("polysemy", "zh_variant", "control_same", "unambiguous")
+STARTER_PACKS = ROOT / "starter_packs"
+SHIPPED_DATABASE = ROOT / "database.json"
 BANNER_SYNTH = "SYNTHETIC - NEVER CITE"
 BANNER_DRAFT = "NOT FOR REPORTING"
 
@@ -84,6 +90,8 @@ def validate_items(items: Sequence[dict]) -> List[str]:
         for key in ("id", "term", "domain", "process", "gold", "status", "annotators", "ambiguity_type", "cue"):
             if key not in it:
                 problems.append(f"{where}: missing {key}")
+        if "kb_overlap" in it:
+            problems.append(f"{where}: kb_overlap is computed (annotate_kb_overlap), never stored in the data file")
         if it.get("id") in seen:
             problems.append(f"{where}: duplicate id")
         seen.add(it.get("id"))
@@ -113,6 +121,57 @@ def validate_items(items: Sequence[dict]) -> List[str]:
     return problems
 
 
+# ------------------------------------------------------------------------------------------- kb overlap
+def term_key(term: str) -> str:
+    """The identity of a term for clustering and for the overlap test (NFKC, casefold, collapsed spaces)."""
+    return norm(term)
+
+
+def n_terms(items: Sequence[dict]) -> int:
+    return len({term_key(i["term"]) for i in items})
+
+
+def _english_terms(entries: object) -> frozenset:
+    if not isinstance(entries, dict):
+        return frozenset()
+    return frozenset(term_key(v["en"]) for v in entries.values() if isinstance(v, dict) and isinstance(v.get("en"), str))
+
+
+def shipped_kb_terms(root: Path = ROOT) -> Dict[str, frozenset]:
+    """English terms of the shipped KBs: ``{"database": {...}, "packs": {...}}`` (read with the stdlib only)."""
+    db_path = root / "database.json"
+    database = _english_terms(json.loads(db_path.read_text(encoding="utf-8"))) if db_path.exists() else frozenset()
+    packs: set = set()
+    for f in sorted((root / "starter_packs").glob("*.cutpack.json")):
+        doc = json.loads(f.read_text(encoding="utf-8"))
+        packs |= _english_terms(doc.get("entries") if isinstance(doc, dict) else None)
+    return {"database": database, "packs": frozenset(packs)}
+
+
+def annotate_kb_overlap(items: Sequence[dict], root: Path = ROOT) -> List[dict]:
+    """Copies of ``items`` with the computed field ``kb_overlap = {"database": bool, "packs": bool, "any": bool}``."""
+    kb = shipped_kb_terms(root)
+    out = []
+    for it in items:
+        key = term_key(it["term"])
+        in_db, in_packs = key in kb["database"], key in kb["packs"]
+        out.append(dict(it, kb_overlap={"database": in_db, "packs": in_packs, "any": in_db or in_packs}))
+    return out
+
+
+def overlap_summary(items: Sequence[dict], root: Path = ROOT) -> Dict[str, object]:
+    ann = annotate_kb_overlap(items, root)
+    seen = [i for i in ann if i["kb_overlap"]["any"]]
+    unseen = [i for i in ann if not i["kb_overlap"]["any"]]
+    return {"n_items": len(ann), "n_terms": n_terms(ann),
+            "seen": {"n_items": len(seen), "n_terms": n_terms(seen)},
+            "unseen": {"n_items": len(unseen), "n_terms": n_terms(unseen)},
+            "seen_in_database_items": sum(1 for i in ann if i["kb_overlap"]["database"]),
+            "seen_in_packs_items": sum(1 for i in ann if i["kb_overlap"]["packs"]),
+            "definition": "term (NFKC, casefold) equals the 'en' text of an entry of database.json or of a starter pack, "
+                          "in any context; computed, never stored"}
+
+
 # ------------------------------------------------------------------------------------------------ stats
 def stats(items: Sequence[dict]) -> Dict[str, object]:
     by = lambda key: dict(sorted(collections.Counter(i.get(key) for i in items).items(), key=lambda kv: str(kv[0])))  # noqa: E731
@@ -120,11 +179,13 @@ def stats(items: Sequence[dict]) -> Dict[str, object]:
     for it in items:
         terms[it["term"]].add(it["domain"])
     return {
+        "n_items": len(items), "n_terms": n_terms(items),
         "items": len(items), "distinct_terms": len(terms),
         "terms_with_2plus_domains": sum(1 for d in terms.values() if len(d) > 1),
         "by_status": by("status"), "by_domain": by("domain"), "by_ambiguity_type": by("ambiguity_type"),
         "by_variant": by("variant"),
         "reviewed_fraction": round(sum(1 for i in items if i["status"] == "reviewed") / max(1, len(items)), 4),
+        "kb_overlap": overlap_summary(items),
     }
 
 
@@ -227,7 +288,7 @@ def reviewed_only(items: Sequence[dict], allow_draft: bool = False) -> Tuple[Lis
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("command", choices=("validate", "stats", "agreement", "promote", "export"))
+    ap.add_argument("command", choices=("validate", "stats", "overlap", "agreement", "promote", "export"))
     ap.add_argument("--items", type=Path, default=DEFAULT_ITEMS)
     ap.add_argument("--reviews", type=Path, default=DEFAULT_REVIEWS)
     ap.add_argument("--out", type=Path)
@@ -246,6 +307,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             return 1
         if args.command == "stats":
             print(json.dumps(stats(items), ensure_ascii=False, indent=2))
+            return 0
+        if args.command == "overlap":
+            print(json.dumps(overlap_summary(items), ensure_ascii=False, indent=2))
             return 0
         synthetic = args.reviews.name.startswith("example_")
         reviews = read_jsonl(args.reviews) if args.reviews.exists() else []
@@ -268,7 +332,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         if args.command == "export":
             subset, banner = reviewed_only(items, args.allow_draft)
             out = args.out or (ROOT / "results" / "uict_export.jsonl")
-            write_jsonl(out, subset, banner)
+            write_jsonl(out, annotate_kb_overlap(subset), banner)
             print(f"wrote {len(subset)} items to {out}" + (f"  [{banner}]" if banner else ""))
             return 0
     except DatasetError as exc:

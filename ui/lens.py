@@ -35,7 +35,7 @@ class LensOverlay(QWidget):
         self.setAttribute(Qt.WA_TranslucentBackground, True)
         self.setAttribute(Qt.WA_ShowWithoutActivating, True)
         self.setAttribute(Qt.WA_TransparentForMouseEvents, True)
-        self.setAccessibleName("Lens")
+        self.setAccessibleName(tr("ui.lens"))
         self.excluded_from_capture = False
         self.hint = QLabel(tr("lens.esc"), self)
         self.hint.setObjectName("Toast")

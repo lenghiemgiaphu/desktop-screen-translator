@@ -37,7 +37,7 @@ class BarChart(QWidget):
         self.values: List[int] = []
         self.labels: List[str] = []
         self.setMinimumHeight(90)
-        self.setAccessibleName("Chart")
+        self.setAccessibleName(tr("sw.chart"))
 
     def set_data(self, values: List[int], labels: List[str]) -> None:
         self.values, self.labels = list(values), list(labels)
@@ -136,7 +136,7 @@ class StudyWindow(PinnableWindow, QWidget):
         self.prompt.setObjectName("StudyPrompt")
         self.prompt.setAlignment(Qt.AlignCenter)
         self.prompt.setWordWrap(True)
-        self.prompt.setAccessibleName("Prompt")
+        self.prompt.setAccessibleName(tr("sw.prompt"))
         self.answer = QLabel("")
         self.answer.setObjectName("StudyAnswer")
         self.answer.setAlignment(Qt.AlignCenter)

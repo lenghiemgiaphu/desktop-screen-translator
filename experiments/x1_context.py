@@ -90,15 +90,23 @@ def domain_for(item: dict, mode: str) -> str:
 
 def run_condition(tr: HybridTranslator, items: Sequence[dict], mode: str) -> List[Dict[str, object]]:
     rows = []
+    memo: Dict[Tuple[str, str, str], object] = {}          # the lookup depends only on (term, language, domain)
     for it in items:
         domain = domain_for(it, mode)
         for lang in it["gold"]:
-            found = tr._lookup(it["term"], DB_CODE[lang], domain)
+            key = (it["term"], lang, domain)
+            if key not in memo:
+                memo[key] = tr._lookup(it["term"], DB_CODE[lang], domain)
+            found = memo[key]
             pred = found[0].translated if found else ""
             gold = {norm(g) for g in it["gold"][lang]}
             rows.append({"id": it["id"], "lang": lang, "domain_used": domain, "answered": bool(found),
                          "prediction": pred, "correct": bool(found) and norm(pred) in gold})
     return rows
+
+
+SUBSETS = ("all", "ambiguous", "web_hosted", "seen", "unseen", "ambiguous_unseen")
+LANGS = ("vi", "zh-CN")
 
 
 def _subset(items_by_id: Dict[str, dict], row: Dict[str, object], which: str) -> bool:
@@ -111,13 +119,33 @@ def _subset(items_by_id: Dict[str, dict], row: Dict[str, object], which: str) ->
         return it["ambiguity_type"] in ("polysemy", "zh_variant")
     if which == "web_hosted":
         return it.get("variant") == "web"
+    if which == "seen":             # the term is also in database.json / a starter pack (contaminated, see threats)
+        return bool(it["kb_overlap"]["any"])
+    if which == "unseen":
+        return not it["kb_overlap"]["any"]
+    if which == "ambiguous_unseen":
+        return _subset(items_by_id, row, "ambiguous") and not it["kb_overlap"]["any"]
     raise ValueError(which)
+
+
+def _r(x: Optional[float], digits: int = 4) -> Optional[float]:
+    return None if x is None else round(x, digits)
+
+
+def _p(x: float) -> float:
+    """p-values keep 4 significant digits: round(p, 6) would turn an exact 2/2**30 into 0.0."""
+    return float(f"{x:.4g}")
 
 
 def run(items: Sequence[dict], seed: int, quick: bool = False, banner: str = "", mt_answers: Optional[dict] = None,
         reps: Optional[int] = None) -> Tuple[Dict[str, object], Dict[str, list]]:
+    import uict_tools
+    if any("kb_overlap" not in i for i in items):
+        items = uict_tools.annotate_kb_overlap(items)               # computed, never typed
     by_id = {i["id"]: i for i in items}
+    cluster_of = {i["id"]: uict_tools.term_key(i["term"]) for i in items}      # UICT items of one term are NOT independent
     reps = reps if reps is not None else (500 if quick else 5000)
+    perm_reps = 2000 if quick else 20000
     results: Dict[Tuple[str, str], List[Dict[str, object]]] = {}
     for kb in KBS:
         tr = build_kb(kb, items)
@@ -126,49 +154,67 @@ def run(items: Sequence[dict], seed: int, quick: bool = False, banner: str = "",
 
     cond_rows, item_rows = [], []
     for (kb, mode), rows in results.items():
-        for lang in ("vi", "zh-CN"):
-            for which in ("all", "ambiguous", "web_hosted"):
+        for lang in LANGS:
+            for which in SUBSETS:
                 sel = [r for r in rows if r["lang"] == lang and _subset(by_id, r, which)]
                 n = len(sel)
                 right = sum(1 for r in sel if r["correct"])
                 ans = sum(1 for r in sel if r["answered"])
-                lo, hi = stats.wilson(right, n)
-                cond_rows.append({"kb": kb, "context": mode, "lang": lang, "subset": which, "n": n, "answered": ans,
+                wlo, whi = stats.wilson(right, n)
+                _acc, clo, chi = stats.cluster_bootstrap_ci([bool(r["correct"]) for r in sel],
+                                                            [cluster_of[r["id"]] for r in sel], seed=seed, reps=reps)
+                cond_rows.append({"kb": kb, "context": mode, "lang": lang, "subset": which, "n_items": n,
+                                  "n_terms": len({cluster_of[r["id"]] for r in sel}), "answered": ans,
                                   "coverage": round(ans / n, 4) if n else None,
                                   "accuracy_unanswered_wrong": round(right / n, 4) if n else None,
-                                  "accuracy_ci95_lo": None if lo is None else round(lo, 4),
-                                  "accuracy_ci95_hi": None if hi is None else round(hi, 4),
+                                  "accuracy_cluster_ci95_lo": _r(clo), "accuracy_cluster_ci95_hi": _r(chi),
+                                  "accuracy_item_wilson_ci95_lo_SECONDARY": _r(wlo),
+                                  "accuracy_item_wilson_ci95_hi_SECONDARY": _r(whi),
                                   "accuracy_among_answered": round(right / ans, 4) if ans else None})
         for r in rows:
-            item_rows.append({"kb": kb, "context": mode, **{k: r[k] for k in ("id", "lang", "domain_used", "answered", "prediction", "correct")}})
+            item_rows.append({"kb": kb, "context": mode, "term": cluster_of[r["id"]],
+                              "kb_overlap": by_id[r["id"]]["kb_overlap"]["any"],
+                              **{k: r[k] for k in ("id", "lang", "domain_used", "answered", "prediction", "correct")}})
 
     pairs = [("none", "process"), ("process", "process_title"), ("process_title", "full"), ("none", "full")]
     comp_rows = []
     for kb in KBS:
-        for lang in ("vi", "zh-CN"):
-            for which in ("all", "ambiguous", "web_hosted"):
+        for lang in LANGS:
+            for which in SUBSETS:
                 for a_mode, b_mode in pairs:
                     ra = {r["id"]: r["correct"] for r in results[(kb, a_mode)] if r["lang"] == lang and _subset(by_id, r, which)}
                     rb = {r["id"]: r["correct"] for r in results[(kb, b_mode)] if r["lang"] == lang and _subset(by_id, r, which)}
                     ids = sorted(ra)
                     va, vb = [ra[i] for i in ids], [rb[i] for i in ids]
+                    cl = [cluster_of[i] for i in ids]
                     both, only_a, only_b, neither = stats.paired_counts(va, vb)
-                    mean, lo, hi = stats.bootstrap_diff_ci(va, vb, seed=seed, reps=reps)
+                    mean, clo, chi = stats.cluster_bootstrap_diff_ci(va, vb, cl, seed=seed, reps=reps)
+                    _m, ilo, ihi = stats.bootstrap_diff_ci(va, vb, seed=seed, reps=reps)
+                    diffs = stats.term_diffs(va, vb, cl)
+                    t_b, t_a, t_tie, sign_p = stats.term_sign_test(diffs)
+                    perm_p = stats.sign_flip_permutation_test(diffs, seed=seed, reps=perm_reps)
                     pa = sum(va) / len(va) if va else None
                     pb = sum(vb) / len(vb) if vb else None
                     comp_rows.append({
-                        "kb": kb, "lang": lang, "subset": which, "A": a_mode, "B": b_mode, "n": len(ids),
-                        "acc_A": None if pa is None else round(pa, 4), "acc_B": None if pb is None else round(pb, 4),
-                        "diff_B_minus_A": None if mean is None else round(mean, 4),
-                        "diff_ci95_lo": None if lo is None else round(lo, 4), "diff_ci95_hi": None if hi is None else round(hi, 4),
-                        "only_A_right": only_a, "only_B_right": only_b, "both_right": both, "both_wrong": neither,
-                        "mcnemar_p": round(stats.mcnemar_exact(only_a, only_b), 6),
+                        "kb": kb, "lang": lang, "subset": which, "A": a_mode, "B": b_mode,
+                        "n_items": len(ids), "n_terms": len(set(cl)),
+                        "acc_A": _r(pa), "acc_B": _r(pb), "diff_B_minus_A": _r(mean),
+                        "diff_cluster_ci95_lo": _r(clo), "diff_cluster_ci95_hi": _r(chi),
+                        "terms_B_better": t_b, "terms_A_better": t_a, "terms_tied": t_tie,
+                        "term_sign_p": _p(sign_p), "cluster_permutation_p": _p(perm_p),
                         "cohens_h": None if pa is None else round(stats.cohens_h(pa, pb), 4),
+                        "item_level_diff_ci95_lo_SECONDARY": _r(ilo), "item_level_diff_ci95_hi_SECONDARY": _r(ihi),
+                        "item_level_mcnemar_p_SECONDARY": _p(stats.mcnemar_exact(only_a, only_b)),
+                        "only_A_right": only_a, "only_B_right": only_b, "both_right": both, "both_wrong": neither,
                         "discordant_odds_ratio": round(stats.discordant_odds_ratio(only_a, only_b), 3)})
-    adj = stats.holm([r["mcnemar_p"] for r in comp_rows])
-    for r, p in zip(comp_rows, adj):
-        r["holm_p"] = round(p, 6)
+    # Primary inference: Holm over the EXACT term-level sign-test p-values of ALL comparisons listed. (The permutation
+    # p is Monte-Carlo above 16 informative terms, so it has a floor of 1/(reps+1) that Holm over 144 comparisons would
+    # turn into a false "not significant" in quick runs; it is reported, not used for the decision.)
+    for r, p in zip(comp_rows, stats.holm([r["term_sign_p"] for r in comp_rows])):
+        r["holm_p"] = _p(p)
         r["significant_holm_0.05"] = bool(p < 0.05)
+    for r, p in zip(comp_rows, stats.holm([r["item_level_mcnemar_p_SECONDARY"] for r in comp_rows])):
+        r["item_level_holm_p_SECONDARY"] = _p(p)
 
     shipped_cov = {}
     for kb in ("shipped_db", "shipped_db_packs"):
@@ -202,15 +248,65 @@ def run(items: Sequence[dict], seed: int, quick: bool = False, banner: str = "",
     if mt_answers is not None:
         mt = {"status": "RUN", **_score_mt(items, mt_answers)}
 
+    overlap = uict_tools.overlap_summary(items) if len(items) else {}
     payload = {
-        "design": {"knowledge_bases": KBS, "context_modes": CONTEXT_MODES, "match": "normalised exact match (NFKC, casefold)",
+        "design": {"knowledge_bases": KBS, "context_modes": CONTEXT_MODES, "subsets": SUBSETS,
+                   "match": "normalised exact match (NFKC, casefold)",
                    "oracle_caveat": "oracle KB is built from the gold of the same items: it tests sense selection, NOT glossary coverage",
+                   "unit_of_analysis": "the TERM: items of one term are not independent (n_items counts items, n_terms counts terms)",
+                   "primary_inference": "cluster bootstrap CI (resampling terms) + exact term-level sign test (ties dropped), Holm over all comparisons listed; the sign-flip permutation p is reported too (Monte-Carlo above 16 informative terms: resolution 1/(reps+1))",
+                   "secondary_inference": "item-level McNemar / bootstrap / Wilson (columns marked SECONDARY): they assume independent items and overstate certainty",
+                   "contamination": "items and shipped KBs were drafted by the same assistant: results on 'seen' terms are coverage-dependent and contaminated",
                    "comparisons_run": len(comp_rows), "multiple_comparison_correction": "Holm over all comparisons listed",
-                   "bootstrap_reps": reps, "seed": seed},
-        "n_items": len(items), "shipped_kb_coverage_vi_full_context": shipped_cov, "mt_only": mt,
+                   "bootstrap_reps": reps, "permutation_reps": perm_reps, "seed": seed},
+        "n_items": len(items), "n_terms": uict_tools.n_terms(items), "kb_overlap": overlap,
+        "shipped_kb_coverage_vi_full_context": shipped_cov, "mt_only": mt,
         "error_taxonomy_full_context": taxonomy,
+        "headline": _headline(cond_rows, comp_rows),
     }
     return payload, {"conditions": cond_rows, "comparisons": comp_rows, "items": item_rows}
+
+
+def _row(rows: Sequence[dict], **where: object) -> Optional[dict]:
+    hit = [r for r in rows if all(r.get(k) == v for k, v in where.items())]
+    return hit[0] if len(hit) == 1 else None
+
+
+def _compact(comp: Optional[dict]) -> Optional[dict]:
+    if comp is None:
+        return None
+    keys = ("n_items", "n_terms", "acc_A", "acc_B", "diff_B_minus_A", "diff_cluster_ci95_lo", "diff_cluster_ci95_hi",
+            "terms_B_better", "terms_A_better", "terms_tied", "term_sign_p", "cluster_permutation_p", "holm_p",
+            "item_level_mcnemar_p_SECONDARY")
+    return {k: comp[k] for k in keys}
+
+
+def _headline(cond_rows: Sequence[dict], comp_rows: Sequence[dict]) -> Dict[str, object]:
+    """The context effect (none -> full) on AMBIGUOUS terms, in three labelled flavours. Nothing here is a free-standing
+    'accuracy of the app': read the label of each block."""
+    def comp(kb: str, lang: str, subset: str) -> Optional[dict]:
+        return _compact(_row(comp_rows, kb=kb, lang=lang, subset=subset, A="none", B="full"))
+
+    def cover(kb: str, lang: str, subset: str) -> Optional[dict]:
+        c = _row(cond_rows, kb=kb, lang=lang, subset=subset, context="full")
+        return None if c is None else {"n_items": c["n_items"], "n_terms": c["n_terms"], "answered": c["answered"],
+                                       "coverage": c["coverage"]}
+    return {
+        "primary__mechanism_test_oracle_on_unseen_terms": {
+            "label": "MECHANISM TEST: perfect coverage by construction (oracle KB built from the gold of the same items), restricted "
+                     "to terms that are NOT in the shipped database / starter packs. It says whether context selects the right "
+                     "sense; it says nothing about how often a real glossary has the term.",
+            **{lang: comp("oracle", lang, "ambiguous_unseen") for lang in LANGS}},
+        "oracle_free__shipped_kb_on_unseen_terms": {
+            "label": "ORACLE-FREE: the shipped glossary on terms it does not contain. Coverage shows how much of the effect is "
+                     "reachable without an oracle; a coverage near 0 means no context effect can be measured here.",
+            **{lang: {"coverage": cover("shipped_db_packs", lang, "ambiguous_unseen"),
+                      "context_effect": comp("shipped_db_packs", lang, "ambiguous_unseen")} for lang in LANGS}},
+        "coverage_dependent__shipped_kb_on_seen_terms": {
+            "label": "COVERAGE-DEPENDENT AND CONTAMINATED: terms that are in the shipped KBs, which the same assistant that drafted "
+                     "the items also drafted. Do not report as a generalisable accuracy.",
+            **{lang: comp("shipped_db_packs", lang, "seen") for lang in LANGS}},
+    }
 
 
 def _score_mt(items: Sequence[dict], answers: dict) -> Dict[str, object]:

@@ -1,12 +1,15 @@
 """v3.1 (Qt-free): digit guard, cache key, web context, translation memory + templates, corrections, packs,
 sensitive contexts, profiles, selection capture."""
+import contextlib
 import hashlib
 import json
 import logging
 import os
 import tempfile
+import sqlite3
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import config as cfg
 from core import corrections as corr
@@ -223,6 +226,13 @@ class WebContextTests(unittest.TestCase):
         self.assertEqual(wc.hostname_only("search terms here"), "")
         self.assertEqual(wc.hostname_only("localhost"), "")
 
+    def test_regex_looking_patterns_are_plain_text_for_title_rules_and_dropped_for_host_rules(self):
+        from core.web_context import sanitize_web_rules
+        self.assertEqual(sanitize_web_rules([{"kind": "title_contains", "pattern": "(a+)+", "domain": "ide"}]),
+                         [{"kind": "title_contains", "pattern": "(a+)+", "domain": "ide"}])
+        self.assertEqual(sanitize_web_rules([{"kind": "host", "pattern": "(a+)+", "domain": "ide"}]), [])
+        self.assertEqual(sanitize_web_rules([{"kind": "regex-like", "pattern": "x", "domain": "ide"}]), [])
+
     def test_user_rules_are_plain_text_and_bounded(self):
         raw = [{"kind": "regex", "pattern": "(a+)+$", "domain": "ide"},
                {"kind": "title_contains", "pattern": "x" * 81, "domain": "ide"},
@@ -395,24 +405,29 @@ class TranslationMemoryTests(unittest.TestCase):
         self.assertEqual(MAX_ROWS, 50_000)
 
     def test_persistence_and_corruption_recovery(self):
+        # Every TranslationMemory on a real file is closed before the temp folder goes: on Windows an open SQLite
+        # handle makes the folder removal (and moving a damaged file aside) fail with WinError 32.
         with tempfile.TemporaryDirectory() as d:
             path = Path(d) / "tm.sqlite"
             tm = TranslationMemory(path)
             tm.learn("3 files changed", "đổi 3 tệp", "vi", "ide")
             tm.close()
-            tm2 = TranslationMemory(path)
-            try:
-                self.assertEqual(tm2.lookup("9 files changed", "vi", "ide").text, "đổi 9 tệp")
-            finally:
-                tm2.close()
+            with contextlib.closing(TranslationMemory(path)) as again:
+                self.assertEqual(again.lookup("9 files changed", "vi", "ide").text, "đổi 9 tệp")
             path.write_bytes(b"this is not a database" * 50)
-            fresh = TranslationMemory(path)
-            try:
+            with contextlib.closing(TranslationMemory(path)) as fresh:
                 self.assertTrue(fresh.recovered)
                 self.assertEqual(len(fresh), 0)
-                self.assertTrue((Path(d) / "tm.sqlite.corrupt").exists())                   # moved aside, never deleted
-            finally:
-                fresh.close()
+            self.assertTrue((Path(d) / "tm.sqlite.corrupt").exists())                   # moved aside, never deleted
+
+    def test_a_failed_connect_releases_the_file_handle(self):
+        """Root cause of the Windows failure: the half-open connection kept the damaged file locked."""
+        conn = mock.MagicMock()
+        conn.execute.side_effect = sqlite3.DatabaseError("file is not a database")
+        with mock.patch("core.tm.sqlite3.connect", return_value=conn):
+            with self.assertRaises(sqlite3.DatabaseError):
+                TranslationMemory(None)                      # in-memory: no recovery path, the error propagates
+        conn.close.assert_called_once()
 
     def test_lookup_is_fast_on_50k_rows(self):
         import time
@@ -463,14 +478,14 @@ class SensitiveTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             tm_path = Path(d) / "tm.sqlite"
             tm = TranslationMemory(tm_path)
-            try:
+            try:                                              # close before the folder is removed (WinError 32)
                 tr, be = make(tm=tm)
                 tr.chain = EngineChain([Online()], use_timeout_thread=False)
                 ctx = AppContext("1password.exe", "x", "general", "1Password", sensitive=True)
                 res = tr.translate_texts(["3 files changed", "hello world"], "Vietnamese", ctx)
                 self.assertTrue(all(r.source is Source.ERROR and r.error_kind == BLOCKED_SENSITIVE for r in res))
                 self.assertIn("sensitive", res[0].error_message)
-                self.assertEqual((online["calls"], be.calls, len(tm)), (0, [], 0))            # no engine, no memory write
+                self.assertEqual((online["calls"], be.calls, len(tm)), (0, [], 0))        # no engine, no memory write
                 tr2, be2 = make(tm=tm)
                 tr2.translate_texts(["3 files changed"], "Vietnamese", AppContext(sensitive=True))
                 self.assertEqual((be2.calls, len(tm)), ([], 0))

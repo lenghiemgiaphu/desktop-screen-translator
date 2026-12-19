@@ -9,7 +9,7 @@ from __future__ import annotations
 import importlib
 import threading
 import time
-from typing import List, Optional
+from typing import Any, Callable, List, Optional
 
 import numpy as np
 from PIL import Image
@@ -67,16 +67,18 @@ class OnnxBackend(OcrBackend):
     label = "RapidOCR (ONNX)"
     strengths = ("cjk", "latin")
 
-    def __init__(self, factory=None):
-        self._factory = factory if factory is not None else _load_factory()
-        self._engine: Optional[object] = None
+    def __init__(self, factory: Optional[Callable[[], Any]] = None) -> None:
+        self._factory: Optional[Callable[[], Any]] = factory if factory is not None else _load_factory()
+        self._engine: Any = None
         self._lock = threading.Lock()                # the ONNX sessions are not re-entrant
 
     def is_available(self) -> bool:
         return self._factory is not None
 
-    def _get(self):
+    def _get(self) -> Any:
         if self._engine is None:
+            if self._factory is None:
+                raise RuntimeError("rapidocr is not installed")
             self._engine = self._factory()
         return self._engine
 

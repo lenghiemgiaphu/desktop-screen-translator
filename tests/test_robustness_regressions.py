@@ -158,16 +158,24 @@ class DataDirAndConfigTests(unittest.TestCase):
 
     def test_bundled_tesseract_is_found_and_tessdata_is_configured(self):
         with tempfile.TemporaryDirectory() as d:
-            exe = Path(d) / "tesseract" / "tesseract.exe"
+            base_dir = Path(d).resolve()
+            exe = base_dir / "tesseract" / "tesseract.exe"
             (exe.parent / "tessdata").mkdir(parents=True)
             exe.write_text("")
             with mock.patch.object(sys, "frozen", True, create=True), \
-                    mock.patch.object(sys, "_MEIPASS", d, create=True), \
+                    mock.patch.object(sys, "_MEIPASS", str(base_dir), create=True), \
                     mock.patch.dict(os.environ, {}, clear=False):
-                self.assertEqual(config.find_tesseract(""), str(exe))
-                self.assertEqual(config.configure_tessdata(str(exe)), str(exe.parent / "tessdata"))
-                self.assertEqual(os.environ["TESSDATA_PREFIX"], str(exe.parent / "tessdata"))
+                self.assertEqual(Path(config.find_tesseract("")).resolve(), exe)
+                self.assertEqual(
+                    Path(config.configure_tessdata(str(exe))).resolve(),
+                    exe.parent / "tessdata",
+                )
+                self.assertEqual(
+                    Path(os.environ["TESSDATA_PREFIX"]).resolve(),
+                    exe.parent / "tessdata",
+                )
         self.assertIsNone(config.configure_tessdata(""))
+
 
 
 class StuckTranslationRequestTests(unittest.TestCase):

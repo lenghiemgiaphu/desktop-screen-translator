@@ -55,6 +55,14 @@ def design_tokens() -> Dict[str, str]:
             "sp_3": str(SPACING[2]), "sp_4": str(SPACING[3]), "sp_5": str(SPACING[4])}
 
 BadgeColors = Tuple[str, str, str]          # (background, foreground, border)
+MENU_ARROW = "\u25be"                          # the glyph the Re-scan split button already uses
+
+
+def menu_label(text: str) -> str:
+    """Label of a button that opens a menu: the arrow sits on the same line, inside the button."""
+    return f"{text} {MENU_ARROW}"
+
+
 BADGE_KINDS = ("local", "google", "cache", "error", "context", "history")
 
 
@@ -681,6 +689,9 @@ QListWidget#NavList::item { padding: 8px 12px; border-radius: ${r_control}px; }
 QListWidget#NavList::item:selected { background-color: $accent; color: $accent_text; }
 QToolBar#ManagerToolbar { background-color: transparent; border: none; spacing: 6px; }
 QPushButton:focus, QToolButton:focus, QComboBox:focus, QLineEdit:focus { border: 1px solid $focus_ring; }
+/* A QPushButton with a menu: Qt draws its own ::menu-indicator at "bottom right" of the padding box, i.e. below the label and over
+   the border. The arrow is part of the label instead (menu_label()), so it follows the button's text colour in every theme. */
+QPushButton::menu-indicator { image: none; width: 0px; height: 0px; }
 """
 
 

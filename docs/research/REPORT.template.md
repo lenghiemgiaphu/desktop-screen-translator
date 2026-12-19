@@ -6,8 +6,10 @@
 
 ## Abstract
 *(write last; 150-200 words: problem, method, what was measured on how many items, the main numbers below, the main limitation.)*
-On {{x1.n_items}} UICT items the oracle glossary reached {{x1.oracle_ambiguous_acc_none_vi}} (no context) versus
-{{x1.oracle_ambiguous_acc_full_vi}} (full context) on the Vietnamese ambiguity subset (Holm-adjusted p = {{x1.oracle_ambiguous_holm_p_vi}}).
+On {{x1.n_items}} UICT items ({{x1.n_terms}} distinct terms; items of one term are not independent, so every interval and test
+resamples terms) a *mechanism test* with an oracle glossary, restricted to the {{x1.n_unseen_terms}} terms that are not in the shipped
+glossaries, reached {{x1.oracle_ambiguous_unseen_acc_none_vi}} (no context) versus {{x1.oracle_ambiguous_unseen_acc_full_vi}} (full context)
+on the Vietnamese ambiguity subset ({{x1.oracle_ambiguous_unseen_n_terms_vi}} terms; Holm-adjusted term-level sign test p = {{x1.oracle_ambiguous_unseen_holm_p_vi}}).
 
 ## 1 Introduction
 Text on screen is short and lacks context; examples: "Branch", "Layer", "Frame". Contributions are limited to three mechanisms
@@ -26,8 +28,12 @@ Foreground process / title / host -> domain (`core/context_detector.py`, `core/w
 ## 4 Evaluation
 ### 4.1 RQ1 - context and terminology (X1)
 Shipped glossary coverage of the UICT items: {{x1.coverage_shipped_db_vi}} (database only), {{x1.coverage_shipped_db_packs_vi}}
-(database + starter packs). Gain from context on the ambiguity subset with the shipped packs: {{x1.shipped_packs_ambiguous_diff_vi}}.
-The oracle knowledge base has perfect coverage by construction and measures sense selection only.
+(database + starter packs). **Seen / unseen.** The items and the shipped glossaries were drafted by the same assistant, so terms that
+appear in both ("seen") are contaminated. On the {{x1.n_unseen_items}} items whose term is *not* in a shipped glossary the shipped
+packs answer only {{x1.shipped_packs_unseen_coverage_vi}} of the Vietnamese lookups (fuzzy matches): no oracle-free context effect can be
+measured there. The gain from context with the shipped packs on *seen* terms is {{x1.shipped_packs_seen_diff_vi}}: **coverage-dependent
+and contaminated, not a generalisable accuracy.** The oracle knowledge base has perfect coverage by construction and measures sense
+selection only. Inference unit: the term (cluster bootstrap, exact term-level sign test); item-level tests are secondary.
 
 ### 4.2 RQ2 - translation memory (X2)
 On the synthetic templated stream (Vietnamese) the memory removed {{x2.templated_reduction_vs_cache_vi}} of the engine calls

@@ -15,7 +15,8 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
-from .glossary import entry_languages, entry_pair, entry_pinyin, parse_contexts
+from . import jsonsafe
+from .glossary import entry_languages, entry_pair, entry_pinyin, entry_tag_list, parse_contexts
 from .srs import StudyCard, state_from_entry
 from .text_utils import has_han
 
@@ -39,7 +40,7 @@ def entry_to_card(entry_id: str, entry: dict, target: str) -> Optional[Tuple[Stu
     if not (src and tgt and src_text and tgt_text):
         return None
     ctx = sorted(parse_contexts(entry.get("context")))
-    tags = entry.get("tags") if isinstance(entry.get("tags"), list) else []
+    tags = entry_tag_list(entry)
     card = StudyCard(entry_id, state_from_entry(entry), ctx[0] if ctx else "", tuple(str(t) for t in tags),
                      bool(entry.get("starred")))
     info = {"src": src, "term": src_text, "tgt": tgt, "translation": tgt_text, "pinyin": entry_pinyin(entry),
@@ -94,7 +95,7 @@ class ReviewLog:
         if not self.path or not self.path.exists():
             return
         try:
-            data = json.loads(self.path.read_text(encoding="utf-8"))
+            data = jsonsafe.loads(self.path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return
         if isinstance(data, list):
@@ -103,7 +104,7 @@ class ReviewLog:
 
     def add(self, day: date, entry_id: str, grade: str, context: str = "", new: bool = False) -> None:
         with self._lock:
-            row = {"d": day.isoformat(), "id": entry_id, "g": grade, "c": context}
+            row: Dict[str, object] = {"d": day.isoformat(), "id": entry_id, "g": grade, "c": context}
             if new:
                 row["n"] = 1                          # the first review of a new card (for the daily "new" limit)
             self.rows.append(row)
