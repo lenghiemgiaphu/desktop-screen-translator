@@ -393,7 +393,7 @@ def parse_tmx_or_tbx(text: str) -> List[ImportRow]:
         raise ValueError("XML with a DOCTYPE / entities is refused")
     import xml.etree.ElementTree as ET
     try:
-        root = ET.fromstring(text) # nosec B314 - DOCTYPE/ENTITY rejected above
+        root = ET.fromstring(text) # nosec B314
     except ET.ParseError as exc:
         raise ValueError(f"invalid XML: {exc}")
     def short(code: str) -> str:

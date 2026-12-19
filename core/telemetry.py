@@ -202,7 +202,7 @@ def _default_post(url: str, payload: dict, api_key: str = "") -> None:
     if api_key:
         req.add_header("apikey", api_key)
         req.add_header("Authorization", f"Bearer {api_key}")
-    with urllib.request.urlopen(req, timeout=3) as resp:  # noqa: S310 #nosec B310 - scheme check above
+    with urllib.request.urlopen(req, timeout=3) as resp:  # noqa: S310 # nosec B310 
         resp.read()
 
 

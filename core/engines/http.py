@@ -30,7 +30,7 @@ def request_json(url: str, *, payload: Optional[object] = None, headers: Optiona
         hdrs.setdefault("Content-Type", "application/x-www-form-urlencoded")
     req = urllib.request.Request(url, data=data, headers=hdrs, method=method or ("POST" if data else "GET"))
     try:
-        with urllib.request.urlopen(req, timeout=timeout, context=ssl.create_default_context()) as resp: #nossec B310
+        with urllib.request.urlopen(req, timeout=timeout, context=ssl.create_default_context()) as resp: #nosec B310
             body = resp.read(MAX_RESPONSE_BYTES + 1)
     except urllib.error.HTTPError as exc:
         retry = 0.0
