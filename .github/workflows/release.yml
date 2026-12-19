@@ -1,4 +1,4 @@
-# TEMPLATE (unverified: never run). Tag vX.Y.Z -> build the Windows exe -> SHA-256 -> attach to the release.
+# Tag vX.Y.Z -> build the Windows exe -> SHA-256 -> attach to the release.
 # The build is NOT signed: Windows SmartScreen / antivirus may warn about unsigned PyInstaller executables.
 name: release
 on:
@@ -9,9 +9,12 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
+      QT_QPA_FONTDIR: 'C:\Windows\Fonts'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m pip install --upgrade pip
