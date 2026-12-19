@@ -58,7 +58,7 @@ def make_key(parsed: ph.Parsed, lang: str, domain: str) -> str:
     """Hash of (template, slot kinds, plural categories, target language, domain class)."""
     raw = "\x1f".join((parsed.template, ",".join(parsed.kinds), ph.plural_key(lang, parsed), (lang or "").lower(),
                        domain or "general"))
-    return hashlib.sha1(raw.encode("utf-8")).hexdigest()
+    return hashlib.sha1(raw.encode("utf-8"), usedforsecurity=False).hexdigest()
 
 
 class TranslationMemory:

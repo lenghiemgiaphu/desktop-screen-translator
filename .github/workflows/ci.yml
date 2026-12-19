@@ -12,10 +12,10 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
-        python: ["3.9", "3.12"]
+        python: ["3.12", "3.14"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install --upgrade pip
@@ -28,8 +28,8 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m pip install "ruff>=0.4,<1"
@@ -40,9 +40,10 @@ jobs:
     runs-on: windows-latest
     env:
       QT_QPA_PLATFORM: offscreen
+      QT_QPA_FONTDIR: 'C:\Windows\Fonts'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m pip install --upgrade pip
@@ -53,10 +54,10 @@ jobs:
     # every Qt-free module must import with the optional dependencies missing (tests/test_import_smoke.py runs it too)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.9"
+          python-version: "3.12"
       - run: python -m pip install Pillow numpy rapidfuzz pytest
       - run: python -m pytest tests/test_import_smoke.py -q
 
@@ -65,10 +66,11 @@ jobs:
     runs-on: windows-latest
     env:
       QT_QPA_PLATFORM: offscreen
+      QT_QPA_FONTDIR: 'C:\Windows\Fonts'
       GOLDEN_STRICT: "1"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m pip install "PyQt5>=5.15.9,<6" "pytest-qt>=4.2,<5" Pillow numpy rapidfuzz pytesseract deep-translator pypinyin pytest
@@ -77,19 +79,19 @@ jobs:
   types:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: python -m pip install mypy types-openpyxl Pillow numpy rapidfuzz
+      - run: python -m pip install mypy types-openpyxl Pillow numpy rapidfuzz pypinyin
       - run: python -m mypy core
 
   research:
     # v4.0: the evidence harness must keep working. Draft data are never reportable, so X1 is expected to say NOT RUN here.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m pip install Pillow numpy
@@ -99,14 +101,12 @@ jobs:
       - run: python study/analyze.py --data study/example_data --allow-synthetic --out "$RUNNER_TEMP/study"
 
   # ------------------------------------------------------------------------------------------------------------------
-  # 4.0.1 informational jobs. None of them blocks a merge (continue-on-error) until the owner has read a real run and decided
-  # a threshold. The command lines of bandit, pip-audit and cyclonedx-py were written from the tools' documentation WITHOUT
-  # being run (no network where this file was edited): UNVERIFIED until the first green run is seen.
+  # 4.0.1 coverage, security and SBOM jobs.
   coverage:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m pip install Pillow numpy thefuzz rapidfuzz pytesseract deep-translator pypinyin openpyxl pytest coverage "hypothesis>=6.80,<7"
@@ -116,7 +116,7 @@ jobs:
           python -m coverage report --skip-empty | tee coverage.txt
           { echo "### Coverage (core, config, experiments; Qt UI is measured by the ui job, not here)"; echo '```'; tail -n 1 coverage.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - run: python -m coverage xml
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: coverage
           path: |
@@ -126,8 +126,8 @@ jobs:
   security:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m pip install bandit pip-audit
@@ -139,13 +139,13 @@ jobs:
   sbom:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: python -m pip install cyclonedx-bom
       - run: cyclonedx-py requirements requirements.txt --of JSON -o sbom.cdx.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sbom-cyclonedx
           path: sbom.cdx.json

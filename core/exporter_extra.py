@@ -73,7 +73,7 @@ def restore_full_json(glossary, path, mode: str = "merge") -> Tuple[int, int]:
 
 # ------------------------------------------------------------------------------------------ Anki .apkg
 def _stable_id(text: str) -> int:
-    return int(hashlib.sha1(text.encode("utf-8")).hexdigest()[:8], 16)
+    return int(hashlib.sha1(text.encode("utf-8"), usedforsecurity=False).hexdigest()[:8], 16)
 
 
 def apkg_notes(entries: Iterable[Tuple[str, dict]], target: Optional[str] = None) -> List[dict]:

@@ -248,7 +248,11 @@ def get_foreground_hwnd() -> int:
 
 def _win32_foreground() -> AppContext:  # pragma: no cover - Windows only
     import ctypes
+    import sys
     from ctypes import wintypes
+
+    if sys.platform !="win32":
+        raise RuntimeError("Windows only")
 
     user32 = ctypes.WinDLL("user32", use_last_error=True)
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)

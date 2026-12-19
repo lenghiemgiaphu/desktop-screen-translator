@@ -47,7 +47,7 @@ def norm(text: str) -> str:
 
 def _key(source: str, domain: str, lang: str) -> str:
     raw = "\x1f".join((norm(source), (domain or "general").lower(), (lang or "").lower()))
-    return hashlib.sha1(raw.encode("utf-8")).hexdigest()
+    return hashlib.sha1(raw.encode("utf-8"), usedforsecurity=False).hexdigest()
 
 
 @dataclass(frozen=True)
