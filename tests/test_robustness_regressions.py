@@ -166,9 +166,7 @@ class DataDirAndConfigTests(unittest.TestCase):
                     mock.patch.dict(os.environ, {}, clear=False):
                 self.assertEqual(config.find_tesseract(""), str(exe))
                 self.assertEqual(
-                    Path(config.configure_tessdata(str(exe))).resolve(),
-                    (exe.parent / "tessdata").resolve(),
-                )
+                self.assertEqual(Path(actual_path).resolve(), Path(expected_path).resolve())
                 self.assertEqual(os.environ["TESSDATA_PREFIX"], str(exe.parent / "tessdata"))
         self.assertIsNone(config.configure_tessdata(""))
 
