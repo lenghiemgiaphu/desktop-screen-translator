@@ -94,8 +94,8 @@ Download the Windows build from [UB Mannheim](https://github.com/UB-Mannheim/tes
 ### 2. Run from Source
 
 ```bash
-git clone https://github.com/lenghiemgiaphu/UI_Screen_Translator_Tool.git
-cd UI_Screen_Translator_Tool
+git clone https://github.com/lenghiemgiaphu/desktop-screen-translator.git
+cd desktop-screen-translator
 python -m venv venv
 venv\Scripts\activate
 pip install -r requirements.txt
