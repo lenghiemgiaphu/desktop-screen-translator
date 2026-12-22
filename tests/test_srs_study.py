@@ -181,7 +181,7 @@ class StudyMaterialTests(unittest.TestCase):
         _c, zh = entry_to_card("GL_0005", glossary_data()["GL_0005"], "vi")
         self.assertIn("pinyin", available_modes(zh))
         f = face_for(zh, "pinyin")
-        self.assertEqual((f.prompt, f.answer, f.speak_lang), ("设置", "shèzhì", "zh"))
+        self.assertEqual((f.prompt, f.answer, f.speak_lang), ("设置", "shèzhì", "zh-CN"))
 
     def test_studying_does_not_bump_updated_but_content_edits_do(self):
         eid = "GL_0002"

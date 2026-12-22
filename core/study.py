@@ -17,8 +17,9 @@ from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 from . import jsonsafe
 from .glossary import entry_languages, entry_pair, entry_pinyin, entry_tag_list, parse_contexts
+from .pronunciation import guess_tts_lang, pinyin_for_pair
 from .srs import StudyCard, state_from_entry
-from .text_utils import has_han
+from .text_utils import has_cjk_reading_script, has_hangul, has_kana
 
 MODES = ("term_to_translation", "translation_to_term", "listening", "pinyin")
 MODE_LABELS = {"term_to_translation": "Term → translation", "translation_to_term": "Translation → term",
@@ -60,7 +61,7 @@ def cards_from_entries(entries: Iterable[Tuple[str, dict]], target: str) -> Tupl
 
 def available_modes(info: Dict[str, str]) -> List[str]:
     modes = ["term_to_translation", "translation_to_term", "listening"]
-    if has_han(info["term"]) or has_han(info["translation"]):
+    if has_cjk_reading_script(info["term"]) or has_cjk_reading_script(info["translation"]):
         modes.append("pinyin")
     return modes
 
@@ -71,14 +72,17 @@ def face_for(info: Dict[str, str], mode: str) -> CardFace:
         mode = "term_to_translation"
     term, tr, pin = info["term"], info["translation"], info["pinyin"]
     if mode == "translation_to_term":
-        return CardFace(tr, term, hint=pin if has_han(term) else "")
+        return CardFace(tr, term, hint=pin if has_cjk_reading_script(term) else "")
     if mode == "listening":
         return CardFace("", term, speak_text=term, speak_lang=info["src"], hint=tr)
     if mode == "pinyin":
-        han = term if has_han(term) else tr
-        other = tr if han == term else term
-        return CardFace(han, pin or "", speak_text=han, speak_lang="zh", hint=other)
-    return CardFace(term, tr, hint=pin if has_han(tr) else "")
+        side = term if has_cjk_reading_script(term) else tr
+        other = tr if side == term else term
+        reading = pin
+        if not reading and (has_kana(side) or has_hangul(side)):
+            reading = pinyin_for_pair(side, "")          # entries saved before Japanese / Korean readings existed
+        return CardFace(side, reading or "", speak_text=side, speak_lang=guess_tts_lang(side), hint=other)
+    return CardFace(term, tr, hint=pin if has_cjk_reading_script(tr) else "")
 
 
 # --------------------------------------------------------------------- review log

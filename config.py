@@ -102,6 +102,9 @@ DEFAULTS: Dict[str, object] = {
     "study_new_per_day": 20,
     "study_reviews_per_day": 200,
     "study_mode": "term_to_translation",
+    "tts_backend": "auto",           # "auto" (OneCore voices, falls back) | "winrt" | "sapi5"
+    "tts_rate": 1.0,                 # speech rate, 0.5-2.0
+    "tts_voice": "",                 # optional OneCore voice name / id hint ("" = by language)
     "snap_to_edge": True,
     "onboarding_done": False,
     "engine_hint_shown": False,       # one-time hint: Google is an unofficial endpoint (docs/ENGINES.md)
@@ -259,10 +262,22 @@ def _sanitize_v3(raw: dict, out: dict) -> None:
         value = raw.get(key)
         out[key] = value.strip()[:500] if isinstance(value, str) else ""
     _sanitize_v31(raw, out)
+    _sanitize_tts(raw, out)
     repo = raw.get("update_repo")
     out["update_repo"] = repo.strip() if isinstance(repo, str) and valid_repo(repo.strip()) else DEFAULT_REPO
     last = raw.get("last_update_check")
     out["last_update_check"] = last if isinstance(last, str) and len(last) <= 40 else ""
+
+
+def _sanitize_tts(raw: dict, out: dict) -> None:
+    """Validation of the text-to-speech keys."""
+    if raw.get("tts_backend") in ("auto", "winrt", "sapi5"):
+        out["tts_backend"] = raw["tts_backend"]
+    rate = raw.get("tts_rate")
+    out["tts_rate"] = (float(rate) if isinstance(rate, (int, float)) and not isinstance(rate, bool)
+                       and 0.5 <= rate <= 2.0 else 1.0)
+    voice = raw.get("tts_voice")
+    out["tts_voice"] = voice.strip()[:120] if isinstance(voice, str) else ""
 
 
 def _sanitize_v31(raw: dict, out: dict) -> None:

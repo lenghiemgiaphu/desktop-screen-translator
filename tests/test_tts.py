@@ -4,10 +4,15 @@ No speech is produced and PowerShell is never needed: the child process is injec
 runs a *real* child process (a Python sleeper) to prove ``stop()`` leaves nothing running.
 """
 import base64
+import io
 import subprocess
 import sys
+import threading
 import time
+import types
 import unittest
+import wave
+from unittest import mock
 
 from ui import tts
 from ui.tts import SpeechEngine, build_command, clean_text, normalize_lang
@@ -270,6 +275,191 @@ class RealProcessTests(unittest.TestCase):
         self.assertIsNone(second.poll())
         eng.stop()
         self.assertIsNotNone(second.poll())
+
+
+# ------------------------------------------------------------------ WinRT OneCore backend and speech rate
+def wav_bytes(seconds: float = 5.0, rate: int = 8000) -> bytes:
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(rate)
+        wav.writeframes(b"\x00\x00" * int(seconds * rate))
+    return buf.getvalue()
+
+
+def voice(name: str, language: str):
+    return types.SimpleNamespace(display_name=name, id=f"HKEY\\{name}", language=language)
+
+
+VOICES = [voice("Microsoft David", "en-US"), voice("Microsoft Zira", "en-US"),
+          voice("Microsoft Huihui", "zh-CN"), voice("Microsoft Hanhan", "zh-TW"), voice("Microsoft Ayumi", "ja-JP")]
+
+
+class FakeWinRT:
+    """Just enough of the two projected modules for the engine."""
+
+    def __init__(self, error: Exception = None, gate: threading.Event = None):
+        self.synths, self.texts, outer = [], [], self
+        payload = wav_bytes()
+
+        class Stream:
+            size = len(payload)
+
+            def get_input_stream_at(self, position):
+                return position
+
+        class Synthesizer:
+            all_voices = VOICES
+
+            def __init__(self):
+                self.voice = None
+                self.options = types.SimpleNamespace(speaking_rate=1.0)
+                outer.synths.append(self)
+
+            async def synthesize_text_to_stream_async(self, text):
+                if gate is not None:
+                    gate.wait(5)
+                if error is not None:
+                    raise error
+                outer.texts.append(text)
+                return Stream()
+
+        class DataReader:
+            def __init__(self, stream):
+                pass
+
+            async def load_async(self, size):
+                return size
+
+            def read_bytes(self, buffer):
+                buffer[:] = payload[:len(buffer)]
+
+        self.payload = payload
+        self.modules = {"speech": types.SimpleNamespace(SpeechSynthesizer=Synthesizer),
+                        "streams": types.SimpleNamespace(DataReader=DataReader)}
+
+
+def winrt_engine(fake=None, **kw):
+    fake = fake or FakeWinRT()
+    played, stops, rec = [], [], Recorder()
+    eng = SpeechEngine(popen=rec, platform="win32", find_exe=lambda: "ps", winrt_modules=fake.modules,
+                       play_wav=played.append, stop_wav=lambda: stops.append(1), **kw)
+    return eng, fake, played, stops, rec
+
+
+def wait(eng):
+    if eng._worker is not None:
+        eng._worker.join(5)
+
+
+class WinRTBackendTests(unittest.TestCase):
+    def test_synthesizes_in_the_background_and_plays_the_wav(self):
+        eng, fake, played, _, rec = winrt_engine()
+        self.assertTrue(eng.speak("你好", "zh-CN"))
+        wait(eng)
+        self.assertEqual((fake.texts, played, rec.calls), (["你好"], [fake.payload], []))
+        self.assertEqual(fake.synths[0].voice.display_name, "Microsoft Huihui")
+        self.assertTrue(eng.is_speaking())
+
+    def test_voice_hint_is_used_only_for_a_matching_language(self):
+        eng, fake, _, _, _ = winrt_engine(voice="zira")
+        eng.speak("hello", "en")
+        wait(eng)
+        eng.speak("你好", "zh-TW")
+        wait(eng)
+        eng.speak("xin chào", "vi")                                  # no such voice: keep the default
+        wait(eng)
+        self.assertEqual([s.voice.display_name if s.voice else None for s in fake.synths],
+                         ["Microsoft Zira", "Microsoft Hanhan", None])
+
+    def test_sapi5_backend_never_touches_winrt(self):
+        eng, fake, played, _, rec = winrt_engine(backend="sapi5")
+        self.assertTrue(eng.speak("hello"))
+        self.assertEqual((len(rec.calls), fake.synths, played), (1, [], []))
+
+    def test_runtime_error_falls_back_to_sapi5_in_auto_mode(self):
+        eng, _, played, _, rec = winrt_engine(FakeWinRT(error=OSError("no voice")), rate=1.25)
+        eng.speak("hello", "en")
+        wait(eng)
+        self.assertEqual(played, [])
+        self.assertEqual(rec.procs[0].stdin.data, b"hello")
+        self.assertEqual(rec.calls[0][1]["env"][tts.RATE_ENV_VAR], "2")
+
+    def test_runtime_error_does_not_fall_back_when_winrt_is_forced(self):
+        eng, _, _, _, rec = winrt_engine(FakeWinRT(error=OSError("no voice")), backend="winrt")
+        eng.speak("hello")
+        wait(eng)
+        self.assertEqual(rec.calls, [])
+        self.assertFalse(eng.is_speaking())
+
+    def test_unavailable_winrt_uses_sapi5(self):
+        with mock.patch.object(tts, "_load_winrt_modules", return_value=None):
+            eng = SpeechEngine(platform="win32", play_wav=lambda data: None)
+            eng._exe = "ps"
+            rec = Recorder()
+            eng._popen = rec
+            self.assertTrue(eng.speak("hello"))
+        self.assertEqual(len(rec.calls), 1)
+
+    def test_winrt_alone_makes_the_engine_available(self):
+        fake = FakeWinRT()
+        played = []
+        eng = SpeechEngine(platform="win32", find_exe=lambda: None, winrt_modules=fake.modules,
+                           play_wav=played.append, stop_wav=lambda: None)
+        self.assertTrue(eng.available)
+        self.assertTrue(eng.speak("hello"))
+        wait(eng)
+        self.assertEqual(len(played), 1)
+
+    def test_stop_silences_playback(self):
+        eng, _, _, stops, _ = winrt_engine()
+        eng.speak("hello")
+        wait(eng)
+        before = len(stops)
+        eng.stop()
+        eng.stop()
+        self.assertGreater(len(stops), before)
+        self.assertFalse(eng.is_speaking())
+
+    def test_stop_during_synthesis_discards_the_result(self):
+        gate = threading.Event()
+        eng, _, played, _, rec = winrt_engine(FakeWinRT(gate=gate))
+        eng.speak("hello")
+        self.assertTrue(eng.is_speaking())
+        eng.stop()
+        gate.set()
+        wait(eng)
+        self.assertEqual((played, rec.calls), ([], []))
+
+
+class SpeechRateTests(unittest.TestCase):
+    def test_clamping_and_sapi_mapping(self):
+        for given, expected in ((0.1, 0.5), (9, 2.0), (1.15, 1.15), (True, 1.0), (None, 1.0),
+                                (float("nan"), 1.0), ("2", 1.0)):
+            self.assertEqual(tts.clamp_rate(given), expected, repr(given))
+        self.assertEqual([tts.sapi_rate(r) for r in (0.5, 0.75, 1.0, 1.25, 2.0, 99)], [-5, -2, 0, 2, 10, 10])
+
+    def test_rate_reaches_winrt(self):
+        eng, fake, _, _, _ = winrt_engine(rate=0.75)
+        eng.speak("hello")
+        wait(eng)
+        eng.speak("hello", rate=7)
+        wait(eng)
+        self.assertEqual([s.options.speaking_rate for s in fake.synths], [0.75, 2.0])
+
+    def test_rate_reaches_sapi5_through_the_environment_only(self):
+        eng, rec = engine()
+        eng.speak("hello", "en", rate=1.5)
+        eng.speak("hello", "en", rate=0.1)
+        self.assertEqual([c[1]["env"][tts.RATE_ENV_VAR] for c in rec.calls], ["5", "-5"])
+        self.assertEqual(rec.calls[0][0], rec.calls[1][0])
+
+    def test_settings_are_applied_and_plain_stand_ins_are_left_alone(self):
+        eng, rec = engine()
+        tts.apply_tts_settings(eng, {"tts_backend": "sapi5", "tts_rate": 1.25, "tts_voice": "x"})
+        self.assertEqual((eng.backend, eng.rate, eng.voice), ("sapi5", 1.25, "x"))
+        tts.apply_tts_settings(object(), {})
 
 
 if __name__ == "__main__":

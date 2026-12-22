@@ -47,7 +47,7 @@ toolkit (`study/`), a fail-closed report builder, and the portfolio documents (`
 Numbers elsewhere in this README (section 6) come from the older synthetic benchmark (seed 7, used for tuning) and are not evidence
 of performance on real screens. Windows-only features were written without a Windows desktop and are not verified.
 **AI assistance** in this project is disclosed in [`docs/AI_ASSISTANCE.md`](docs/AI_ASSISTANCE.md). Start here:
-[`docs/research/QUESTIONS.md`](docs/research/QUESTIONS.md), [`OWNER_TODO.md`](OWNER_TODO.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+[`docs/research/QUESTIONS.md`](docs/research/QUESTIONS.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 Reproduce: `pip install -r requirements.txt && python -m unittest discover -s tests -t . && python -m experiments.run_all --seed 1234 --quick`.
 
 ---

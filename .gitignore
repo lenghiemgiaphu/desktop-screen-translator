@@ -65,3 +65,5 @@ session.lock
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal
+
+repomix-*.xml

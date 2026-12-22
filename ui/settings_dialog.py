@@ -6,6 +6,7 @@ Contract kept from earlier versions: ``SettingsDialog(config, installed_langs)``
 """
 from __future__ import annotations
 
+import math
 import os
 from typing import Dict, List, Optional
 
@@ -725,11 +726,33 @@ class SettingsDialog(QDialog):
             b.setAutoDefault(False)
             b.clicked.connect(lambda _c=False, s=sig: s.emit())
             root.addWidget(b, alignment=Qt.AlignLeft)
+        root.addWidget(self._section(tr("set.tts_section")))
+        self.tts_backend_combo = QComboBox()
+        for value, key in (("auto", "set.tts_auto"), ("winrt", "set.tts_winrt"), ("sapi5", "set.tts_sapi5")):
+            self.tts_backend_combo.addItem(tr(key), value)
+        self.tts_backend_combo.setCurrentIndex(max(self.tts_backend_combo.findData(c.get("tts_backend")), 0))
+        self.tts_backend_combo.setToolTip(tr("set.tts_backend_tip"))
+        self.tts_rate_combo = QComboBox()
+        current = c.get("tts_rate")
+        rates = [0.75, 0.9, 1.0, 1.15, 1.25]
+        if not any(math.isclose(current, r) for r in rates):
+            rates = sorted(rates + [current])            # keep a hand-edited value instead of replacing it
+        for rate in rates:
+            self.tts_rate_combo.addItem(f"{rate:g}x", rate)
+        self.tts_rate_combo.setCurrentIndex(next(i for i, r in enumerate(rates) if math.isclose(current, r)))
+        form = QFormLayout()
+        form.addRow(tr("set.tts_backend"), self.tts_backend_combo)
+        form.addRow(tr("set.tts_rate"), self.tts_rate_combo)
+        root.addLayout(form)
         root.addStretch()
 
         def reset() -> None:
             self.autostart_cb.setChecked(False)
             self.update_cb.setChecked(False)
+            self.tts_backend_combo.setCurrentIndex(self.tts_backend_combo.findData(self._default("tts_backend")))
+            self.tts_rate_combo.setCurrentIndex(next(
+                i for i in range(self.tts_rate_combo.count())
+                if math.isclose(self.tts_rate_combo.itemData(i), self._default("tts_rate"))))
         self._reset_fns[6] = reset
         return page
 
@@ -846,4 +869,6 @@ class SettingsDialog(QDialog):
             "telemetry_enabled": self.telemetry_cb.isChecked(),
             "autostart": self.autostart_cb.isChecked(),
             "update_check": self.update_cb.isChecked(),
+            "tts_backend": self.tts_backend_combo.currentData(),
+            "tts_rate": self.tts_rate_combo.currentData(),
         }

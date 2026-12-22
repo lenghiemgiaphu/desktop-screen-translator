@@ -43,6 +43,21 @@ def has_han(text: str) -> bool:
     return bool(_HAN_RE.search(text))
 
 
+def has_kana(text: str) -> bool:
+    """True when the text contains Japanese Hiragana / Katakana."""
+    return bool(_KANA_RE.search(text))
+
+
+def has_hangul(text: str) -> bool:
+    """True when the text contains Korean Hangul syllables."""
+    return bool(_HANGUL_RE.search(text))
+
+
+def has_cjk_reading_script(text: str) -> bool:
+    """True when a reading line (Pinyin / Romaji / Revised Romanization) can apply to the text."""
+    return has_han(text) or has_kana(text) or has_hangul(text)
+
+
 def clean_cjk_spaces(text: str) -> str:
     """Remove the spurious spaces Tesseract inserts between CJK characters."""
     return _CJK_GAP_RE.sub("", text)
@@ -160,6 +175,20 @@ def pinyin_side(raw: str, translated: str, pinyin: str) -> Optional[str]:
     if not pinyin:
         return None
     return chinese_side(raw, translated)
+
+
+def reading_side(raw: str, translated: str, reading: str) -> Optional[str]:
+    """Which text a reading line annotates: ``"source"``, ``"translation"`` or ``None``.
+
+    Like :func:`pinyin_side`, but for Chinese, Japanese and Korean; the source wins.
+    """
+    if not reading:
+        return None
+    if has_cjk_reading_script(raw):
+        return "source"
+    if has_cjk_reading_script(translated):
+        return "translation"
+    return None
 
 
 @dataclass(frozen=True)

@@ -6,6 +6,8 @@ core/study.py; this module only draws and persists through ``Glossary.update_ent
 """
 from __future__ import annotations
 
+import inspect
+import math
 import random
 from datetime import date
 from pathlib import Path
@@ -24,8 +26,19 @@ from core.study import (MODE_LABELS, ReviewLog, StudyCard, cards_from_entries, c
                         studied_today)
 from ui.pinnable import PinnableWindow
 from ui.styles import RADIUS, all_qss, palette
+from ui.tts import apply_tts_settings
 
 QUIZ_QUESTIONS = 10
+SPEECH_RATES = (0.75, 0.9, 1.0, 1.15, 1.25)
+
+
+def _accepts_rate(speak: Callable) -> bool:
+    """True when ``speak`` takes a ``rate`` keyword (simple stand-ins only take ``(text, lang)``)."""
+    try:
+        params = inspect.signature(speak).parameters
+    except (TypeError, ValueError):
+        return False
+    return "rate" in params or any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values())
 
 
 class BarChart(QWidget):
@@ -148,10 +161,27 @@ class StudyWindow(PinnableWindow, QWidget):
         self.speak_btn = QPushButton(tr("study.speak"))
         self.speak_btn.setAutoDefault(False)
         self.speak_btn.clicked.connect(lambda: self._speak())
+        self.rate_combo = QComboBox()
+        self.rate_combo.setAccessibleName(tr("study.rate"))
+        self.rate_combo.setToolTip(tr("study.rate"))
+        current = self.config.get("tts_rate")
+        rates = list(SPEECH_RATES)
+        if not any(math.isclose(current, r) for r in rates):
+            rates = sorted(rates + [current])            # keep a hand-edited value instead of replacing it
+        for rate in rates:
+            self.rate_combo.addItem(f"{rate:g}x", rate)
+        self.rate_combo.setCurrentIndex(next(i for i, r in enumerate(rates) if math.isclose(current, r)))
+        self.rate_combo.currentIndexChanged.connect(
+            lambda _i: self.config.update(tts_rate=self.rate_combo.currentData()))
+        speak_row = QHBoxLayout()
+        speak_row.addStretch()
+        speak_row.addWidget(self.speak_btn)
+        speak_row.addWidget(self.rate_combo)
+        speak_row.addStretch()
         cl.addStretch()
         for w in (self.prompt, self.answer, self.hint):
             cl.addWidget(w)
-        cl.addWidget(self.speak_btn, alignment=Qt.AlignCenter)
+        cl.addLayout(speak_row)
         cl.addStretch()
         lay.addWidget(self.card, stretch=1)
         self.empty = QLabel("")
@@ -269,6 +299,7 @@ class StudyWindow(PinnableWindow, QWidget):
         self.answer.setText("")
         self.hint.setText("")
         self.speak_btn.setVisible(bool(face.speak_text))
+        self.rate_combo.setVisible(bool(face.speak_text))
         if face.speak_text and mode == "listening":
             self._speak()
 
@@ -318,7 +349,12 @@ class StudyWindow(PinnableWindow, QWidget):
             return
         face = face_for(self.infos[self._current.entry_id], self.mode_combo.currentData())
         text = face.speak_text or self.infos[self._current.entry_id]["term"]
-        self.speech.speak(text, face.speak_lang or self.infos[self._current.entry_id]["src"])
+        lang = face.speak_lang or self.infos[self._current.entry_id]["src"]
+        apply_tts_settings(self.speech, self.config)
+        if _accepts_rate(self.speech.speak):
+            self.speech.speak(text, lang, rate=self.rate_combo.currentData())
+        else:
+            self.speech.speak(text, lang)
 
     # ------------------------------------------------------------------ quiz
     def start_quiz(self) -> None:

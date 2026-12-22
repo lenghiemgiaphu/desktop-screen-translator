@@ -20,7 +20,8 @@ from .context_detector import AppContext, GENERAL
 from .glossary import KIND_GLOSSARY, KIND_PACK, LOOKUP_ORDER, Glossary, GlossaryMatch
 from .languages import lang_codes
 from .pronunciation import pinyin_for_pair
-from .text_utils import clean_cjk_spaces, clean_for_glossary, collapse_ws, decompose_ui_text, has_han
+from .text_utils import (clean_cjk_spaces, clean_for_glossary, collapse_ws, decompose_ui_text, has_han,
+                         has_hangul, has_kana)
 
 log = logging.getLogger(__name__)
 
@@ -230,7 +231,11 @@ def google_backend(text: str, source: str, target: str) -> str:
 
 
 def _source_bucket(text: str, gt_target: str) -> str:
-    """Short CJK strings are mis-detected by 'auto'; pin them to Chinese like the prototype."""
+    """Short CJK strings are mis-detected by 'auto'; pin them to the language their script shows."""
+    if has_kana(text):                      # before Han: Japanese text often mixes Kana and Kanji
+        return "auto" if gt_target == "ja" else "ja"
+    if has_hangul(text) and gt_target != "ko":
+        return "ko"
     return "zh-CN" if (has_han(text) and gt_target not in ("zh-CN", "zh-TW")) else "auto"
 
 

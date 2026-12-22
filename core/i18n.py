@@ -553,6 +553,25 @@ VI.update({
 })
 
 
+# ---- text-to-speech: OneCore voices and speech rate
+EN.update({
+    "set.tts_section": "Speech (text-to-speech)", "set.tts_backend": "Speech engine",
+    "set.tts_auto": "Automatic (recommended)", "set.tts_winrt": "Windows OneCore voices",
+    "set.tts_sapi5": "Classic Windows voices (SAPI5)", "set.tts_rate": "Speech rate",
+    "set.tts_backend_tip": ("OneCore voices need the optional winrt speech package; "
+                            "without it the classic voices are used."),
+    "study.rate": "Speech rate",
+})
+VI.update({
+    "set.tts_section": "Giọng đọc (chuyển văn bản thành giọng nói)", "set.tts_backend": "Bộ máy đọc",
+    "set.tts_auto": "Tự động (khuyên dùng)", "set.tts_winrt": "Giọng Windows OneCore",
+    "set.tts_sapi5": "Giọng Windows cổ điển (SAPI5)", "set.tts_rate": "Tốc độ đọc",
+    "set.tts_backend_tip": ("Giọng OneCore cần cài thêm gói winrt đọc giọng nói (tùy chọn); "
+                            "nếu thiếu sẽ dùng giọng cổ điển."),
+    "study.rate": "Tốc độ đọc",
+})
+
+
 CATALOGS = {"en": EN, "vi": VI}
 _PLACEHOLDER = re.compile(r"\{(\w+)\}")
 

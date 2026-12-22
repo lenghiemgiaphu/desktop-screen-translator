@@ -15,8 +15,9 @@ from unittest import mock
 from core import pronunciation
 from core.context_detector import AppContext
 from core.glossary import Glossary
-from core.pronunciation import guess_tts_lang, pinyin_for_pair, to_pinyin
-from core.text_utils import chinese_side, has_han, pinyin_side
+from core.pronunciation import (guess_tts_lang, pinyin_for_pair, to_japanese_reading, to_korean_romanization,
+                                to_pinyin)
+from core.text_utils import chinese_side, has_han, pinyin_side, reading_side
 from core.translator import HybridTranslator, LRUCache, Source
 
 SYLLABLES = {"你": "nǐ", "好": "hǎo", "打": "dǎ", "开": "kāi", "保": "bǎo", "存": "cún", "世": "shì", "界": "jiè"}
@@ -283,6 +284,101 @@ class SaveToGlossaryTests(unittest.TestCase):
         self.assertIn("save_results", names)
         service = (root / "core" / "save_service.py").read_text(encoding="utf-8")
         self.assertIn("result.pinyin", service)
+
+
+# ------------------------------------------------------------------ Japanese and Korean readings
+def fake_kakasi(table=None, error=None):
+    """A ``pykakasi`` stand-in: ``kakasi().convert(text)`` returns the listed (orig, hepburn) chunks."""
+    class Converter:
+        def convert(self, text):
+            if error is not None:
+                raise error
+            return [{"orig": o, "hepburn": h} for o, h in (table or {})[text]]
+    return types.SimpleNamespace(kakasi=Converter)
+
+
+JAPANESE = {"日本語のテキスト。": [("日本語", "nihongo"), ("の", "no"), ("テキスト", "tekisuto"), ("。", ".")],
+            "設定を開く": [("設定", "settei"), ("を", "wo"), ("開く", "hiraku")]}
+
+
+def with_kakasi(module):
+    return mock.patch.object(pronunciation, "_kakasi", module)
+
+
+class KoreanRomanizationTests(unittest.TestCase):
+    def test_words_and_sound_changes(self):
+        cases = {"한국어": "hangugeo", "안녕하세요": "annyeonghaseyo", "한글": "hangeul", "서울": "seoul",
+                 "설정": "seoljeong", "합니다": "hamnida", "신라": "silla", "종로": "jongno", "같이": "gachi",
+                 "좋다": "jota", "있어요": "isseoyo", "없어": "eopseo", "읽다": "ikda", "독립": "dongnip"}
+        for text, expected in cases.items():
+            self.assertEqual(to_korean_romanization(text), expected, text)
+
+    def test_mixed_text_keeps_other_characters_and_spacing(self):
+        self.assertEqual(to_korean_romanization("Save 저장 (Ctrl+S)"), "Save jeojang (Ctrl+S)")
+        self.assertEqual(to_korean_romanization("새 파일"), "sae pail")
+
+    def test_text_without_hangul_returns_empty(self):
+        for bad in ("Hello", "你好", "こんにちは", "", None, 5):
+            self.assertEqual(to_korean_romanization(bad), "", repr(bad))
+
+
+class JapaneseReadingTests(unittest.TestCase):
+    def test_space_separated_romaji(self):
+        with with_kakasi(fake_kakasi(JAPANESE)):
+            self.assertEqual(to_japanese_reading("日本語のテキスト。"), "nihongo no tekisuto.")
+
+    def test_missing_library_and_errors_degrade_to_empty(self):
+        with with_kakasi(None):
+            self.assertEqual(to_japanese_reading("ファイル"), "")
+        with with_kakasi(fake_kakasi(error=RuntimeError("broken"))):
+            self.assertEqual(to_japanese_reading("ファイル"), "")
+
+    def test_import_failure_is_cached(self):
+        with mock.patch.object(pronunciation, "_kakasi", pronunciation._UNSET), \
+                mock.patch.dict(sys.modules, {"pykakasi": None}):
+            self.assertEqual(to_japanese_reading("ファイル"), "")
+            self.assertIsNone(pronunciation._kakasi)
+
+    def test_kanji_without_kana_is_not_japanese(self):
+        boom = types.SimpleNamespace(kakasi=mock.Mock(side_effect=AssertionError("must not be called")))
+        with with_kakasi(boom), with_pypinyin(fake_module()):
+            self.assertEqual(to_japanese_reading("保存"), "")
+            self.assertEqual(pinyin_for_pair("保存", "Save"), "bǎo cún")
+
+
+class ReadingSideTests(unittest.TestCase):
+    def test_all_three_scripts(self):
+        for cjk in ("你好", "こんにちは", "안녕"):
+            self.assertEqual(reading_side(cjk, "Hello", "x"), "source")
+            self.assertEqual(reading_side("Hello", cjk, "x"), "translation")
+        self.assertIsNone(reading_side("Hello", "Xin chào", "x"))
+        self.assertIsNone(reading_side("안녕", "Hello", ""))
+
+
+class TranslatorReadingTests(unittest.TestCase):
+    ctx = AppContext(process_name="app.exe", window_title="t", domain="general")
+
+    def make(self, answers):
+        calls = []
+
+        def backend(text, source, target):
+            calls.append(source)
+            return answers[text]
+        return HybridTranslator(Glossary(data={}), backend=backend, cache=LRUCache()), calls
+
+    def test_japanese_source_fresh_and_cached(self):
+        with with_kakasi(fake_kakasi(JAPANESE)):
+            translator, calls = self.make({"設定を開く": "Open settings"})
+            first = translator.translate_one("設定を開く", "English", self.ctx)
+            second = translator.translate_one("設定を開く", "English", self.ctx)
+        self.assertEqual((first.pinyin, second.pinyin), ("settei wo hiraku",) * 2)
+        self.assertEqual(calls, ["ja"])
+
+    def test_korean_source_and_korean_translation(self):
+        translator, calls = self.make({"설정": "Settings", "Settings": "설정"})
+        self.assertEqual(translator.translate_one("설정", "English", self.ctx).pinyin, "seoljeong")
+        self.assertEqual(translator.translate_one("Settings", "Korean", self.ctx).pinyin, "seoljeong")
+        self.assertEqual(calls, ["ko", "auto"])
 
 
 if __name__ == "__main__":

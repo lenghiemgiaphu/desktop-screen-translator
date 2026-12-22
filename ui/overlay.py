@@ -21,12 +21,13 @@ from core import exporter
 from core.rescan import CHANGED_HINT, MODE_LIVE, MODE_NEW_AREA, MODE_SMART, MODE_SNAPSHOT, plan_smart
 from core.save_service import SaveReport, is_saved, pending_count, save_results
 from core.selection import place_near_cursor
-from core.text_utils import pinyin_side
+from core.text_utils import reading_side
 from core.translator import USER_ENGINE, ErrorKind, Source, TranslationResult
 from ui import zorder
 from ui.effects import alive, stagger_in
 from ui.pinnable import EdgeGrips, PinnableWindow
 from ui.services import AppServices
+from ui.tts import apply_tts_settings
 from ui.palette_dialog import CommandPalette
 from ui.styles import badge_qss, card_qss, components_qss, copied_qss, menu_label, overlay_qss, saved_qss
 from ui.workers import PipelineJob, WorkerSignals
@@ -94,7 +95,7 @@ class ResultCard(QWidget):
         layout.setContentsMargins(11, 8, 10, 9)
         layout.setSpacing(6)
 
-        side = pinyin_side(raw_text, translated_text, pinyin)
+        side = reading_side(raw_text, translated_text, pinyin)
         if compact:
             layout.setContentsMargins(10, 5, 8, 5)
             self._build_compact(layout, raw_text, translated_text, error_text, can_save)
@@ -1506,7 +1507,10 @@ class MultiLineOverlay(PinnableWindow, QWidget):
     def on_speak(self, text: str, lang: str, kind: str) -> None:
         """Read ``text`` aloud. Only ``kind`` ("source" | "target") is ever sent to telemetry."""
         speech = getattr(self.services, "speech", None)
-        if speech is not None and speech.speak(text, lang):
+        if speech is None:
+            return
+        apply_tts_settings(speech, self.services.config)
+        if speech.speak(text, lang):
             self._emit_feature("tts_play", detail=kind)
 
     def render_history(self) -> None:
