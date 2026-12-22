@@ -17,7 +17,7 @@ warn_unused_configs = true
 # Optional libraries without type stubs / py.typed (the owner's 4.0.0 run: 5 import-untyped + 1 import-not-found).
 # openpyxl is NOT listed: its stubs come from types-openpyxl (requirements-dev.txt).
 module = ["deep_translator", "deep_translator.*", "thefuzz", "thefuzz.*", "pytesseract", "pytesseract.*",
-          "uiautomation", "uiautomation.*"]
+          "uiautomation", "uiautomation.*", "pykakasi.*"]
 ignore_missing_imports = true
 
 [tool.coverage.run]
