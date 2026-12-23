@@ -3,7 +3,7 @@
 # Contextual UI Screen Translator
 
 **Press a hotkey, drag over any text on screen, and get a translation that knows *which application* you are looking at.**
-Adaptive OCR with pluggable backends · context-weighted glossary · translation-engine chain (online, offline, AI) · spaced-repetition study · five themes
+Adaptive OCR with pluggable backends · context-weighted glossary · translation-engine chain (online, offline, AI) · CJK readings & WinRT/SAPI5 speech · spaced-repetition study · five themes
 
 Python · PyQt5 · Tesseract OCR · Win32 API (ctypes)
 
@@ -13,13 +13,13 @@ Python · PyQt5 · Tesseract OCR · Win32 API (ctypes)
 [![Target](https://img.shields.io/badge/Target-Windows%2010%2F11-0078D6?style=flat-square&logo=windows&logoColor=white)](#8-installation)
 [![License](https://img.shields.io/badge/License-MIT-16A34A?style=flat-square)](./LICENSE)
 
-[Overview](#1-overview) · [What's new](#14-whats-new-in-v30) · [Architecture](#3-architecture) · [Technical highlights](#4-technical-highlights) · [Evaluation](#6-experimental-evaluation) · [Install](#8-installation) · [Limitations](#11-limitations)
+[Overview](#1-overview) · [Architecture](#3-architecture) · [Technical highlights](#4-technical-highlights) · [Evaluation](#6-experimental-evaluation) · [Install](#8-installation) · [Limitations](#11-limitations) · [v3.0](#14-whats-new-in-v30) · [v4.0.2](#15-whats-new-in-v402)
 
 </div>
 
 ---
 
-## 0. v4.0 "evidence-grade" release: what is and is not here
+## 0. v4.0–v4.0.2 "evidence-grade" release: what is and is not here
 
 **One-minute pitch.** A Windows tray app: press a hotkey, drag over text on screen, and a popup shows a translation chosen with the
 help of the *foreground application* (VS Code, Word, Figma, a game, a website). The research question this project tests is narrow:
@@ -27,10 +27,11 @@ help of the *foreground application* (VS Code, Word, Figma, a game, a website). 
 form), and do a learned translation memory and an OCR pipeline tuned for UI text help? It does **not** claim to beat general
 translation engines.
 
-**What v4.0 adds (all with tests; Qt-free logic is unit-tested, Windows behaviour is UNVERIFIED until you run `docs/MANUAL_QA.md` "v4.0"):**
-endpoint safety (`core/netpolicy.py`), clean Ctrl+C shutdown, zip-bomb limits on backup restore, an honest note and one-time hint about
-the unofficial default engine, a reproducible research harness (`python -m experiments.run_all`), the UICT dataset tooling, a user-study
-toolkit (`study/`), a fail-closed report builder, and the portfolio documents (`docs/`).
+**What v4.0–v4.0.2 add:** endpoint safety (`core/netpolicy.py`), clean Ctrl+C shutdown, zip-bomb limits on backup restore, an honest
+note and one-time hint about the unofficial default engine, a reproducible research harness (`python -m experiments.run_all`), the UICT
+dataset tooling, a user-study toolkit (`study/`), a fail-closed report builder, and portfolio documents (`docs/`). v4.0.2 adds optional
+WinRT OneCore TTS with speech-rate control, Japanese/Korean readings, quick notes/tags on saved results, Pillow compatibility, a
+`PyQt5<5.15.12` Windows crash workaround, and green GitHub Actions CI including `windows-latest` offscreen UI and golden tests (details in [section 15](#15-whats-new-in-v402)).
 
 **Evidence status (honest):**
 
@@ -40,12 +41,13 @@ toolkit (`study/`), a fail-closed report builder, and the portfolio documents (`
 | X1 context ablation | harness done and tested (cluster-aware statistics, seen / unseen terms); **no reportable result** until items are reviewed |
 | X2 translation memory | runs on synthetic streams with a fake engine (mechanism check only); see `results/` after running |
 | X3 real-screenshot OCR | tooling built and tested on generated images (`scripts/annotate_screens.py`, `scripts/screens_tools.py`, `experiments/x3_ocr.py`); **not run**: no real screenshot has been annotated |
-| X4 watch gating, X5 Windows profile | **not run** (no Watch mode, no Windows machine) |
+| X4 watch gating, X5 Windows profile | **not run** (no Watch mode, no Windows benchmark profile) |
 | User study (RQ5) | toolkit only; **no participants, no data** |
 | Technical report | template builds only from reportable results; currently refuses to build |
+| Automated CI (`main`, v4.0.2) | **passing** on GitHub Actions: Qt-free suite (Windows + Linux, Python 3.12 / 3.14), `ruff`, `mypy core`, import smoke, research harness, `bandit`, and `windows-latest` (Server 2025) offscreen Qt UI + 16 golden tests (`PyQt5 5.15.11`); desktop-only checks in `docs/MANUAL_QA.md` remain unverified |
 
-Numbers elsewhere in this README (section 6) come from the older synthetic benchmark (seed 7, used for tuning) and are not evidence
-of performance on real screens. Windows-only features were written without a Windows desktop and are not verified.
+Numbers elsewhere in this document (section 6) come from the older synthetic benchmark (seed 7, used for tuning) and are not evidence
+of performance on real screens. Windows-only desktop features (hotkeys, tray, DWM, WinRT audio, UI Automation, installer) require manual checks via `docs/MANUAL_QA.md`.
 **AI assistance** in this project is disclosed in [`docs/AI_ASSISTANCE.md`](docs/AI_ASSISTANCE.md). Start here:
 [`docs/research/QUESTIONS.md`](docs/research/QUESTIONS.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 Reproduce: `pip install -r requirements.txt && python -m unittest discover -s tests -t . && python -m experiments.run_all --seed 1234 --quick`.
@@ -71,10 +73,10 @@ It started as a single-file prototype (`snipping_tool.py`). This version is a mo
 | OCR | PSM 6 -> 7 -> 11, first non-empty wins | dark-mode inversion, adaptive scale, line-count-driven passes, confidence-weighted selection |
 | Concurrency | OCR + HTTP on the GUI thread | `QThreadPool` / `QRunnable`, batched requests, LRU cache, timeout |
 | Offline | silently returned the source text | explicit `Offline / Error` badge; glossary still works |
-| UX | hard-coded Tesseract path, primary monitor, language reset on every scan | auto-discovery, settings dialog, multi-monitor + High-DPI, persistent `config.json`, `+ Save` to your glossary |
+| UX | hard-coded Tesseract path, primary monitor, language reset on every scan | auto-discovery, settings dialog, multi-monitor + High-DPI, persistent `config.json`, `+ Save` to your glossary (with quick note & tags) |
 | Telemetry | none | **opt-in**, validated allow-list of numbers / enums only (no text, paths or screenshots), insert-only RLS + CHECK constraints on Supabase |
 | Packaging | run from source | one-file PyInstaller `.exe` (`build.spec` + `scripts/build_exe.py`), data in `%APPDATA%`, SHA-256 checksums |
-| Evidence | none | a unit-test suite (incl. regression tests for every audited bug; last measured counts: see README "Status and evidence"), CI on Windows + Linux, a reproducible CER / WER / latency benchmark |
+| Evidence | none | a unit + offscreen Qt + golden test suite (incl. regression tests for audited bugs), CI on Windows + Linux, a reproducible CER / WER / latency benchmark |
 
 ---
 
@@ -92,20 +94,20 @@ It started as a single-file prototype (`snipping_tool.py`). This version is a mo
 | **Non-blocking pipeline** | OCR and translation run in worker threads; the window shows a loading state immediately. |
 | **Hybrid translation** | Glossary -> LRU cache -> one batched Google request (per-line fallback, circuit breaker, timeout). |
 | **Source badges** | `Local DB • 96% • IDE`, `Google`, `Cached`, `Offline / Error` plus `Context: Chrome (Browser)`. |
-| **`+ Save`** | One click stores a result in your Glossary (`glossary.json`, tagged with the current app domain). The text is stored clean (no `…`, no `(Ctrl+X)`); saving twice stores nothing twice and the card says *Already saved*. The bundled `database.json` is never written by Save. |
+| **`+ Save` (with quick note & tags)** | One click stores a result in your Glossary (`glossary.json`, tagged with the current app domain). The text is stored clean (no `…`, no `(Ctrl+X)`); saving twice stores nothing twice and the card says *Already saved*. In v4.0.2, `save_results()` accepts optional `note` and `tags`, `saved_note()` reads an existing note, and cards support a quick note/tags editor (`Esc` closes the editor without closing the popup). The bundled `database.json` is never written by Save. |
 | **Multi-monitor + High-DPI** | Captures every monitor; the crop is taken from the physical-resolution grab of the monitor holding the selection. |
-| **Persistent settings** | `config.json` (auto-created) and a Settings dialog: hotkeys, Tesseract path, OCR packs, grouping, dark-mode inversion, local history on/off, telemetry opt-in. |
+| **Persistent settings** | `config.json` (auto-created) and a Settings dialog: hotkeys, Tesseract path, OCR packs, grouping, dark-mode inversion, TTS backend/rate, local history on/off, telemetry opt-in. |
 | **Academic Light / Studio Dark themes** | Token-driven theme engine (`ui/styles.py`). The default *Academic Light* palette is paper-inspired and every text/background pair is checked against WCAG AA (>= 4.5:1) by the unit tests. Switch in Settings -> Appearance. |
-| **Three-band result cards** | Metadata pills (source, context, `+ Save`) / source row / divider + translation, with a dedicated Pinyin sub-line under whichever text is Chinese. |
+| **Three-band result cards** | Metadata pills (source, context, `+ Save`) / source row / divider + translation, with a dedicated reading sub-line under whichever text is CJK (Chinese, Japanese, or Korean). |
 | **Pin (`📌`)** | A pinned overlay stays where it is, ignores `Esc`, and is updated in place by new captures. |
 | **Context domain lock** | A compact dropdown next to the context pill (`Auto, Academic, IDE, Office, Browser, Design, Gaming, General`) overrides the detected domain and re-translates immediately, e.g. to read a paper inside Chrome as `Academic`. |
 | **History** | Last 100 translations, searchable, with source and context. Local only; can be switched off in Settings → Privacy. |
-| **Pinyin** | Shown under whichever side is Chinese. A curated `pinyin` field of a glossary entry is kept; otherwise it is generated automatically with the optional `pypinyin` package (Google results, cache hits and glossary entries without Pinyin). `+ Save` stores it in your glossary. Without `pypinyin` the app simply shows no generated Pinyin. |
-| **Read aloud (`🔊`)** | A speaker button on the source row and on the translation row reads the text with the Windows voices (no extra package). The text is sent to a PowerShell child process through stdin, never inside a command line; a new click or closing the window stops the previous speech. Needs Windows PowerShell and an installed voice for the language; otherwise the buttons are hidden or the default voice is used. |
+| **CJK readings (Pinyin / Romaji / Romanization)** | Shown under whichever side contains CJK script (`reading_side()`). Curated `pinyin` fields are preserved. Otherwise: **Chinese** uses optional `pypinyin`; **Korean** uses pure-Python Revised Romanization (Unicode Hangul decomposition, zero extra dependencies); **Japanese** uses optional lazy-loaded `pykakasi` (strictly gated on Kana so pure Chinese Kanji is not misclassified as Japanese; GPL-3.0 licence note in `requirements-extras.txt`). Stored in the existing `pinyin` field (no schema change). |
+| **Read aloud (`🔊`)** | A speaker button on the source and translation rows reads text aloud in a background thread. In v4.0.2, Windows 10/11 supports an optional **WinRT OneCore** backend (`winrt-Windows.Media.SpeechSynthesis`, played via `winsound`) with automatic fallback to **PowerShell SAPI5** (text passed via stdin, never inside a command line; rate passed via `CUT_TTS_RATE`). Configurable `tts_backend` (`auto` / `winrt` / `sapi5`) and speech rate (`0.75x`–`1.25x` in Study & Settings; clamped `0.5`–`2.0`). A new click or closing the window stops previous speech. |
 | **Translation engine chain** (v3.0) | Ordered, optional engines with per-engine pacing, back-off, circuit breaker and automatic fallback: Google (default, only one enabled), MyMemory, LibreTranslate, **offline** (Argos packs), DeepL, Azure, and a **context-aware AI engine** (Anthropic or any OpenAI-compatible endpoint). The badge names the engine that answered. See section 14.2 and [`docs/ENGINES.md`](docs/ENGINES.md). |
 | **OCR backends** (v3.0) | Tesseract (default), Windows built-in OCR, RapidOCR (ONNX); `Auto` picks per script and falls back on empty / weak results. Experimental UI Automation text (off). |
 | **Lens, hover, selection** (v3.0) | Translated text drawn over the original region (click-through, never captured); hold a key and hover to translate a line; select several cards (click / Ctrl / Shift) to save, export or copy only those. |
-| **Study** (v3.0) | SM-2 spaced repetition on your Glossary (term / translation / listening / pinyin cards), quiz mode, statistics and streaks, Anki `.apkg` export. |
+| **Study** (v3.0) | SM-2 spaced repetition on your Glossary (term / translation / listening / reading cards), quiz mode, statistics and streaks, Anki `.apkg` export, plus a speech-rate selector next to the Speak button (v4.0.2). |
 | **Glossary power tools** (v3.0) | Duplicate / conflict resolver, bulk edit, find & replace, import preview (CSV, XLSX, Anki, TMX / TBX, JSON), per-application rules, custom domains, sync folder, rolling backups. |
 | **Command palette** (v3.0) | `Ctrl+K` in the popup and in the manager: fuzzy actions and, in the manager, entries. |
 | **Themes** (v3.0) | Academic Light, Studio Dark, Midnight Glass, Sepia Paper and *System* (follows Windows live); optional Windows accent colour; visual effects Full / Reduced / Off. |
@@ -145,32 +147,32 @@ flowchart LR
 ```
 
 ```text
-contextual-ui-translator/
+desktop-screen-translator/
 ├── main.py                     # entry point: single instance, tray, hotkeys, --check diagnosis
-├── config.py                   # config.json manager, data dir (incl. portable mode), Tesseract auto-discovery
+├── config.py                   # config.json manager, data dir (incl. portable mode), Tesseract auto-discovery, tts_* settings
 ├── core/                       # Qt-free engine (unit-tested and benchmarked headlessly)
 │   ├── context_detector.py     # foreground process/title (ctypes) -> domain; custom domains + per-app rules
 │   ├── demo.py                 # v4.0.1 `main.py --demo`: offline flow on bundled SYNTHETIC images (glossary + memory only, no Qt)
 │   ├── hover.py                # v4.0.1 hover translate: block under the cursor, cheap-engine policy, per-minute LLM cap
 │   ├── jsonsafe.py             # v4.0.1 json.load(s) that turns RecursionError (deeply nested JSON) into a plain ValueError
 │   ├── ocr_engine.py           # preprocessing, multi-pass OCR, bounding-box layout (the Tesseract backend core)
-│   ├── glossary.py             # context-weighted fuzzy matching, term hints, thread-safe persistence
+│   ├── glossary.py             # context-weighted fuzzy matching, term hints, thread-safe persistence (incl. note/tags updates)
 │   ├── glossary_tools.py       # duplicates / conflicts, bulk edit, find & replace, import preview + commit
 │   ├── glossary_view.py        # rows of the manager table: language pair per row, search, filters (Qt-free)
-│   ├── translator.py           # glossary -> LRU cache -> engine chain (or the legacy single backend)
+│   ├── translator.py           # glossary -> LRU cache -> engine chain (or the legacy single backend); ja/ko/zh-CN buckets
 │   ├── engines/                # base, chain (breaker, back-off, fallback), registry, google, mymemory, libretranslate,
 │   │                           #   deepl, azure, llm (context-aware prompts), offline (Argos), http, codes, ratelimit
 │   ├── ocr/                    # OcrBackend interface: tesseract, windows_ocr, onnx_ocr, selector (Auto), uia
 │   ├── secrets.py              # API keys in the Windows Credential Manager (keyring) - never in config / logs
 │   ├── srs.py                  # SM-2 scheduling, study queue and session (injectable clock)
-│   ├── study.py                # card faces, review log, statistics, multiple-choice quiz
+│   ├── study.py                # card faces (CJK reading + detected TTS lang), review log, statistics, multiple-choice quiz
 │   ├── sync.py                 # sync-folder three-way merge, conflict copies, rolling backups
 │   ├── exporter.py             # Anki CSV (UTF-8 BOM, formula-safe) and Markdown notes
 │   ├── exporter_extra.py       # full JSON backup (round-trip) and Anki .apkg (optional genanki)
-│   ├── save_service.py         # Save scan results into the Glossary (clean text, language rules, one write)
+│   ├── save_service.py         # Save scan results into the Glossary (clean text, language rules, saved_note, note/tags)
 │   ├── langguess.py            # offline source-language guess for Save (script, Latin heuristic, "und")
 │   ├── undo.py                 # snapshot undo / redo stack (manager window)
-│   ├── rescan.py               # Re-scan planning: snapshot vs live grab, thumbnail hash, blank detection
+│   ├── rescan.py               # Re-scan planning: snapshot vs live grab, thumbnail hash, blank detection (Pillow get_flattened_data helper)
 │   ├── lens_layout.py          # Lens / hover geometry: DPI mapping, background colour, font fitting, wrapping
 │   ├── command_palette.py      # fuzzy ranking for Ctrl+K
 │   ├── winhotkey.py            # RegisterHotKey registry, hotkey parsing (no keyboard hook needed)
@@ -181,9 +183,10 @@ contextual-ui-translator/
 │   ├── i18n.py                 # English + Vietnamese UI strings
 │   ├── telemetry.py            # validated allow-list, scrubbed error payloads, opt-in dispatcher
 │   ├── pipeline_events.py      # builds the numbers-only translation_events row
-│   ├── pronunciation.py        # automatic Pinyin (optional pypinyin) + voice-language guess for TTS
+│   ├── pronunciation.py        # Chinese Pinyin (optional pypinyin), Korean Revised Romanization (pure Python),
+│   │                           #   Japanese reading (optional lazy pykakasi, Kana-gated), TTS voice-language guess
 │   ├── session_guard.py        # crash detection via a lock file (no crash reporter)
-│   ├── text_utils.py           # CJK spacing, shortcut repair, STEM symbol/spacing helpers, language guess, numeric_tokens (digit guard)
+│   ├── text_utils.py           # CJK spacing, has_kana/has_hangul/has_cjk_reading_script, reading_side, shortcut repair, STEM helpers, numeric_tokens
 │   ├── web_context.py          # v3.1 site rules (host / title, no regex), browser-title parsing, the context precedence chain
 │   ├── web_host.py             # v3.1 optional address-bar host through UI Automation (timeout, 2 s cache, hostname only)
 │   ├── placeholders.py         # v3.1 templates with typed slots ({0} files changed), strict alignment, Russian plurals
@@ -200,7 +203,7 @@ contextual-ui-translator/
 │   └── languages.py            # supported languages + typed-name resolution
 ├── ui/
 │   ├── snipper.py              # multi-monitor, High-DPI region selector
-│   ├── overlay.py              # result cards (compact, selectable, more menu), toolbar, pin, domain lock, palette, lens payload
+│   ├── overlay.py              # result cards (compact, selectable, more menu, quick note/tags, CJK reading_side), toolbar, pin, domain lock, palette, lens payload
 │   ├── selection_grab.py       # v3.1 Win32 side of the selected-text capture (UIA, SendInput, clipboard backup / restore) - unverified
 │   ├── packs_dialog.py         # v3.1 domain packs window (import with preview, enable, reorder, remove, export)
 │   ├── context_settings.py     # v3.1 Settings > Context (website rules + Test box, sensitive applications, profiles)
@@ -209,12 +212,12 @@ contextual-ui-translator/
 │   ├── dwm.py                  # DwmSetWindowAttribute: dark title bar, Mica / acrylic backdrop, rounded corners (feature-detected)
 │   ├── workers.py              # QRunnable pipeline job + signals
 │   ├── app_extras.py           # engines, OCR backends, theme state, sync / backup timers, updates, lens, hover, onboarding
-│   ├── settings_dialog.py      # settings with left navigation, engine list, Test connection, key vault
+│   ├── settings_dialog.py      # settings with left navigation, engine list, TTS backend/rate, Test connection, key vault
 │   ├── onboarding.py           # first-run guide (4 steps)
 │   ├── glossary_dialog.py      # Glossary / Database manager (filters, detail panel, tools, palette, import preview)
 │   ├── tools_dialogs.py        # duplicates, bulk edit, find & replace, import preview dialogs
 │   ├── detail_panel.py         # collapsible entry details
-│   ├── study_window.py         # review / quiz / statistics window (keyboard-only)
+│   ├── study_window.py         # review / quiz / statistics window (keyboard-only) + speech-rate selector
 │   ├── palette_dialog.py       # command palette window
 │   ├── key_capture.py          # hotkey field that records the shortcut and shows conflicts
 │   ├── hotkeys_native.py       # Qt native-event filter that forwards WM_HOTKEY
@@ -225,10 +228,10 @@ contextual-ui-translator/
 │   ├── illustrations.py        # vector empty / error / offline illustrations drawn in theme colours
 │   ├── icon_data.py            # embedded SVG icon set (Qt-free)
 │   ├── icons.py                # token-coloured, DPI-sharp QIcon rendering
-│   ├── tts.py                  # non-blocking, injection-safe text-to-speech (PowerShell, text via stdin)
+│   ├── tts.py                  # non-blocking TTS: optional WinRT OneCore + PowerShell SAPI5 fallback (stdin, CUT_TTS_RATE), speech-rate clamping
 │   ├── services.py
 │   └── styles.py               # Qt-free design tokens + five themes + WCAG helper + accent derivation
-├── tests/                      # unittest/pytest-compatible tests, incl. privacy + schema-contract regressions
+├── tests/                      # unittest/pytest-compatible tests, incl. privacy, schema-contract, TTS, CJK reading & version-consistency tests
 │   └── ui/                     # offscreen Qt tests (pytest-qt) and golden-image tests; skipped without PyQt5 / pytest-qt
 ├── starter_packs/             # v3.1 three small en -> vi packs (Git / VS Code, Chrome / Windows settings, Excel / Word), reviewed = false
 ├── scripts/
@@ -250,22 +253,24 @@ contextual-ui-translator/
 │   ├── build_installer.py      # Inno Setup installer + SHA-256 checksums
 │   └── make_release_zip.py     # clean source zip (forward-slash paths, no user data)
 ├── installer/                  # Inno Setup script (per-user install, autostart option)
-├── build.spec                  # PyInstaller one-file spec
-├── .github/workflows/ci.yml    # tests (Windows + Linux, 3.9 / 3.12), ruff, offscreen Qt, golden images, import smoke, mypy
+├── build.spec                  # PyInstaller one-file spec (conditionally collects winrt modules/DLLs and pykakasi data when installed)
+├── .github/workflows/
+│   ├── ci.yml                  # tests (Windows + Linux, 3.12 / 3.14), ruff, windows-latest offscreen Qt & golden (PyQt5<5.15.12), smoke, mypy, research, bandit; informational coverage/sbom/pip-audit
+│   └── release.yml             # tag v* -> build Windows .exe + SHA256SUMS.txt + THIRD_PARTY_NOTICES.md -> GitHub Release
 ├── supabase/schema.sql         # telemetry tables, RLS, CHECK constraints, analytics views (p50/p95, D7, crash-free)
 ├── docs/                       # privacy, engines, decisions, performance, installer, audit, benchmarks, manual QA, changelog
 ├── database.json               # bundled Database (31 curated entries, optional "context" field); glossary.json is created by the first Save
-├── requirements.txt            # runtime (bounded versions)
-├── requirements-extras.txt     # optional extras with licences (keyring, Argos, RapidOCR, WinRT, genanki, openpyxl, UI Automation)
-├── requirements-dev.txt        # + pytest, pytest-qt, ruff, mypy, PyInstaller
-├── pyproject.toml              # ruff configuration (narrow: real bugs only)
+├── requirements.txt            # runtime (bounded versions; PyQt5>=5.15.9,<5.15.12)
+├── requirements-extras.txt     # optional extras with licences (keyring, Argos, RapidOCR, WinRT OCR/SpeechSynthesis, pykakasi, genanki, openpyxl, UI Automation)
+├── requirements-dev.txt        # -r requirements.txt + pytest, pytest-qt, ruff, mypy, PyInstaller, hypothesis, coverage
+├── pyproject.toml              # ruff and mypy configuration
 └── LICENSE
 ```
 
 **Design principles**
 
 - **Separation of concerns.** `core/` imports nothing from Qt, so the whole decision logic runs in CI-style tests and in the benchmark without a display. `ui/` is a thin layer on top.
-- **Dependency injection.** `HybridTranslator` takes its network backend as a callable; tests use a fake backend to simulate batching, mismatches, timeouts and outages deterministically.
+- **Dependency injection.** `HybridTranslator` takes its network backend as a callable; tests use a fake backend to simulate batching, mismatches, timeouts and outages deterministically. `SpeechEngine` accepts injected `winrt_modules`, `play_wav`/`stop_wav`, `popen`, and `find_exe` for offline unit testing.
 - **Fail visibly.** Network errors, a missing Tesseract and an unregisterable hotkey each produce a specific message; none is hidden behind a plausible-looking result.
 
 ---
@@ -314,7 +319,7 @@ From word boxes the pipeline rebuilds lines, splits rows at very wide gaps (labe
 
 ### 4.4 Hybrid translation (`core/translator.py`)
 
-`glossary -> LRU cache -> batch`. Uncached lines are joined into **one** request (split on newline, verified by count, per-line fallback otherwise). A circuit breaker limits a dead network to two failed calls, every call has a hard timeout, errors are never cached, and failures are reported as `Offline / Error` rather than disguised as translations. Glossary hits re-attach the original shortcut and ellipsis (`In…  (Ctrl+P)`).
+`glossary -> LRU cache -> batch`. Uncached lines are joined into **one** request (split on newline, verified by count, per-line fallback otherwise). A circuit breaker limits a dead network to two failed calls, every call has a hard timeout, errors are never cached, and failures are reported as `Offline / Error` rather than disguised as translations. Glossary hits re-attach the original shortcut and ellipsis (`In…  (Ctrl+P)`). Source-language bucketing (`_source_bucket`) handles `ja`, `ko`, and `zh-CN` cleanly without changing storage schemas.
 
 ### 4.5 UI correctness fixes
 
@@ -328,10 +333,10 @@ From word boxes the pipeline rebuilds lines, splits rows at very wide gaps (labe
 
 1. Press **`F8`** (or tray -> *Capture Screen to Translate*), drag over text, `Esc` / right-click cancels. `Ctrl+Shift+F8` captures the last region again (the result window hides itself first so it never OCRs its own translation); `Ctrl+Shift+F9` translates the text on the clipboard.
 2. Pick a target language (type to filter, press Enter).
-3. **Copy** the original or translation; **+ Save** stores the result in your Glossary (`glossary.json`).
+3. **Copy** the original or translation; **+ Save** stores the result in your Glossary (`glossary.json`), with optional quick note and tags from the card.
 4. **📌 Pin** keeps the window in place and lets the next capture update it; the dropdown beside the context pill locks the domain (e.g. *Academic*).
 5. **History** shows the last 100 translations.
-6. **`Ctrl+K`** opens the command palette; **`Ctrl+R`** re-scans, **`Ctrl+E`** exports, **`Ctrl+M`** toggles the compact view, click / `Ctrl` / `Shift` select cards (then Save / Export act on the selection), **`Ctrl+Shift+L`** toggles the Lens, tray -> *Study...* starts a review.
+6. **`Ctrl+K`** opens the command palette; **`Ctrl+R`** re-scans, **`Ctrl+E`** exports, **`Ctrl+M`** toggles the compact view, click / `Ctrl` / `Shift` select cards (then Save / Export act on the selection), **`Ctrl+Shift+L`** toggles the Lens, tray -> *Study...* starts a review (with speech-rate selector).
 
 `python main.py --demo` runs the whole flow offline on bundled synthetic UI images (glossary and translation memory only: no key, no network; if no OCR backend is installed it says so and uses the images' known text, which is not OCR; source runs only: the packaged .exe is a windowed app without a console). `python main.py --check` prints an environment diagnosis (missing packages, Tesseract path and packs, glossary, config, telemetry on/off). The device id and API key are hidden, so the output is safe to paste into a bug report.
 
@@ -454,11 +459,11 @@ pip install -r requirements-dev.txt
 pytest -v          # or, with no extra dependency: python -m unittest discover -s tests -t .
 ```
 
-The suite needs neither Qt nor a Tesseract binary (CI runs it on Windows and Linux). `pytest tests/ui` runs the offscreen Qt layer and `GOLDEN_UPDATE=1 pytest tests/ui/test_golden.py` regenerates the golden images (see the docstring of that file).
+The Qt-free suite needs neither Qt nor a Tesseract binary (CI runs it on Windows and Linux with Python 3.12 / 3.14). `pytest tests/ui` runs the offscreen Qt layer (root `conftest.py` keeps `offscreen` at 1× DPR for reproducible golden baselines and enables High-DPI scaling only on non-offscreen platforms; `tests/ui/conftest.py` provisions a compact set of Windows UI fonts including `SegUIVar.ttf`). `GOLDEN_STRICT=1 pytest tests/ui/test_golden.py` enforces the 16 committed golden PNGs on Windows Server 2025 / Windows 11 (`GOLDEN_UPDATE=1` regenerates them). Note that `PyQt5` is capped below `5.15.12` because `PyQt5 5.15.12` crashes with `0xC0000005` during `QApplication` initialization on Windows.
 
-The test suite covers glossary scoring (shortcut stripping, CJK normalisation, context boost/penalty), OCR preprocessing and geometry (synthetic PIL images, bounding-box fixtures, mocked Tesseract, monospace repair, code and STEM tokens), the translator (routing, caching, batching, offline handling, timeouts, stuck-request cap), configuration and context detection, exports (UTF-8 BOM, CSV formula neutralisation, Markdown escaping), the theme engine (WCAG contrast), and — added after the pre-release audit — **privacy and concurrency regressions**: telemetry never carries paths or text (a real traceback with a `C:\Users\...` path is fed through the pipeline), opting out discards queued events, shutdown is bounded when the network hangs, the glossary survives a read/save race, and `schema.sql` is parsed and compared with the Python allow-list so the two cannot drift. Where practical the regression tests were confirmed to fail against the original code (for example the glossary race); the privacy tests feed a real traceback with a `C:\\Users\\...` path through the pipeline.
+The test suite covers glossary scoring (shortcut stripping, CJK normalisation, context boost/penalty), OCR preprocessing and geometry (synthetic PIL images, bounding-box fixtures, mocked Tesseract, monospace repair, code and STEM tokens), the translator (routing, caching, batching, offline handling, timeouts, stuck-request cap), CJK readings (Korean Hangul decomposition, mocked Japanese `pykakasi`, Chinese Pinyin), WinRT/SAPI5 TTS and rate clamping, version consistency (`config.APP_VERSION`, `CITATION.cff`, `installer/ContextualUITranslator.iss`, `CHANGELOG.md`), configuration and context detection, exports (UTF-8 BOM, CSV formula neutralisation, Markdown escaping), the theme engine (WCAG contrast), and privacy/concurrency regressions (`schema.sql` vs Python allow-list, scrubbed tracebacks, opt-out queue drain, bounded shutdown, glossary read/save race).
 
-The Qt layer, hotkey and Win32 calls need a real desktop; verify them with [`docs/MANUAL_QA.md`](docs/MANUAL_QA.md).
+Desktop-only Windows behaviour (hotkeys, DWM, real audio playback, UI Automation, installer) still follows [`docs/MANUAL_QA.md`](docs/MANUAL_QA.md).
 
 ---
 
@@ -475,14 +480,16 @@ The app finds `tesseract.exe` via `PATH`, the standard `Program Files` folders o
 **2. Clone and run**
 
 ```bash
-git clone https://github.com/lenghiemgiaphu/UI_Screen_Translator_Tool.git
-cd UI_Screen_Translator_Tool
+git clone [https://github.com/lenghiemgiaphu/desktop-screen-translator.git](https://github.com/lenghiemgiaphu/desktop-screen-translator.git)
+cd desktop-screen-translator
 python -m venv venv
 venv\Scripts\activate
 pip install -r requirements.txt
 python main.py --check      # optional diagnosis
 python main.py
 ```
+
+*`requirements.txt` caps `PyQt5>=5.15.9,<5.15.12` to avoid the Windows `QApplication` crash in `5.15.12`. Optional extras (`keyring`, `winrt-Windows.Media.SpeechSynthesis`, `pypinyin`, `pykakasi`, Argos, RapidOCR, etc.) are listed with licence notes in `requirements-extras.txt`.*
 
 ### Building a standalone `.exe`
 
@@ -496,6 +503,7 @@ python scripts/build_exe.py          # or: pyinstaller build.spec --clean --noco
 The result is `dist/ContextualUITranslator.exe` plus `dist/SHA256SUMS.txt` (publish both on the GitHub Release). Notes:
 
 - **Tesseract is not bundled by default.** The `.exe` auto-discovers an installed `tesseract.exe` (via `PATH` / `Program Files`) or uses the path from Settings. For a fully standalone build copy a *complete* Tesseract install (`tesseract.exe`, its DLLs and the `tessdata` folder) into `vendor/tesseract/` before building; it is bundled and found automatically. A lone `tesseract.exe` is not enough. Check Tesseract's Apache-2.0 licence before redistributing it.
+- **Optional extras in `build.spec`.** `winrt` (submodules + dynamic libs) and `pykakasi` data files are collected automatically **only if installed** in the build environment (each call returns `[]` otherwise). Note that `release.yml` installs `requirements-dev.txt` only, so default release binaries do not bundle `winrt` or `pykakasi`. Check `pykakasi`'s GPL-3.0 licence before shipping it.
 - **User data lives in `%APPDATA%\ContextualUITranslator`.** `config.json`, `database.json`, `glossary.json`, `history.json`, `app.log` and `session.lock` are created there, so the app works from `Program Files` or a read-only drive and settings survive updates. The bundled `database.json` is only a *seed* copied on first run. (Running from source keeps the files in the project folder.)
 - **`--check`** is a source-run diagnostic; the packaged binary is a windowed tray app (no console).
 
@@ -506,6 +514,9 @@ The result is `dist/ContextualUITranslator.exe` plus `dist/SHA256SUMS.txt` (publ
 | Key | Default | Meaning |
 | :-- | :-- | :-- |
 | `last_target_lang` | `"Vietnamese"` | remembered across restarts |
+| `tts_backend` | `"auto"` | speech backend: `"auto"` (WinRT OneCore with SAPI5 fallback), `"winrt"`, or `"sapi5"` (v4.0.2) |
+| `tts_rate` | `1.0` | speech rate `0.5`–`2.0` (bool rejected; Study / Settings offer `0.75x`, `0.9x`, `1.0x`, `1.15x`, `1.25x`) (v4.0.2) |
+| `tts_voice` | `""` | optional voice name/id hint (stripped, max 120 chars) (v4.0.2) |
 | `selection_hotkey` | `"ctrl+shift+f10"` | translate the selected text at the cursor (v3.1); empty = disabled |
 | `selection_uia_only` | `false` | selected text: UI Automation only, never send Ctrl+C |
 | `web_rules` | `[]` | site rules `{kind, pattern, domain, label?}`; max 200, patterns <= 80 chars, plain text |
@@ -518,7 +529,7 @@ The result is `dist/ContextualUITranslator.exe` plus `dist/SHA256SUMS.txt` (publ
 | `pack_order` | `[]` | ids of the enabled domain packs, lookup order |
 | `corrections_suggest` | `true` | offer "always use this" after the same correction is made twice |
 | `hotkey` | `"f8"` | any `keyboard` combination, e.g. `"ctrl+shift+t"` |
-| `lens_hotkey` | `"ctrl+shift+l"` | toggle the Lens overlay (see v3.0 below); empty = disabled |
+| `lens_hotkey` | `"ctrl+shift+l"` | toggle the Lens overlay; empty = disabled |
 | `retranslate_hotkey` | `"ctrl+shift+f8"` | capture the last region again; empty = disabled |
 | `clipboard_hotkey` | `"ctrl+shift+f9"` | translate the clipboard text; empty = disabled (not `ctrl+shift+v`, which many apps use for "paste as plain text") |
 | `save_history` | `true` | keep the last 100 translations in `history.json` (plain text, local; records show the year, old `DD/MM` records are still read) |
@@ -551,7 +562,6 @@ The result is `dist/ContextualUITranslator.exe` plus `dist/SHA256SUMS.txt` (publ
 | `sync_folder` | `""` | off; a OneDrive / Dropbox / share folder that holds a merged copy of `glossary.json` |
 | `backup_interval_hours`, `backup_keep` | `24`, `14` | rolling zip backups in `<data>/backups` (0 = off) |
 | `hotkey_backend` | `"auto"` | `auto` (RegisterHotKey, keyboard hook as fallback), `native`, `keyboard` |
-| `lens_hotkey` | `"ctrl+shift+l"` | toggle the Lens overlay; empty = disabled |
 | `hover_translate`, `hover_modifier` | `false`, `"alt"` | hold the modifier and hover text to translate it (off by default) |
 | `auto_hide_seconds` | `0` | close an unpinned popup after N seconds (0 = never) |
 | `keep_examples` | `false` | opt-in: keep the scanned sentence as an example of a saved term |
@@ -580,20 +590,19 @@ Every language-code field of an entry (`en`, `zh`, `zh-CN`; **not** the metadata
 1. **Windows-first.** Foreground detection uses Win32; on other systems the context is always `general`. The `keyboard` hook may need elevated rights to reach elevated windows.
 2. **Selections spanning two monitors** are cropped from the monitor holding most of the selection.
 3. **OCR quality varies** for stylised, rotated or very low-contrast text; CJK accuracy depends on the installed Tesseract packs.
-4. **Pinyin and speech depend on the system.** Pinyin needs the `pypinyin` package (heteronyms get the most common reading, so a few characters can differ from the intended pronunciation). Speech uses the voices installed in Windows: Chinese, Japanese, Korean or Vietnamese voices must be added in *Settings -> Time & language -> Speech*, otherwise the default voice reads the text and may mispronounce it.
+4. **CJK readings and speech depend on optional packages / Windows voices.** Korean Revised Romanization is built in (zero extra deps). Chinese Pinyin needs `pypinyin` (heteronyms get the most common reading). Japanese reading needs optional `pykakasi` (GPL-3.0, Kana-gated; pure Kanji stays Chinese). Speech uses WinRT OneCore voices when `winrt-Windows.Media.SpeechSynthesis` is installed, falling back to SAPI5 — CJK / Vietnamese voices must be installed in *Settings -> Time & language -> Speech* for accurate pronunciation. Default GitHub Release binaries install `requirements-dev.txt` only and do not bundle `winrt` or `pykakasi`.
 5. **Google Translate** via `deep-translator` is the default engine but an unofficial endpoint: not a stable API, it may rate-limit, change or stop working, and its terms may not allow automated use (v4.0 shows a one-time hint; see `docs/ENGINES.md`). Glossary hits work offline.
 6. **Evaluation is synthetic** (see section 6); no real-screenshot dataset is included. Math notation depends on what Tesseract recognises: subscript underscores and carets are often lost and Greek letters need the `ell` / `equ` language data.
 7. **Hotkeys.** v3.0 registers them with the native `RegisterHotKey` call (no keyboard hook, no administrator rights); a combination that another program already owns is reported instead of firing twice. The legacy `keyboard` hook is kept as a fallback (`hotkey_backend`) and may need elevated rights to reach elevated windows; some antivirus tools flag it in unsigned builds.
 8. **History is plain text.** `history.json` stores the recognised text of recent captures unencrypted on your machine. Turn it off in Settings → Privacy or use *Clear All*.
-9. **The Windows layer is verified by hand, not by CI.** Foreground detection, High-DPI/multi-monitor capture, hotkeys and the packaged `.exe` follow [`docs/MANUAL_QA.md`](docs/MANUAL_QA.md); the test suite covers everything that does not need a desktop.
+9. **Desktop-only Windows behaviour is verified by hand.** CI now covers the offscreen Qt layer and the 16 golden PNGs on `windows-latest` (Server 2025, `PyQt5 5.15.11`), while foreground detection, High-DPI/multi-monitor capture, hotkeys, WinRT audio output, and the packaged `.exe` still follow [`docs/MANUAL_QA.md`](docs/MANUAL_QA.md).
 10. **Benchmark hardware.** The accuracy numbers were produced on Linux with synthetic images; they have not been repeated on Windows or on a real-screenshot set.
-
-11. **v3.0 was written without a Windows desktop.** Everything that does not need one is covered by the Qt-free tests (they run in CI). The offscreen Qt tests, the golden images and every Windows behaviour (native hotkeys, DWM materials, Windows OCR, click-through Lens, autostart, installer) are written but **not yet verified on a real machine**; follow [`docs/MANUAL_QA.md`](docs/MANUAL_QA.md) section "v3.0".
+11. **PyQt5 5.15.12 on Windows.** `PyQt5 5.15.12` triggers an access violation (`0xC0000005`) inside `QApplication` initialization on Windows; `requirements.txt` and CI cap `PyQt5>=5.15.9,<5.15.12`.
 12. **Translation engines.** Alternative engines are optional and only Google is on by default; MyMemory / LibreTranslate terms and Argos / RapidOCR / WinRT package availability must be re-checked before you rely on them ([`docs/ENGINES.md`](docs/ENGINES.md)). No offline pack list is shipped: Argos reports what it offers at run time.
-13. **Interface language.** English and Vietnamese cover the new v3.0 surfaces and the tray menu; the popup toolbar labels (Re-scan, Export, Glossary, Save and their status texts) and some older dialog texts are still English only. The language catalogue has keys for them already (`popup.*`).
-14. **Not done in v3.0:** a card "add note" action and a free-form "report wrong OCR" action (the card menu has copy source / both and web search), and a recorded performance run on Windows ([`docs/PERFORMANCE.md`](docs/PERFORMANCE.md)).
+13. **Interface language.** English and Vietnamese cover the new v3.0/v4.0 surfaces and the tray menu; the popup toolbar labels (Re-scan, Export, Glossary, Save and their status texts) and some older dialog texts are still English only. The language catalogue has keys for them already (`popup.*`).
+14. **Remaining gaps from v3.0:** a free-form "report wrong OCR" action and a recorded performance run on Windows ([`docs/PERFORMANCE.md`](docs/PERFORMANCE.md)). *(Quick note and tags on saved cards were added in v4.0.2.)*
 
-**Roadmap:** real-screenshot benchmark set, verifying the Windows-only features on real machines, more UI languages, cross-platform context detection.
+**Roadmap:** real-screenshot benchmark set, completing manual desktop QA on real Windows machines, more UI languages, cross-platform context detection.
 
 ---
 
@@ -613,6 +622,7 @@ Every language-code field of an entry (`en`, `zh`, `zh-CN`; **not** the metadata
   | AI (LLM) | yes, unless the endpoint is `localhost` | text, application name, domain, and the few glossary terms found in the lines (as hard constraints) with **your** key. **Never screenshots** |
 
   API keys are stored in the Windows Credential Manager (`keyring`); with no `keyring` installed they stay in memory for the session. They are never written to `config.json`, the log or telemetry.
+* **Speech & CJK readings** (`winrt` OneCore, PowerShell SAPI5, `pypinyin`, `pykakasi`, Korean Romanization) run locally on your machine and do not send text over the network.
 * **v3.1 local data.** `tm.sqlite` (translation memory) holds *templates* of translated UI lines ("{0} files changed" and their translation), never the concrete numbers / file names; `corrections.json` holds your corrections and OCR fixes (counters are keyed by a hash). Both are local, both can be cleared in Settings > Privacy, and neither is ever sent anywhere. Window titles, hosts and URLs are used for matching only: they are not logged, not stored and not sent to telemetry or AI engines (AI engines receive the *domain*; the short site name only when you tick *Share site name*). The selected-text copy fallback sends Ctrl+C to the foreground application, which may leave an entry in Windows clipboard history (this app restores your clipboard and marks the restore so that it stays out of history); *UI Automation only* avoids the clipboard completely.
 * **Update check is opt-in** (off): one GET to `api.github.com` with the app version in the User-Agent; nothing is downloaded or installed.
 * **Local files** (`config.json`, `database.json`, `glossary.json`, `history.json`, `app.log`) are plain files in `%APPDATA%\ContextualUITranslator`. History can be disabled in Settings and erased with *Clear All*.
@@ -648,8 +658,17 @@ Duplicate finder with side-by-side conflict resolution, bulk edit, find and repl
 
 ---
 
-## 15. License
+## 15. What's new in v4.0.2
+
+- **WinRT OneCore TTS & speech-rate control (`ui/tts.py`, `config.py`, `ui/study_window.py`, `ui/settings_dialog.py`, `core/i18n.py`, `requirements-extras.txt`, `tests/test_tts.py`).** Optional `winrt-Windows.Media.SpeechSynthesis` backend on Windows 10/11 played asynchronously via `winsound`, guarded against overlapping playback, with automatic fallback to PowerShell SAPI5 (`CUT_TTS_RATE`). Adds `tts_backend`, `tts_rate`, and `tts_voice` config keys plus `0.75x–1.25x` selectors in Study and Settings.
+- **Japanese & Korean readings (`core/text_utils.py`, `core/pronunciation.py`, `core/translator.py`, `core/study.py`, `ui/overlay.py`, `requirements-extras.txt`, `tests/test_pronunciation.py`).** Pure-Python Revised Romanization of Korean and optional lazy-loaded `pykakasi` Japanese reading (strictly Kana-gated so pure Kanji stays Chinese; GPL-3.0 licence note), surfaced through `reading_side()` / `has_cjk_reading_script()` with no schema change.
+- **Save-flow notes/tags & packaging hooks (`core/save_service.py`, `core/glossary.py`, `ui/overlay.py`, `build.spec`, `tests/test_save_service.py`, `tests/ui/test_qt_overlay_save.py`).** Adds `saved_note()`, optional `note`/`tags` parameters on `save_results()`, quick note/tags UI on cards (`Esc` closes only the editor), and conditional `winrt` / `pykakasi` collection in `build.spec` (returns `[]` when extras are not installed).
+- **Fixes & green Windows CI.** Caps `PyQt5>=5.15.9,<5.15.12` to avoid the `0xC0000005` Windows `QApplication` crash; switches `core/rescan.py` pixel reads to `get_flattened_data()` when available; keeps Qt `offscreen` at 1× DPR in root `conftest.py` (High-DPI enabled on native desktop platforms); makes toolbar export-arrow assertions DPR-aware and stubs `startSystemResize` in the corner-drag test; runs `ui` and `golden` jobs on `windows-latest` (Server 2025) with fail-fast timeouts and `faulthandler`.
+
+---
+
+## 16. License
 
 The source code in this repository is MIT, see [`LICENSE`](./LICENSE). **Binary releases bundle PyQt5, which is available under GPLv3
 or a commercial licence; they are therefore distributed under GPL-3.0-or-later terms with the corresponding source** (decision #35;
-this is not legal advice and the owner must confirm). Third-party licences: [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+this is not legal advice and the owner must confirm). Optional `pykakasi` is GPL-3.0 if installed or bundled. Third-party licences: [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).

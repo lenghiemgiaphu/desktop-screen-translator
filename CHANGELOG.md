@@ -1,6 +1,27 @@
 # Changelog
 All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Older history: `docs/CHANGES_v2.md`.
 
+## [4.0.2] - "WinRT TTS, CJK readings, quick notes, and green Windows CI" (2026-12-23)
+### Added
+- **WinRT OneCore TTS & speech-rate control** (`config.py`, `ui/tts.py`, `ui/study_window.py`, `ui/settings_dialog.py`, `core/i18n.py`, `requirements-extras.txt`, `tests/test_tts.py`):
+  - Optional `winrt-Windows.Media.SpeechSynthesis` backend on Windows 10/11 with automatic fallback to PowerShell SAPI5 (`CUT_TTS_RATE`).
+  - Adds `tts_backend` (`"auto"`, `"winrt"`, `"sapi5"`), `tts_rate` (`0.5`–`2.0`, default `1.0`), and `tts_voice`, plus `0.75x–1.25x` selectors in Study and Settings.
+- **Japanese & Korean readings** (`core/text_utils.py`, `core/pronunciation.py`, `core/translator.py`, `core/study.py`, `ui/overlay.py`, `requirements-extras.txt`, `tests/test_pronunciation.py`):
+  - Pure-Python Revised Romanization of Korean (zero extra dependencies) and optional lazy-loaded `pykakasi` Japanese reading (Kana-gated; GPL-3.0 licence note).
+  - Unified `reading_side()` / `has_cjk_reading_script()` rendering in popup cards and Study mode with no storage schema change.
+- **Quick note & tags on save + optional bundle hooks** (`core/save_service.py`, `core/glossary.py`, `ui/overlay.py`, `core/i18n.py`, `build.spec`, `tests/test_save_service.py`, `tests/ui/test_qt_overlay_save.py`):
+  - Adds `saved_note()` and optional `note`/`tags` arguments on `save_results()`, quick note/tags UI on cards (`Esc` closes only the editor), and conditional `winrt` / `pykakasi` collection in `build.spec` (returns `[]` when extras are absent).
+
+### Fixed
+- Cap `PyQt5>=5.15.9,<5.15.12` in `requirements.txt` and CI to avoid a Windows `QApplication` crash (`0xC0000005`) introduced in `PyQt5 5.15.12`.
+- Switch `core/rescan.py` pixel reads to `get_flattened_data()` when available to avoid Pillow deprecation warnings.
+- Update `README.md`, `DESCRIPTION.md` (fix legacy repo URL, duplicate `lens_hotkey`, add `tts_*` keys and v4.0.2 section), `CITATION.cff`, and `installer/ContextualUITranslator.iss`.
+
+### Tests & CI
+- Keep Qt `offscreen` at 1× DPR in root `conftest.py` (High-DPI scaling enabled only on non-offscreen platforms) so golden baselines stay consistent.
+- Make toolbar export-arrow checks DPR-aware and stub `startSystemResize` in the corner-drag resize test (`tests/ui/test_qt_overlay_toolbar.py`).
+- Move `ui` and `golden` jobs to `windows-latest` (Server 2025) with explicit timeouts and `faulthandler_exit_on_timeout=true`; ignore missing `pykakasi` stubs in `mypy` and unpatched Pillow CVE in `pip-audit`.
+
 ## [4.0.1] - "Close the gaps honestly" (2026-12-13)
 ### Fixed / hygiene
 - Runtime files (`tm.sqlite*`, `study_log.json`) and a broken 1x4 px image (`assets/Screenshot 2026-12-09 192105.png`) removed from the tree.

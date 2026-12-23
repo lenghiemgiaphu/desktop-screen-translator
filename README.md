@@ -18,21 +18,21 @@
 
 ## Overview
 
-**Contextual UI Screen Translator** is a lightweight Windows tray application that turns screen OCR + translation into a context-aware workflow. Instead of blindly translating isolated strings, it detects the active application (and browser site), adapts OCR to dark/light UIs and monospace code, and prioritizes your personal glossary before calling translation engines.
+**Contextual UI Screen Translator** is a lightweight Windows tray app that combines screen OCR, foreground-app context, and a personal glossary into one fast workflow. It detects the active application (and browser site), adapts OCR for dark/light UIs and monospace code, and checks your glossary and translation memory before calling online or AI engines.
 
-> For full architecture, OCR benchmarks, configuration keys, v3.x/v4.0 technical details, and honest evidence status, see [`DESCRIPTION.md`](./DESCRIPTION.md) and [`docs/`](./docs/).
+> For full architecture, configuration keys, OCR benchmarks, v3.x–v4.0.2 changes, and evidence status, see [`DESCRIPTION.md`](./DESCRIPTION.md) and [`docs/`](./docs/).
 
 ---
 
 ## Status and evidence
 
-Read this before quoting any number from this project (same honesty as [`DESCRIPTION.md`](./DESCRIPTION.md) section 0).
+Read this before quoting any accuracy number from this project (details in [`DESCRIPTION.md`](./DESCRIPTION.md) section 0).
 
-* **Dataset:** the UICT evaluation set (`data/uict/`) was drafted by an AI assistant. Every item is `draft_ai` and none has been reviewed by a human, so no accuracy result is reportable yet (counts: [`DATASHEET.md`](./data/uict/DATASHEET.md)).
-* **No user study** has been run: only the protocol and analysis scripts exist (`study/`). **Real-screenshot OCR has not been evaluated**; the benchmark in `DESCRIPTION.md` is synthetic and was used for tuning.
-* **Tests:** on the owner's Windows run of v4.0.0 `pytest` gave 1088 passed, 6 failed, 3 skipped and `mypy core/` 30 errors ([`CHANGELOG.md`](./CHANGELOG.md), "Verification on Windows"). For 4.0.1 the assistant's sandbox ran the stdlib `unittest` runner only (1124 OK, 6 skipped); `pytest`, the Qt tests, `ruff` and `mypy` have not been re-run on Windows.
-* **Windows-only behaviour** (hotkeys, tray, DWM, TTS, UI Automation, installer) is unverified: no box in [`docs/MANUAL_QA.md`](./docs/MANUAL_QA.md) is ticked yet.
-* **AI assistance** is disclosed in [`docs/AI_ASSISTANCE.md`](./docs/AI_ASSISTANCE.md). The project claims to test a narrow question (does application context help pick ambiguous UI terms?), not to beat general translation engines.
+* **Dataset:** `data/uict/` was drafted by an AI assistant (`draft_ai`, no human review yet), so no accuracy result is reportable ([`DATASHEET.md`](./data/uict/DATASHEET.md)).
+* **Evaluations:** no user study has been run (`study/` holds protocol and scripts only), and real-screenshot OCR has not been annotated yet. Benchmarks in `DESCRIPTION.md` use synthetic images for tuning.
+* **CI & tests (v4.0.2):** all required GitHub Actions jobs pass on `main` — unit tests (Windows & Linux, Python 3.12 / 3.14), `ruff`, `mypy core`, import smoke, research harness, `bandit`, and Windows Server 2025 offscreen Qt UI + 16 golden-image tests (`PyQt5 5.15.11`; `5.15.12` is excluded due to a Windows `QApplication` crash).
+* **Desktop verification:** Windows-only interactions (hotkeys, tray, DWM, WinRT audio, UI Automation, installer) still follow [`docs/MANUAL_QA.md`](./docs/MANUAL_QA.md) until ticked off manually.
+* **AI assistance:** disclosed in [`docs/AI_ASSISTANCE.md`](./docs/AI_ASSISTANCE.md).
 
 ---
 
@@ -40,7 +40,7 @@ Read this before quoting any number from this project (same honesty as [`DESCRIP
 
 <div align="center">
 
-| Result Overlay (Context + Pinyin + TTS) | Spaced-Repetition Study (SM-2) |
+| Result Overlay (Context + Readings + TTS) | Spaced-Repetition Study (SM-2) |
 | :---: | :---: |
 | <img src="assets/result-overlay.png" alt="Result Overlay" width="420"/> | <img src="assets/study-mode.png" alt="Study Mode" width="420"/> |
 
@@ -74,14 +74,15 @@ Read this before quoting any number from this project (same honesty as [`DESCRIP
 
 ## Key Features
 
-* **App & Site Context-Awareness:** Detects the foreground app (`Code.exe`, `chrome.exe`, `figma.exe`, etc.) and browser site rules (e.g., GitHub → `IDE`, arXiv → `Academic`) to disambiguate UI terms (*Branch* in IDE vs. Office).
-* **Adaptive Multi-Backend OCR:** Supports **Tesseract** (default), **Windows OCR**, and **RapidOCR (ONNX)**. Automatically handles dark-mode inversion, upscaling, monospace code repair, and paragraph grouping.
-* **Hybrid Translation Chain:** Lookup order: `Glossary → Domain Packs → Local DB → Translation Memory → Cache → Engine Chain` (Google, MyMemory, LibreTranslate, Offline Argos, DeepL, Azure, and context-aware AI/LLM) with fallback & circuit breaker.
-* **Interactive UI & Overlays:** Multi-monitor High-DPI snipping, pinnable result cards (`📌`), in-place **Lens** overlay, hover-to-translate, selected-text capture without OCR, Pinyin & Windows TTS (`🔊`), 5 WCAG-checked themes, and `Ctrl+K` Command Palette.
-* **Personal Glossary & Study:** One-click `+ Save`, digit-safe fuzzy matching, SM-2 spaced repetition flashcards, quiz mode, and Anki (`.apkg` / CSV) / Markdown export.
-* **Privacy, Safety & Research (v4.0):** Local-first processing, HTTPS endpoint policy (`netpolicy`), zip-bomb protection on restore, Credential Manager for API keys (optional `keyring`), password-manager guard rails, and a reproducible research harness (`python -m experiments.run_all`).
+* **App & Site Context:** Detects the foreground app (`Code.exe`, `chrome.exe`, `figma.exe`, etc.) and browser site rules (GitHub → `IDE`, arXiv → `Academic`) to disambiguate UI terms (*Branch* in IDE vs. Office).
+* **Adaptive OCR:** **Tesseract** (default), **Windows OCR**, and **RapidOCR (ONNX)** with dark-mode inversion, upscaling, monospace code repair, and layout-aware paragraph grouping.
+* **Hybrid Translation Chain:** `Glossary → Domain Packs → Local DB → Translation Memory → Cache → Engine Chain` (Google default, MyMemory, LibreTranslate, Offline Argos, DeepL, Azure, and context-aware AI/LLM) with fallback and circuit breaker.
+* **CJK Readings & Speech (`🔊`):** Chinese Pinyin (optional `pypinyin`), built-in Korean Revised Romanization (zero extra deps), optional Japanese Romaji (`pykakasi`, Kana-gated), and Windows TTS with optional **WinRT OneCore** voices, automatic **SAPI5** fallback, and **`0.75x–1.25x`** speech-rate control.
+* **UI & Productivity:** Multi-monitor High-DPI snipping, pinnable cards (`📌`), quick **note & tags** on saved entries, in-place **Lens**, hover-to-translate, selected-text capture without OCR, 5 WCAG-checked themes, EN/VI interface, and `Ctrl+K` Command Palette.
+* **Glossary & Study:** Digit-safe fuzzy matching, SM-2 flashcards, quiz mode, Anki (`.apkg` / CSV) & Markdown export, plus rolling backups and folder sync.
+* **Safety & Research:** HTTPS endpoint policy (`netpolicy`), zip-bomb restore guards, password-manager guard rails, optional `keyring` secret storage, and a reproducible research harness (`python -m experiments.run_all`).
 
-*Supported languages: English, Vietnamese, Chinese (Simplified/Traditional), Japanese, Korean, French, German, Spanish, Russian, Thai.*
+*Languages: English, Vietnamese, Chinese (Simplified/Traditional), Japanese, Korean, French, German, Spanish, Russian, Thai.*
 
 ---
 
@@ -89,12 +90,12 @@ Read this before quoting any number from this project (same honesty as [`DESCRIP
 
 ### 1. Install Tesseract OCR
 
-Download the Windows build from [UB Mannheim](https://github.com/UB-Mannheim/tesseract/wiki) and select the language packs you need (e.g., `eng`, `vie`, `chi_sim`, `jpn`). The app auto-detects `tesseract.exe`.
+Download the Windows installer from [UB Mannheim](https://github.com/UB-Mannheim/tesseract/wiki) and select the OCR packs you need (e.g., `eng`, `vie`, `chi_sim`, `jpn`, `kor`). `tesseract.exe` is auto-detected.
 
 ### 2. Run from Source
 
 ```bash
-git clone https://github.com/lenghiemgiaphu/desktop-screen-translator.git
+git clone [https://github.com/lenghiemgiaphu/desktop-screen-translator.git](https://github.com/lenghiemgiaphu/desktop-screen-translator.git)
 cd desktop-screen-translator
 python -m venv venv
 venv\Scripts\activate
@@ -102,7 +103,9 @@ pip install -r requirements.txt
 python main.py
 ```
 
-*(Optional: run `python main.py --demo` to try the flow offline on synthetic images, `python main.py --check` for environment diagnostics, or `python -m pytest -q` to run the test suite; see "Status and evidence" for the last measured result.)*
+* `requirements.txt` pins `PyQt5>=5.15.9,<5.15.12` to avoid a Windows `QApplication` crash (`0xC0000005`) in `5.15.12`.
+* Optional extras (`keyring`, `winrt-Windows.Media.SpeechSynthesis`, `pypinyin`, `pykakasi`, Argos, RapidOCR, etc.) are documented with licences in [`requirements-extras.txt`](./requirements-extras.txt).
+* Quick checks: `python main.py --demo` (offline synthetic flow), `python main.py --check` (environment diagnostics), `python -m pytest -q` (tests).
 
 ### 3. Build Standalone `.exe`
 
@@ -111,7 +114,7 @@ pip install -r requirements-dev.txt
 python scripts/build_exe.py
 ```
 
-Output: `dist/ContextualUITranslator.exe` + `dist/SHA256SUMS.txt`. User data is stored in `%APPDATA%\ContextualUITranslator` (or `./data/` in portable mode).
+Outputs `dist/ContextualUITranslator.exe` and `dist/SHA256SUMS.txt`. `build.spec` bundles `winrt` and `pykakasi` automatically **only when installed in the build environment** (default CI releases install `requirements-dev.txt` only). User data is stored in `%APPDATA%\ContextualUITranslator` (or `./data/` in portable mode).
 
 ---
 
@@ -126,18 +129,18 @@ Output: `dist/ContextualUITranslator.exe` + `dist/SHA256SUMS.txt`. User data is 
 | `Ctrl+Shift+L` | Toggle in-place Lens overlay |
 | `Ctrl+K` | Open Command Palette (in popup / manager) |
 
-*All hotkeys are configurable in Settings. Left-click the tray icon to open the Glossary Manager; double-click to capture.*
+*All hotkeys are configurable in Settings. Left-click the tray icon for the Glossary Manager; double-click to capture.*
 
 ---
 
 ## Privacy
 
 * **Screenshots** are processed in memory and never written to disk.
-* **Only Google Translate** is enabled by default for unresolved lines (unofficial endpoint); all other online/AI engines are opt-in. API keys go to the **Windows Credential Manager** only if the optional `keyring` package is installed (`pip install keyring`); otherwise they stay in memory for the session. They are never written to `config.json`.
-* **Telemetry & update checks** are strictly opt-in (off by default) and never collect text, paths, or screenshots. See [`docs/PRIVACY_AND_TELEMETRY.md`](./docs/PRIVACY_AND_TELEMETRY.md).
+* **Google Translate** is the only online engine enabled by default (unofficial endpoint); all other online/AI engines are opt-in. API keys use **Windows Credential Manager** when `keyring` is installed (otherwise memory-only) and are never written to `config.json`.
+* **Telemetry & update checks** are opt-in (off by default) and never send text, paths, or screenshots. See [`docs/PRIVACY_AND_TELEMETRY.md`](./docs/PRIVACY_AND_TELEMETRY.md).
 
 ---
 
 ## License
 
-Source code is licensed under **MIT** — see [`LICENSE`](./LICENSE). Packaged binary releases bundle PyQt5 and are distributed under **GPL-3.0-or-later** terms (see [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)).
+Source code is licensed under **MIT** — see [`LICENSE`](./LICENSE). Packaged binaries bundle PyQt5 and are distributed under **GPL-3.0-or-later** terms (optional `pykakasi` is also GPL-3.0 if installed/bundled); see [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).

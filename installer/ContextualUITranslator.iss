@@ -4,7 +4,7 @@
 #define AppName "Contextual UI Screen Translator"
 #define AppExe "ContextualUITranslator.exe"
 #ifndef AppVersion
-  #define AppVersion "4.0.1"
+  #define AppVersion "4.0.2"
 #endif
 
 [Setup]
