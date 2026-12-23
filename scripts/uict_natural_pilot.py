@@ -199,7 +199,8 @@ def fetch(po_dir: Path, programs: Sequence[dict]) -> None:
         for lang, info in p["files"].items():
             if not info["url"].startswith("https://"):
                 raise ValueError("only https sources are allowed")
-            with urllib.request.urlopen(info["url"], timeout=90) as reply:       # noqa: S310 - https checked above
+            # https is checked above and the content is checked against a pinned SHA-256 below.
+            with urllib.request.urlopen(info["url"], timeout=90) as reply:  # noqa: S310 # nosec B310
                 data = reply.read(MAX_BYTES + 1)
             if hashlib.sha256(data).hexdigest() != info["sha256"]:
                 raise ValueError(f"{p['name']}/{lang}: the download does not match the pinned SHA-256")

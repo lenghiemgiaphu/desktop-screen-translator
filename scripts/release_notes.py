@@ -1,4 +1,6 @@
-"""Used by .github/workflows/release.yml: check the tag and write the notes of the GitHub release from CHANGELOG.md.
+"""Used by .github/workflows/release.yml: check the tag and write the short notes of the GitHub release.
+
+The notes are the summary of the CHANGELOG.md section (the text before its first "###") and a link to the full list.
 
     python scripts/release_notes.py v4.1.0 --out release_notes.md     # exit 1 when the tag is not "v" + config.APP_VERSION
 """
@@ -14,15 +16,13 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from config import APP_VERSION  # noqa: E402
-from core.updates import notes_for_version  # noqa: E402
+from core.updates import DEFAULT_REPO, notes_for_version  # noqa: E402
 
 FOOTER = """
 ---
-**Download:** `ContextualUITranslator.exe` (Windows 10 / 11). Tesseract OCR is not included and must be installed separately.
-The file is **not signed**, so SmartScreen or an antivirus program may warn. Compare its SHA-256 with `SHA256SUMS.txt`:
-`Get-FileHash ContextualUITranslator.exe`
+**Download:** `ContextualUITranslator.exe` for Windows 10 / 11. Install Tesseract OCR separately. The file is **not signed**, so Windows may warn; check it against `SHA256SUMS.txt`.
 
-The source is MIT. The packaged program bundles PyQt5 and is distributed under GPL-3.0-or-later; its source code is this tag.
+Source: MIT. The `.exe` bundles PyQt5 and is GPL-3.0-or-later; its source is this tag. [Full changelog]({url})
 """
 
 
@@ -33,7 +33,9 @@ def release_notes(tag: str, changelog: str, version: str = APP_VERSION) -> str:
     section = notes_for_version(changelog, version)
     if not section:
         raise ValueError(f"CHANGELOG.md has no section for {version}")
-    return section.split("\n", 1)[-1].strip() + "\n" + FOOTER         # the page title already shows the version
+    body = section.partition("\n")[2].strip()                            # the page title already shows the version
+    summary = body.partition("### ")[0].strip() or body
+    return summary + "\n" + FOOTER.format(url=f"https://github.com/{DEFAULT_REPO}/blob/{tag}/CHANGELOG.md")
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:

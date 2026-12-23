@@ -45,6 +45,8 @@ class NotesForVersionTests(unittest.TestCase):
     def test_the_release_workflow_refuses_a_tag_that_is_not_the_app_version(self):
         notes = release.release_notes("v4.0.1", SAMPLE, "4.0.1")
         self.assertTrue(notes.startswith("### Fixed\n- one") and "SHA256SUMS.txt" in notes, notes)
+        short = release.release_notes("v4.0.1", SAMPLE.replace("### Fixed", "Summary\n### Fixed"), "4.0.1")
+        self.assertTrue(short.startswith("Summary\n") and "- one" not in short and "/blob/v4.0.1/CHANGELOG.md" in short, short)
         for tag, version in (("v4.0.2", "4.0.1"), ("4.0.1", "4.0.1"), ("v9.9.9", "9.9.9")):       # other version, no "v", no notes
             with self.assertRaises(ValueError):
                 release.release_notes(tag, SAMPLE, version)

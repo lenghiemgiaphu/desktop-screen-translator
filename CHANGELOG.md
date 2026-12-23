@@ -4,11 +4,12 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 ## [Unreleased]
 
 ## [4.1.0] - "Per-app privacy limits and a safer translation memory" (2026-12-24)
-**Update if you limit any application to certain engines.** Up to 4.0.2 such a limit could be ignored, and text of an application set to `offline` could be sent to
-Google. Changes you may notice:
-- An application profile that lists only engines you have not enabled now shows an error instead of quietly using Google. Enable the engine or add `google` to the profile.
-- On the first start, templates that the translation memory learned by itself are deleted once and learned again. Your own corrections stay.
-- Chinese, Japanese, Korean and Thai lines with numbers are now remembered, so repeated lines need fewer requests.
+**Update if you limit any application to certain engines:** up to 4.0.2, text of an application set to `offline` could still be sent to Google.
+
+- **Privacy:** the engine limit of an application now holds for every capture, pinned popups and hover translate. If no enabled engine is allowed, nothing is sent and the card says why.
+- **Translation memory:** no more wrong reuse between 0, 1 and other numbers. Lines with numbers in Chinese, Japanese, Korean and Thai are now remembered.
+- **After updating:** templates the memory learned by itself are rebuilt once. Your own corrections stay.
+- **Research:** a test on human translations showed no gain from application context for ordinary UI terms.
 
 ### Fixed
 - **Application profile of a reused popup.** A pinned popup, "Select a new area" and Re-translate without an open popup kept the engines and OCR
@@ -33,7 +34,7 @@ Google. Changes you may notice:
 ### Removed
 - The setting "read native controls through UI Automation" (`ocr_ui_automation`): it was never connected to anything. An old config file still loads.
 ### Release
-- The release workflow stops when the tag is not the app version and takes the text of the GitHub release from this file (`scripts/release_notes.py`).
+- The release workflow stops when the tag is not the app version and takes the summary of the GitHub release from this file (`scripts/release_notes.py`).
 ### Tests
 - X2 has an `adversarial` stream (synthetic, fake engine) for the memory defects above. The tracked `results/x2_*` files are older and do not contain it.
 - The "no Qt / no `ui` import" rules now scan `core/engines/` and `core/ocr/` too (no violation found). New `test_capture_profile.py`, `test_release_notes.py`.
