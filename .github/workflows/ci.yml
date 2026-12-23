@@ -109,7 +109,65 @@ jobs:
           "thefuzz>=0.22.1,<1" "rapidfuzz>=3.0,<4" "pytesseract>=0.3.10,<0.4"
           "deep-translator>=1.11.4,<2" "pypinyin>=0.51.0,<1" "pytest>=7.4,<9"
       - run: python -m pytest tests/ui/test_golden.py -vv --tb=short -o faulthandler_timeout=30 -o faulthandler_exit_on_timeout=true
+    - name: Collect golden diff diagnostics
+        if: failure()
+        shell: pwsh
+        env:
+          GOLDEN_UPDATE: "1"
+        run: |
+          Copy-Item -Recurse -Force tests/ui/golden _golden_ref
+          python -m pytest tests/ui/test_golden.py -q
+          New-Item -ItemType Directory -Force _golden_artifacts/actual, _golden_artifacts/diff | Out-Null
+          Copy-Item -Force tests/ui/golden/*.png _golden_artifacts/actual/
+          @'
+          import os, platform, sys
+          from pathlib import Path
+          import numpy as np
+          from PIL import Image
 
+          print("Platform:", platform.platform(), sys.getwindowsversion())
+          windir = os.environ.get("WINDIR") or os.environ.get("SystemRoot") or r"C:\Windows"
+          fonts_dir = Path(windir) / "Fonts"
+          wanted = (
+              "segoeui.ttf", "segoeuib.ttf", "segoeuii.ttf", "segoeuiz.ttf", "seguisb.ttf", "seguisbi.ttf",
+              "SegUIVar.ttf", "seguisym.ttf", "seguiemj.ttf",
+              "msyh.ttc", "msyhbd.ttc", "malgun.ttf", "malgunbd.ttf",
+              "YuGothR.ttc", "YuGothM.ttc", "YuGothB.ttc", "meiryo.ttc",
+              "arial.ttf", "arialbd.ttf", "consola.ttf",
+          )
+          missing = [f for f in wanted if not (fonts_dir / f).exists()]
+          print("Missing fonts on runner:", missing)
+
+          for ref_path in sorted(Path("_golden_ref").glob("*.png")):
+              act_path = Path("_golden_artifacts/actual") / ref_path.name
+              if not act_path.exists():
+                  continue
+              ref = np.array(Image.open(ref_path).convert("RGBA"), dtype=np.int16)
+              act = np.array(Image.open(act_path).convert("RGBA"), dtype=np.int16)
+              if ref.shape != act.shape:
+                  print(f"{ref_path.name}: SIZE MISMATCH {ref.shape} vs {act.shape}")
+                  continue
+              delta = np.abs(ref - act).max(axis=2)
+              pct = lambda t: (delta > t).mean() * 100
+              ys, xs = np.where(delta > 8)
+              bbox = f"({xs.min()},{ys.min()})..({xs.max()},{ys.max()})" if len(xs) else "none"
+              print(f"{ref_path.name:36s} >0:{pct(0):5.2f}%  >8:{pct(8):5.2f}%  >16:{pct(16):5.2f}%  >32:{pct(32):5.2f}%  max:{delta.max():3d}  bbox>8:{bbox}")
+              if len(xs):
+                  vis = Image.open(act_path).convert("RGBA")
+                  arr = np.array(vis)
+                  mask = delta > 8
+                  arr[mask] = [255, 0, 0, 255]
+                  Image.fromarray(arr).save(Path("_golden_artifacts/diff") / ref_path.name)
+          '@ | Set-Content -Path _golden_diff.py -Encoding utf8
+          python _golden_diff.py
+
+      - name: Upload golden diff artifacts
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: golden-diff
+          path: _golden_artifacts
+          
   types:
     runs-on: ubuntu-latest
     steps:
