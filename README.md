@@ -29,6 +29,9 @@
 Read this before quoting any accuracy number from this project (details in [`DESCRIPTION.md`](./DESCRIPTION.md) section 0).
 
 * **Dataset:** `data/uict/` was drafted by an AI assistant (`draft_ai`, no human review yet), so no accuracy result is reportable ([`DATASHEET.md`](./data/uict/DATASHEET.md)).
+* **Application context, no gain shown for the hard rule:** on human translations of 17 open-source programs, choosing the word used by programs of the same domain did not match a held-out
+  program more often than the most common word (Vietnamese -0.9 points, Chinese -1.6, both within the error).
+  A softer weight, tested once on six other languages, gained 0.4 points (also within the error). See [`QUESTIONS.md`](./docs/research/QUESTIONS.md), RQ1b and RQ1c. Truly ambiguous terms were not tested separately.
 * **Evaluations:** no user study has been run (`study/` holds protocol and scripts only), and real-screenshot OCR has not been annotated yet. Benchmarks in `DESCRIPTION.md` use synthetic images for tuning.
 * **CI & tests (v4.0.2):** all required GitHub Actions jobs pass on `main` — unit tests (Windows & Linux, Python 3.12 / 3.14), `ruff`, `mypy core`, import smoke, research harness, `bandit`, and Windows Server 2025 offscreen Qt UI + 16 golden-image tests (`PyQt5 5.15.11`; `5.15.12` is excluded due to a Windows `QApplication` crash).
 * **Desktop verification:** Windows-only interactions (hotkeys, tray, DWM, WinRT audio, UI Automation, installer) still follow [`docs/MANUAL_QA.md`](./docs/MANUAL_QA.md) until ticked off manually.

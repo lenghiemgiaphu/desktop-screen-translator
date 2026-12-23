@@ -1,7 +1,7 @@
 # Research questions, hypotheses and refutation criteria (E0)
 
-Status: written **before any reportable result exists**. The only runs made so far were mechanism checks on
-`draft_ai` data (outputs stamped `NOT FOR REPORTING`, never committed). Edits after the first reportable run must be
+Status: H1 to H5 were written **before any reportable result existed**. The first result on human data is X1 v2 (RQ1b, 2026-12-24, negative). All other
+runs were mechanism checks on `draft_ai` or synthetic data. Edits after the first reportable run must be
 listed in the "Amendments" table at the end - a hypothesis is never silently rewritten.
 
 ## Problem and contribution under test
@@ -98,6 +98,67 @@ domain agree 3 to 9 points more often than programs of different domains, so the
   translations, exact match punishes synonyms in every arm. The arms model the app's rule (a matching domain wins, otherwise ordinary order); OCR, window
   detection and the shipped glossaries are not tested. MT / LLM baselines: NOT RUN.
 
+### Result of RQ1b (2026-12-24, corrected the same day): H1b is REFUTED in both languages, no gain shown
+
+`python -m experiments.x1_natural --po-dir <dir>`, seed 1234; full tables in `results/x1_natural*`. Contested terms, match with the held-out human translation:
+
+| | vi (453 terms, 14 programs) | zh-CN (482 terms, 16 programs) |
+| :-- | --: | --: |
+| `frequent` (no context) | 43.1 % | 49.2 % |
+| `context` (same domain) | 42.1 % | 47.6 % |
+| `wrong` domain | 36.1 % | 42.4 % |
+| **`context` minus `frequent`**, 95 % CI | **-0.9** [-3.3, 1.5], Holm p = 0.45 | **-1.6** [-3.7, 0.6], Holm p = 0.28 |
+| `context` minus `wrong`, 95 % CI | 6.0 [2.2, 9.8] | 5.2 [1.4, 9.2] |
+| `one_same` minus `one_other`, 95 % CI | 8.9 [5.2, 12.8] | 5.8 [1.9, 9.8] |
+
+* **Withdrawn numbers.** The first run said context was *worse* (-4.7 and -5.0 points, significant). That came from a biased choice of cases (fourth entry in the Amendments), not from
+  the data. The verdict stays "refuted", the claim "context hurts" does not.
+* The domain does carry information: the right domain beats a wrong one, and one program of the same domain is a better guide than one of another domain. It is not
+  enough to make up for ignoring all other programs, which the hard rule does.
+* In vi the program-level intervals of all three comparisons include 0, so the vi effects may depend on a few programs.
+* **What this does not say.** Most contested terms differ in style, not in meaning. Whether context helps on truly ambiguous terms (*Branch*, *Pattern*), or with a glossary
+  entry that its user wrote for one program, was not tested. No MT / LLM baseline was run.
+
+## RQ1c - Does the domain help as a SOFT weight? (X1 v3)
+
+Written on 2026-12-24 after the RQ1b result, before the weight was tuned and before any file of the test languages was downloaded.
+
+* **Hypothesis H1c.** Ranking answers by `votes of all other programs + w x votes of the same-domain programs` matches the held-out human translation more often
+  than the votes alone (`w = 0`, the `frequent` arm of RQ1b).
+* **Tuning (development data: vi and zh-CN, already seen).** `w` is chosen from 0, 0.1, 0.25, 0.5, 1, 2, 4 as the value with the highest mean of the two term-level rates
+  on contested cases; on a tie the smaller value. The choice is written to `experiments/configs/x1_soft.json` and not changed afterwards. If `w = 0` wins, H1c is
+  dropped and only the replication below is run.
+* **Test data (never looked at before): ja, ko, fr, de, es, ru**, same 17 programs and commits, pinned in `data/uict_natural/sources_heldout.json`. Cases, contested set, ties and
+  normalisation are exactly those of RQ1b. The test is run once.
+* **Primary test (one):** `soft` minus `frequent` on contested cases, all six languages pooled. Unit: the English term, averaged over its cases in all languages, because languages share
+  terms and programs. Bootstrap over terms and sign-flip permutation test.
+* **Refuted if** p >= 0.05, **or** the 95 % CI includes 0, **or** the gain is < 1 point, **or** the gain is positive in fewer than 5 of the 6 languages, **or** the CI of `soft` minus
+  `soft_wrong` (the same weight given to each other domain, averaged) is not above 0, **or** the gain is not above the shuffled gains (p >= 0.05; answers of each term dealt out
+  at random among its programs, 200 times). The 1-point limit is only for choosing between two rules that cost the same; a
+  statement that context helps users still needs the 5 points of H1.
+* **Secondary:** each language alone (Holm over six); program-level CI; and a **replication of RQ1b** on the new languages: `context` (hard rule) minus `frequent`, expected to be negative.
+* **Known limits.** Those of RQ1b. In fr / de / es a correct translation can equal the English word; such answers are dropped as untranslated, as before. The app's glossary holds one entry per
+  meaning and has no votes, so a positive result would be a reason to change how packs are built, not proof that the present lookup is good.
+
+### Result of RQ1c (2026-12-24, run once): H1c is REFUTED, no gain shown
+
+Tuning chose `w = 0.25` (vi 43.1 to 44.5 %, zh-CN 49.2 to 50.0 %). `python -m experiments.x1_soft test --po-dir <dir>` (about 11 minutes), seed 1234; tables in `results/x1_soft*`.
+Six new languages pooled: 775 terms, 10178 cases, 16 programs.
+
+| Comparison | Rates | Difference, 95 % CI | p |
+| :-- | :-- | --: | --: |
+| **`soft` minus `frequent`** (primary) | 49.1 % / 48.7 % | **+0.4** [-0.5, 1.2] | 0.42 |
+| `soft` minus `soft_wrong` | 49.1 % / 48.5 % | +0.6 [-1.1, 2.2] | 0.52 |
+| `context` (hard rule) minus `frequent`, replication | 46.1 % / 48.7 % | **-2.6** [-3.8, -1.5] | < 0.001 |
+
+* The gain of 0.8 to 1.5 points on the development languages did not hold on new ones. Alone, no language is significant after Holm; the gain is positive in 5 of 6 (de -0.5).
+* The estimator is sound this time: on shuffled answers the mean gain is -0.05 points, and the real gain is not unusual among them (p = 0.17).
+* The hard rule is worse than the most common translation on the new languages, in all six by sign, as predicted. It uses fewer votes, so this is about ignoring evidence, not
+  about the domain being misleading.
+* The program-level interval of the primary comparison is [0.1, 0.7]. It weights cases, was declared secondary and stays under the 1-point limit, so it does not change the verdict.
+* **Together with RQ1b:** for ordinary UI terms, knowing the application domain adds nothing useful over knowing how most programs translate the term. The open question is
+  the small set of truly ambiguous terms, which needs a data set where meaning, not style, separates the answers.
+
 ## RQ2 - Does the learned-template translation memory reduce engine calls and latency without lowering accuracy?
 
 * **Hypothesis H2.** On streams with templated strings, cache + memory makes fewer engine calls than cache alone and
@@ -148,6 +209,8 @@ domain agree 3 to 9 points more often than programs of different domains, so the
 | 2026-12-24 (after 4.0.2) | RQ2: a fourth stream, `adversarial`, is added to X2 (vi / fr / ru / ja / ko): numbers glued to CJK text, number agreement outside Russian, wording that changes at 0 or 1, Korean particles, and one family (`http_error`) whose wording depends on arbitrary values. Fixed before the run: H2 and its refutation criteria still apply to `static` / `templated` / `mixed` only; on `adversarial` every family except `http_error` must show 0 wrong reuses, and `http_error` is reported as a limit that is not solved. | The old stream could not expose the defects listed under RQ2. The cases were chosen together with the fix, so this is a regression check and not independent evidence of safety. |
 | 2026-12-24 (after 4.0.2) | RQ1b / H1b added with experiment X1 v2 on human translations of open-source programs; X1 v1 stays as a mechanism check only. | The X1 oracle comparison is close to true by construction (RQ1, threat 7). Written after the pilot count and before X1 v2 existed. |
 | 2026-12-24, second entry (before X1 v2 was run on real data) | RQ1b: the primary p-value is the sign-flip permutation test instead of the exact sign test; the sign test stays in every table. | On invented data with a planted gain of 13 points the sign test gave p = 0.12: it ignores the size of the differences, while the hypothesis is about the mean. No X1 v2 result on real data had been seen. |
+| 2026-12-24, third entry (after the RQ1b result) | RQ1c / H1c added: a soft domain weight, tuned on vi / zh-CN, tested once on six languages not yet downloaded. | Suggested by the RQ1b result, so it needs data that did not suggest it. |
+| 2026-12-24, fourth entry (**after** the RQ1b result; before any test language of RQ1c was downloaded) | **Correction of an error in X1 v2.** `contested` is now decided per term, not per case, in RQ1b and RQ1c. RQ1b was run again and its first numbers are withdrawn; the RQ1c weight is tuned again; a shuffle check is added to RQ1c. | The first tuning gave an impossible result: using the domain only to break ties was worse than a random pick. On shuffled answers, where the domain cannot matter, that arm showed -2.3 (vi) and -2.9 (zh-CN) points instead of 0, and 0.0 after the change. The old rule was biased against context. |
 
 ## References (only items the author is sure exist; verify page numbers before final submission)
 

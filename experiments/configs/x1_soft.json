@@ -1,0 +1,6 @@
+{
+ "weight": 0.25,
+ "chosen_on": ["vi", "zh_CN"],
+ "frozen": "2026-12-24, before any file of the test languages was downloaded",
+ "rule": "docs/research/QUESTIONS.md, RQ1c"
+}

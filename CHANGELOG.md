@@ -28,6 +28,10 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - X2 has an `adversarial` stream (synthetic, fake engine) for the memory defects above. The tracked `results/x2_*` files are older and do not contain it.
 - The "no Qt / no `ui` import" rules now scan `core/engines/` and `core/ocr/` too (no violation found). New `test_capture_profile.py`, `test_release_notes.py`.
 ### Added
+- **X1 v2** (`experiments/x1_natural.py`, `results/x1_natural*`): leave-one-program-out test on human translations. The hypothesis that "same domain wins"
+  beats the most common translation was **refuted** in Vietnamese and Chinese (no gain shown). A bias in the first version of the analysis was found and corrected before release.
+- **X1 v3** (`experiments/x1_soft.py`, `results/x1_soft*`): the domain as a soft weight, tuned on Vietnamese and Chinese and tested once on six other languages: **no gain shown**
+  (+0.4 points). Lookup behaviour is therefore unchanged.
 - `scripts/uict_natural_pilot.py`, `data/uict_natural/`, `docs/research/UICT_NATURAL_PILOT.md`: feasibility count of naturally ambiguous UI terms in the translations
   of 17 open-source programs (pinned commits; no translation is copied into this repository). Exploratory, not evidence for RQ1.
 - `CLAUDE.md` and `.claude/` (working rules for the AI assistant; a hook and deny rules that stop it from publishing to GitHub).

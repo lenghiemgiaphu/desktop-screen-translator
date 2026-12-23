@@ -1,0 +1,563 @@
+{
+ "retrieved": "2026-12-24",
+ "note": "Held-out test languages of RQ1c. Translations belong to their authors under the licences of each program; none is copied into this repository.",
+ "programs": [
+  {
+   "name": "audacity",
+   "domain": "media",
+   "repository": "https://github.com/audacity/audacity",
+   "commit": "fe3b398a2bce240b02d5a8fc5d0090852f99d1a5",
+   "licence_file_says": "GPL-3.0",
+   "files": {
+    "ja": {
+     "url": "https://raw.githubusercontent.com/audacity/audacity/fe3b398a2bce240b02d5a8fc5d0090852f99d1a5/au3/locale/ja.po",
+     "sha256": "5f6cbc2db75240480188a7656f475d8f8d7b7b685df3e7b71c82f5a4b395b4ca"
+    },
+    "ko": {
+     "url": "https://raw.githubusercontent.com/audacity/audacity/fe3b398a2bce240b02d5a8fc5d0090852f99d1a5/au3/locale/ko.po",
+     "sha256": "d8b43e013577fde01c1ac2a531a64713be1f2ff283b8816d8a1ebef35f7b3a93"
+    },
+    "fr": {
+     "url": "https://raw.githubusercontent.com/audacity/audacity/fe3b398a2bce240b02d5a8fc5d0090852f99d1a5/au3/locale/fr.po",
+     "sha256": "8b6554f96301744c5e2c1480f559c168675736480a6e7d87076ed2a38f0ab6ba"
+    },
+    "de": {
+     "url": "https://raw.githubusercontent.com/audacity/audacity/fe3b398a2bce240b02d5a8fc5d0090852f99d1a5/au3/locale/de.po",
+     "sha256": "02b5a197ae7278c86fef9f07aa20018d18528e86ea76e32f83a39b66899a84b0"
+    },
+    "es": {
+     "url": "https://raw.githubusercontent.com/audacity/audacity/fe3b398a2bce240b02d5a8fc5d0090852f99d1a5/au3/locale/es.po",
+     "sha256": "cc87919c80dd81759a40042bd1ff9bf724b48daa9627f0cf7ef0f010c14489c5"
+    },
+    "ru": {
+     "url": "https://raw.githubusercontent.com/audacity/audacity/fe3b398a2bce240b02d5a8fc5d0090852f99d1a5/au3/locale/ru.po",
+     "sha256": "60eb4e381ce67cb1aaf2d2b92e8878e12dcef4f5c5ccbef72acf627ecfba2e1d"
+    }
+   }
+  },
+  {
+   "name": "blender",
+   "domain": "design",
+   "repository": "https://github.com/blender/blender",
+   "commit": "fd544825489ae00bc60451a5adcd85de71648eef",
+   "licence_file_says": "GPL (see COPYING)",
+   "files": {
+    "ja": {
+     "url": "https://raw.githubusercontent.com/blender/blender/fd544825489ae00bc60451a5adcd85de71648eef/locale/po/ja.po",
+     "sha256": "8b610e46bfce6971217c96fd841460189ccc8bed01f5cb4b03efbefc48a2eff5"
+    },
+    "ko": {
+     "url": "https://raw.githubusercontent.com/blender/blender/fd544825489ae00bc60451a5adcd85de71648eef/locale/po/ko.po",
+     "sha256": "c9718b76a54d4dc69b15bc3042f9ee4632eda40cca6d882669a8c45f40cd9998"
+    },
+    "fr": {
+     "url": "https://raw.githubusercontent.com/blender/blender/fd544825489ae00bc60451a5adcd85de71648eef/locale/po/fr.po",
+     "sha256": "5389d25d706aa1adc76bfba86a3469d9dd40ead2fed34ab6122bea5a03df46ee"
+    },
+    "de": {
+     "url": "https://raw.githubusercontent.com/blender/blender/fd544825489ae00bc60451a5adcd85de71648eef/locale/po/de.po",
+     "sha256": "488d2409b32be2ea6052e3c0d9a2010fd4dbd14dc4ab9931486d86a4a8a2e472"
+    },
+    "es": {
+     "url": "https://raw.githubusercontent.com/blender/blender/fd544825489ae00bc60451a5adcd85de71648eef/locale/po/es.po",
+     "sha256": "4584de82ada94b06af4537eb3da5c7e92f87c240e4eb02d9180f8454ca8b7a42"
+    },
+    "ru": {
+     "url": "https://raw.githubusercontent.com/blender/blender/fd544825489ae00bc60451a5adcd85de71648eef/locale/po/ru.po",
+     "sha256": "4e6efac7c6f4d4aee22c43d989f1bb5c365510d97c7d32efe3899dfda42a3816"
+    }
+   }
+  },
+  {
+   "name": "darktable",
+   "domain": "design",
+   "repository": "https://github.com/darktable-org/darktable",
+   "commit": "bc1c87af7a22fb3920799fa7f7a2e84f5dd9af70",
+   "licence_file_says": "GPL-3.0",
+   "files": {
+    "ja": {
+     "url": "https://raw.githubusercontent.com/darktable-org/darktable/bc1c87af7a22fb3920799fa7f7a2e84f5dd9af70/po/ja.po",
+     "sha256": "079d60307e1bea0d9c51eb3c7f201e6cd3ce825732931cae8d6d6ae1f5cb5bac"
+    },
+    "fr": {
+     "url": "https://raw.githubusercontent.com/darktable-org/darktable/bc1c87af7a22fb3920799fa7f7a2e84f5dd9af70/po/fr.po",
+     "sha256": "3f84b5db1d2b05f940d023d2af3d4caa7c503c5f86734d2233e03722c71d55aa"
+    },
+    "de": {
+     "url": "https://raw.githubusercontent.com/darktable-org/darktable/bc1c87af7a22fb3920799fa7f7a2e84f5dd9af70/po/de.po",
+     "sha256": "d934e4cb95036683353cc83ad71cd9dd9ca049b72bedb913c4fddc54226df968"
+    },
+    "es": {
+     "url": "https://raw.githubusercontent.com/darktable-org/darktable/bc1c87af7a22fb3920799fa7f7a2e84f5dd9af70/po/es.po",
+     "sha256": "f409edfcaec58b82cc4ca2cb702c877875046529619ff6b8cb2a62d3807acb87"
+    },
+    "ru": {
+     "url": "https://raw.githubusercontent.com/darktable-org/darktable/bc1c87af7a22fb3920799fa7f7a2e84f5dd9af70/po/ru.po",
+     "sha256": "64a9b574180d768883e89d8aa4e88a9895d06ffa08b6c47dc031ac3e92df643f"
+    }
+   }
+  },
+  {
+   "name": "epiphany",
+   "domain": "browser",
+   "repository": "https://github.com/GNOME/epiphany",
+   "commit": "09e0d02675aa1575de5e20373cb72f212ee80a92",
+   "licence_file_says": "GPL-3.0",
+   "files": {
+    "ja": {
+     "url": "https://raw.githubusercontent.com/GNOME/epiphany/09e0d02675aa1575de5e20373cb72f212ee80a92/po/ja.po",
+     "sha256": "6f0fc49c123f94921dd2747b253f71d5de9078c6a9e3b8a0ce3fc54ab9adf8cb"
+    },
+    "ko": {
+     "url": "https://raw.githubusercontent.com/GNOME/epiphany/09e0d02675aa1575de5e20373cb72f212ee80a92/po/ko.po",
+     "sha256": "019f3173f2e1ead86a068b18c1660213931f4e63b56a1e7dbef544922bf9c96c"
+    },
+    "fr": {
+     "url": "https://raw.githubusercontent.com/GNOME/epiphany/09e0d02675aa1575de5e20373cb72f212ee80a92/po/fr.po",
+     "sha256": "e831c5c85e27d5e1f533e9db9c14f98d3e1a8f9731c48a39fc8ef9893bedf1e9"
+    },
+    "de": {
+     "url": "https://raw.githubusercontent.com/GNOME/epiphany/09e0d02675aa1575de5e20373cb72f212ee80a92/po/de.po",
+     "sha256": "fd672408b0fc9be62a827e596093de549a9c358baab27a2bb27ad93ae70b3335"
+    },
+    "es": {
+     "url": "https://raw.githubusercontent.com/GNOME/epiphany/09e0d02675aa1575de5e20373cb72f212ee80a92/po/es.po",
+     "sha256": "c88a830a532ad1eee139fb8091a498ce4ccf90364642b80ce505b3ee7bb9632a"
+    },
+    "ru": {
+     "url": "https://raw.githubusercontent.com/GNOME/epiphany/09e0d02675aa1575de5e20373cb72f212ee80a92/po/ru.po",
+     "sha256": "cb1eb6fa88e057cdee840ae1c663373e5dc0760216d6403c3004f89b5cec2e22"
+    }
+   }
+  },
+  {
+   "name": "evince",
+   "domain": "office",
+   "repository": "https://github.com/GNOME/evince",
+   "commit": "b265358ec1fe65150cbbdeb46b45d08c85980771",
+   "licence_file_says": "GPL-2.0",
+   "files": {
+    "ja": {
+     "url": "https://raw.githubusercontent.com/GNOME/evince/b265358ec1fe65150cbbdeb46b45d08c85980771/po/ja.po",
+     "sha256": "f62522818be21260c0b04f621560a7858b321d8d54a9fea13e24ece6b2be8c60"
+    },
+    "ko": {
+     "url": "https://raw.githubusercontent.com/GNOME/evince/b265358ec1fe65150cbbdeb46b45d08c85980771/po/ko.po",
+     "sha256": "4491aaa5d163492da416acf5febeb532654cf1ded7575e9fdef81c7c17f203ea"
+    },
+    "fr": {
+     "url": "https://raw.githubusercontent.com/GNOME/evince/b265358ec1fe65150cbbdeb46b45d08c85980771/po/fr.po",
+     "sha256": "4c0b8f3911ab06990e5c0b2240c49cef3634cba537dcdfd33a69022477478854"
+    },
+    "de": {
+     "url": "https://raw.githubusercontent.com/GNOME/evince/b265358ec1fe65150cbbdeb46b45d08c85980771/po/de.po",
+     "sha256": "4980c794f5497b704f73448853f63803ad8af1c4b9b3b6dd6d0e055558081403"
+    },
+    "es": {
+     "url": "https://raw.githubusercontent.com/GNOME/evince/b265358ec1fe65150cbbdeb46b45d08c85980771/po/es.po",
+     "sha256": "ea5c3dd7598ab3b1f696b9e58e93ba71a0158e53a0cbc6bdbc827c03559dd98d"
+    },
+    "ru": {
+     "url": "https://raw.githubusercontent.com/GNOME/evince/b265358ec1fe65150cbbdeb46b45d08c85980771/po/ru.po",
+     "sha256": "4189bbb5dd4cbb969e5d14cf7bd1d268027ad14016ec380932dcc1e4e6ae8fd5"
+    }
+   }
+  },
+  {
+   "name": "evolution",
+   "domain": "office",
+   "repository": "https://github.com/GNOME/evolution",
+   "commit": "00f4f4abe0d7032efbc269d518d600d77c425925",
+   "licence_file_says": "several (see COPYING)",
+   "files": {
+    "ja": {
+     "url": "https://raw.githubusercontent.com/GNOME/evolution/00f4f4abe0d7032efbc269d518d600d77c425925/po/ja.po",
+     "sha256": "6bff45f602070659871f5d10e59082d1b380154f05f391f97008ff164ce28d53"
+    },
+    "ko": {
+     "url": "https://raw.githubusercontent.com/GNOME/evolution/00f4f4abe0d7032efbc269d518d600d77c425925/po/ko.po",
+     "sha256": "465e30d2dcea3b9622765b4ae49ef536f8534e44946179b653d2ae16725f1fdb"
+    },
+    "fr": {
+     "url": "https://raw.githubusercontent.com/GNOME/evolution/00f4f4abe0d7032efbc269d518d600d77c425925/po/fr.po",
+     "sha256": "67e046b5b1de7201be06e3b8a84a258af42f31445a6243c4fd7fd162f8afb0ab"
+    },
+    "de": {
+     "url": "https://raw.githubusercontent.com/GNOME/evolution/00f4f4abe0d7032efbc269d518d600d77c425925/po/de.po",
+     "sha256": "3f731390d0b73486ab6c5e4710037108d0a57a209b7c2a846516fd6a5303a9d7"
+    },
+    "es": {
+     "url": "https://raw.githubusercontent.com/GNOME/evolution/00f4f4abe0d7032efbc269d518d600d77c425925/po/es.po",
+     "sha256": "9847703b0e824addd4ed0973cbbaf77a8adab3e3a2bf29716e1a833d4c510d78"
+    },
+    "ru": {
+     "url": "https://raw.githubusercontent.com/GNOME/evolution/00f4f4abe0d7032efbc269d518d600d77c425925/po/ru.po",
+     "sha256": "cee9b1aa2c08c2556b430baa66e5c6994540e8bbd16b58f48ec4f94b97a16498"
+    }
+   }
+  },
+  {
+   "name": "gimp",
+   "domain": "design",
+   "repository": "https://github.com/GNOME/gimp",
+   "commit": "15e9804ffb7e36e1f352b47e3f2d6c30f1ea46c9",
+   "licence_file_says": "GPL-3.0",
+   "files": {
+    "ja": {
+     "url": "https://raw.githubusercontent.com/GNOME/gimp/15e9804ffb7e36e1f352b47e3f2d6c30f1ea46c9/po/ja.po",
+     "sha256": "62a02635fd4fa821848130f8c717ec748426e402f21ed29a91d220e88fde93f3"
+    },
+    "ko": {
+     "url": "https://raw.githubusercontent.com/GNOME/gimp/15e9804ffb7e36e1f352b47e3f2d6c30f1ea46c9/po/ko.po",
+     "sha256": "f2fff38b523c3ac78e6a9e48773f3321dcacb833bd6cdf5ea7c7512f629b9579"
+    },
+    "fr": {
+     "url": "https://raw.githubusercontent.com/GNOME/gimp/15e9804ffb7e36e1f352b47e3f2d6c30f1ea46c9/po/fr.po",
+     "sha256": "24d8b82f1a159e2ddd8f205722d884ca637a14da83a61038f81c6a6df6dfface"
+    },
+    "de": {
+     "url": "https://raw.githubusercontent.com/GNOME/gimp/15e9804ffb7e36e1f352b47e3f2d6c30f1ea46c9/po/de.po",
+     "sha256": "60986d8839a198e9ad59965fd59e62c542692a24ac92da852599d4c6af94845b"
+    },
+    "es": {
+     "url": "https://raw.githubusercontent.com/GNOME/gimp/15e9804ffb7e36e1f352b47e3f2d6c30f1ea46c9/po/es.po",
+     "sha256": "5fc32ec36e489be147f2bb9d5a1affe5238238cc5185b727f955cd07051e45cb"
+    },
+    "ru": {
+     "url": "https://raw.githubusercontent.com/GNOME/gimp/15e9804ffb7e36e1f352b47e3f2d6c30f1ea46c9/po/ru.po",
+     "sha256": "c41bc04793edf476a1e3a11159f1e7cac2c4a8759a5252735c83aaf91feb5114"
+    }
+   }
+  },
+  {
+   "name": "git",
+   "domain": "ide",
+   "repository": "https://github.com/git/git",
+   "commit": "dec13ab65fd1479d0d70a320aeac692fd289dcf2",
+   "licence_file_says": "GPL-2.0",
+   "files": {
+    "ja": {
+     "url": "https://raw.githubusercontent.com/git/git/dec13ab65fd1479d0d70a320aeac692fd289dcf2/po/ja.po",
+     "sha256": "250adbb66c5c6e355b7d877e788930473e0147dddd85eb18e469b15df77d3d24"
+    },
+    "ko": {
+     "url": "https://raw.githubusercontent.com/git/git/dec13ab65fd1479d0d70a320aeac692fd289dcf2/po/ko.po",
+     "sha256": "fce1b3da8b1f11fdcc9fdf7098e4813974cc0b57eea9530d35f3f201d1d77a3e"
+    },
+    "fr": {
+     "url": "https://raw.githubusercontent.com/git/git/dec13ab65fd1479d0d70a320aeac692fd289dcf2/po/fr.po",
+     "sha256": "7e1f375e4be9350b56cb349b883a3bd473d13f6044f53981c7c81dc742c0e17c"
+    },
+    "de": {
+     "url": "https://raw.githubusercontent.com/git/git/dec13ab65fd1479d0d70a320aeac692fd289dcf2/po/de.po",
+     "sha256": "5164879585e35010430990aee1cda416f8298c33ae17d7133d4c6d5122e6889c"
+    },
+    "es": {
+     "url": "https://raw.githubusercontent.com/git/git/dec13ab65fd1479d0d70a320aeac692fd289dcf2/po/es.po",
+     "sha256": "36a02beddc83961cec0e71cef31569274ccba8ac09f46b7d4fc98fc74777fc20"
+    },
+    "ru": {
+     "url": "https://raw.githubusercontent.com/git/git/dec13ab65fd1479d0d70a320aeac692fd289dcf2/po/ru.po",
+     "sha256": "75168f77e3d9fc5d886761e672fe54c976906ac317bb6a898ed01e4d90478b2a"
+    }
+   }
+  },
+  {
+   "name": "gitg",
+   "domain": "ide",
+   "repository": "https://github.com/GNOME/gitg",
+   "commit": "10c05cbf98d49e449f6d0f0a64d10abe4dd9411a",
+   "licence_file_says": "GPL-2.0",
+   "files": {
+    "ja": {
+     "url": "https://raw.githubusercontent.com/GNOME/gitg/10c05cbf98d49e449f6d0f0a64d10abe4dd9411a/po/ja.po",
+     "sha256": "7ebf5ef30e40ba32364d1da16cda68c7e589b97b80dfe269288b389a2ad8f3eb"
+    },
+    "ko": {
+     "url": "https://raw.githubusercontent.com/GNOME/gitg/10c05cbf98d49e449f6d0f0a64d10abe4dd9411a/po/ko.po",
+     "sha256": "555a9aac8d74465d45d30c013c1586a5b29ba3bb48afa89e291147cf9b0edf51"
+    },
+    "fr": {
+     "url": "https://raw.githubusercontent.com/GNOME/gitg/10c05cbf98d49e449f6d0f0a64d10abe4dd9411a/po/fr.po",
+     "sha256": "b6ac47ee930235e674b91920b8eabfefa2ebb5b2550d27a21bb63bb719f2665d"
+    },
+    "de": {
+     "url": "https://raw.githubusercontent.com/GNOME/gitg/10c05cbf98d49e449f6d0f0a64d10abe4dd9411a/po/de.po",
+     "sha256": "0a26147d94ba987b4fe8bc5d6a0711c9300e783f181ff6ba9215c72f0e6d2438"
+    },
+    "es": {
+     "url": "https://raw.githubusercontent.com/GNOME/gitg/10c05cbf98d49e449f6d0f0a64d10abe4dd9411a/po/es.po",
+     "sha256": "4fda3beacce36290abe2744ce585c97e22d5daee7dba929638f247f9d0de2637"
+    },
+    "ru": {
+     "url": "https://raw.githubusercontent.com/GNOME/gitg/10c05cbf98d49e449f6d0f0a64d10abe4dd9411a/po/ru.po",
+     "sha256": "603006f69c6f16c2dd50b08d561ff5142757b019f7d83b190de3ffe3fbc33aed"
+    }
+   }
+  },
+  {
+   "name": "gnome-builder",
+   "domain": "ide",
+   "repository": "https://github.com/GNOME/gnome-builder",
+   "commit": "f95d3958ea269ce48b62563b918d214ed5210b53",
+   "licence_file_says": "GPL-3.0",
+   "files": {
+    "ja": {
+     "url": "https://raw.githubusercontent.com/GNOME/gnome-builder/f95d3958ea269ce48b62563b918d214ed5210b53/po/ja.po",
+     "sha256": "d958d0b27c600cbd164d23bea9b017bc14e7c7ed42d4a2307c6292453cb8698f"
+    },
+    "ko": {
+     "url": "https://raw.githubusercontent.com/GNOME/gnome-builder/f95d3958ea269ce48b62563b918d214ed5210b53/po/ko.po",
+     "sha256": "bebb156355f83ad26280b69395d733d2485b98799af041b5e6aeaabb56d21a39"
+    },
+    "fr": {
+     "url": "https://raw.githubusercontent.com/GNOME/gnome-builder/f95d3958ea269ce48b62563b918d214ed5210b53/po/fr.po",
+     "sha256": "07ffc42a9f4ae4145b508e5bc85ae4039e6648d2b7b76a6f9756cf8a5198deff"
+    },
+    "de": {
+     "url": "https://raw.githubusercontent.com/GNOME/gnome-builder/f95d3958ea269ce48b62563b918d214ed5210b53/po/de.po",
+     "sha256": "40f342d61d1987dc5ba8ffd72637115415a227cd6a85b1ec5811a5a4dddc5a26"
+    },
+    "es": {
+     "url": "https://raw.githubusercontent.com/GNOME/gnome-builder/f95d3958ea269ce48b62563b918d214ed5210b53/po/es.po",
+     "sha256": "71af01cdb9f5c6b159ec9611d35522ae850033c40fa61c843740785ae4d31644"
+    },
+    "ru": {
+     "url": "https://raw.githubusercontent.com/GNOME/gnome-builder/f95d3958ea269ce48b62563b918d214ed5210b53/po/ru.po",
+     "sha256": "55617f49aecd7a27f92da55c504833339af6451d68a7910279af4372ba6e1494"
+    }
+   }
+  },
+  {
+   "name": "gnome-control-center",
+   "domain": "system",
+   "repository": "https://github.com/GNOME/gnome-control-center",
+   "commit": "636312669359ad271317248032734f688c822da2",
+   "licence_file_says": "GPL-2.0",
+   "files": {
+    "ja": {
+     "url": "https://raw.githubusercontent.com/GNOME/gnome-control-center/636312669359ad271317248032734f688c822da2/po/ja.po",
+     "sha256": "9c0c7835d079343e65369ed15268efa2e462f7c90fca514ef50c8ccb35e0e4ff"
+    },
+    "ko": {
+     "url": "https://raw.githubusercontent.com/GNOME/gnome-control-center/636312669359ad271317248032734f688c822da2/po/ko.po",
+     "sha256": "7abfef65e45622d738fc4b299bf7b06d3cb831cfeece9abfe0a4448c5d3fc7cb"
+    },
+    "fr": {
+     "url": "https://raw.githubusercontent.com/GNOME/gnome-control-center/636312669359ad271317248032734f688c822da2/po/fr.po",
+     "sha256": "c77f8b9b684ee6f13525589cf85029f4b8d7e2902b6151e61ed65e9dbaaba8de"
+    },
+    "de": {
+     "url": "https://raw.githubusercontent.com/GNOME/gnome-control-center/636312669359ad271317248032734f688c822da2/po/de.po",
+     "sha256": "aa10cadadf8828f575200d52e2754f9794ccd8a3933c3e741d2ec338cff9b847"
+    },
+    "es": {
+     "url": "https://raw.githubusercontent.com/GNOME/gnome-control-center/636312669359ad271317248032734f688c822da2/po/es.po",
+     "sha256": "a09ed6d1f1351ae238a3bab6a504c1b4058a7fa4d07e645999f29a9e30246698"
+    },
+    "ru": {
+     "url": "https://raw.githubusercontent.com/GNOME/gnome-control-center/636312669359ad271317248032734f688c822da2/po/ru.po",
+     "sha256": "987a3f473dd559ceaa0239c412f27d6eaecd484b82db8a516d01c0457f27f525"
+    }
+   }
+  },
+  {
+   "name": "gnumeric",
+   "domain": "office",
+   "repository": "https://github.com/GNOME/gnumeric",
+   "commit": "470502dc9a296863b56eb3fc842eee86a4a155e9",
+   "licence_file_says": "GPL-2.0 or GPL-3.0",
+   "files": {
+    "ja": {
+     "url": "https://raw.githubusercontent.com/GNOME/gnumeric/470502dc9a296863b56eb3fc842eee86a4a155e9/po/ja.po",
+     "sha256": "19b20b18181f26e1d7777a633da1f1b6464a6dfb7f64e7c45ba88b2fab365924"
+    },
+    "ko": {
+     "url": "https://raw.githubusercontent.com/GNOME/gnumeric/470502dc9a296863b56eb3fc842eee86a4a155e9/po/ko.po",
+     "sha256": "52acf43c4211dcfd88f182d7b57c6ffcac467e2dedd7269404930f49ad64e0f4"
+    },
+    "fr": {
+     "url": "https://raw.githubusercontent.com/GNOME/gnumeric/470502dc9a296863b56eb3fc842eee86a4a155e9/po/fr.po",
+     "sha256": "cdb4b70ac66946ce8d8a56b92231208f78057f581841e73fea5228799e198017"
+    },
+    "de": {
+     "url": "https://raw.githubusercontent.com/GNOME/gnumeric/470502dc9a296863b56eb3fc842eee86a4a155e9/po/de.po",
+     "sha256": "4caf16ec21bd44e07a5e51b43dede1dc7976ed25d33573f02e080ae725814321"
+    },
+    "es": {
+     "url": "https://raw.githubusercontent.com/GNOME/gnumeric/470502dc9a296863b56eb3fc842eee86a4a155e9/po/es.po",
+     "sha256": "428b4fb8ace5bff80f1d52cb0a06e9e8f0c37345464c5196cdb79691000c6734"
+    },
+    "ru": {
+     "url": "https://raw.githubusercontent.com/GNOME/gnumeric/470502dc9a296863b56eb3fc842eee86a4a155e9/po/ru.po",
+     "sha256": "cfe5ca654456d2b015434f1644e5f6d79129c13261623d93658380f2b00e359e"
+    }
+   }
+  },
+  {
+   "name": "inkscape",
+   "domain": "design",
+   "repository": "https://gitlab.com/inkscape/translations",
+   "commit": "bc2a4e8a661edd05876bf8d422e744aac36c4ae2",
+   "licence_file_says": "GPL-2.0-or-later (most code)",
+   "files": {
+    "ja": {
+     "url": "https://gitlab.com/inkscape/translations/-/raw/bc2a4e8a661edd05876bf8d422e744aac36c4ae2/ja.po",
+     "sha256": "3d2c4e6d290f3f1d7807b305d0a5af3a7e0c2a93efbddcfd62e8f6c9d401bfea"
+    },
+    "ko": {
+     "url": "https://gitlab.com/inkscape/translations/-/raw/bc2a4e8a661edd05876bf8d422e744aac36c4ae2/ko.po",
+     "sha256": "0e73c8147968d1243c5e1210833834f64b629fa60a3c48dc479dc89abe1d2941"
+    },
+    "fr": {
+     "url": "https://gitlab.com/inkscape/translations/-/raw/bc2a4e8a661edd05876bf8d422e744aac36c4ae2/fr.po",
+     "sha256": "94373ebfd6df7e9fca735c103a85de96eb87509148e25485944d57169ab3ce63"
+    },
+    "de": {
+     "url": "https://gitlab.com/inkscape/translations/-/raw/bc2a4e8a661edd05876bf8d422e744aac36c4ae2/de.po",
+     "sha256": "d7923e49a6bf97682fe0a29d0fd180cc00a2c457988f02a37360e507e2274bfd"
+    },
+    "es": {
+     "url": "https://gitlab.com/inkscape/translations/-/raw/bc2a4e8a661edd05876bf8d422e744aac36c4ae2/es.po",
+     "sha256": "96c22a6088f42a1d96802f447f247f0eeb62c6b884e8ad91b0d4b206767db037"
+    },
+    "ru": {
+     "url": "https://gitlab.com/inkscape/translations/-/raw/bc2a4e8a661edd05876bf8d422e744aac36c4ae2/ru.po",
+     "sha256": "42577373ae2b0b41d2aac618017470b6a033b85e8e40595744a37fb2d287dd36"
+    }
+   }
+  },
+  {
+   "name": "meld",
+   "domain": "ide",
+   "repository": "https://github.com/GNOME/meld",
+   "commit": "71d6bc45bbdba549656f80df2ef994e9c16e5ff2",
+   "licence_file_says": "GPL-2.0",
+   "files": {
+    "ja": {
+     "url": "https://raw.githubusercontent.com/GNOME/meld/71d6bc45bbdba549656f80df2ef994e9c16e5ff2/po/ja.po",
+     "sha256": "e097c4ee033a7223ea8c4b970943dff5a17ae51952d073e755b66ad14ff33152"
+    },
+    "ko": {
+     "url": "https://raw.githubusercontent.com/GNOME/meld/71d6bc45bbdba549656f80df2ef994e9c16e5ff2/po/ko.po",
+     "sha256": "91f0fc4d5ade27bed7591d27881089f75f29dda5483122fa82a1600a9b5e15be"
+    },
+    "fr": {
+     "url": "https://raw.githubusercontent.com/GNOME/meld/71d6bc45bbdba549656f80df2ef994e9c16e5ff2/po/fr.po",
+     "sha256": "e7bcb76e8b3e76adf792615e7707f52f1ee3d569a34bd4cd4b099f9da69c08ce"
+    },
+    "de": {
+     "url": "https://raw.githubusercontent.com/GNOME/meld/71d6bc45bbdba549656f80df2ef994e9c16e5ff2/po/de.po",
+     "sha256": "bec65910682831f16fea55e59d593301df42dcecb36b33a8086fcc49a071e449"
+    },
+    "es": {
+     "url": "https://raw.githubusercontent.com/GNOME/meld/71d6bc45bbdba549656f80df2ef994e9c16e5ff2/po/es.po",
+     "sha256": "3796e4877f3fc82a34ddc63d1ec8b5e36e90f9e4828609d8fb00b07552a94eaa"
+    },
+    "ru": {
+     "url": "https://raw.githubusercontent.com/GNOME/meld/71d6bc45bbdba549656f80df2ef994e9c16e5ff2/po/ru.po",
+     "sha256": "c15d0bde42bf47901e3ab642df94d56facdd9e8fcb62e086c849f40227b30c1b"
+    }
+   }
+  },
+  {
+   "name": "nautilus",
+   "domain": "system",
+   "repository": "https://github.com/GNOME/nautilus",
+   "commit": "46ddf262b21c963629d6f38396cac26a512cd4bd",
+   "licence_file_says": "GPL-3.0",
+   "files": {
+    "ja": {
+     "url": "https://raw.githubusercontent.com/GNOME/nautilus/46ddf262b21c963629d6f38396cac26a512cd4bd/po/ja.po",
+     "sha256": "f2e982ae4e188126cf3e9bf6b530230fe9f5ce0b9feeb2d6b5a6ce52859ef71c"
+    },
+    "ko": {
+     "url": "https://raw.githubusercontent.com/GNOME/nautilus/46ddf262b21c963629d6f38396cac26a512cd4bd/po/ko.po",
+     "sha256": "ed0c3227236eaf54b16f33789d6fe9acba1afd81c1311b23669f21f58e769ebc"
+    },
+    "fr": {
+     "url": "https://raw.githubusercontent.com/GNOME/nautilus/46ddf262b21c963629d6f38396cac26a512cd4bd/po/fr.po",
+     "sha256": "4f46195808f038a2f0dd8640f36f26ddaa7209dd01c7ca3f9cb996e78a0a5752"
+    },
+    "de": {
+     "url": "https://raw.githubusercontent.com/GNOME/nautilus/46ddf262b21c963629d6f38396cac26a512cd4bd/po/de.po",
+     "sha256": "e236f4f92f41d1621ac69eb7ca80e254ba05c983377aa7aa6a0a5083e78a0d78"
+    },
+    "es": {
+     "url": "https://raw.githubusercontent.com/GNOME/nautilus/46ddf262b21c963629d6f38396cac26a512cd4bd/po/es.po",
+     "sha256": "14edc947f44c02efd31bbfe308e739f5ad142fd2fed9124fd06b811a243ee261"
+    },
+    "ru": {
+     "url": "https://raw.githubusercontent.com/GNOME/nautilus/46ddf262b21c963629d6f38396cac26a512cd4bd/po/ru.po",
+     "sha256": "97b5993cc64ac723be3db53cea6d78ad23a576c16346d70375af30891a907c2e"
+    }
+   }
+  },
+  {
+   "name": "totem",
+   "domain": "media",
+   "repository": "https://github.com/GNOME/totem",
+   "commit": "a49f7185e3a8291989c71c7aafa8c2bcbfb278d5",
+   "licence_file_says": "GPL-3.0",
+   "files": {
+    "ja": {
+     "url": "https://raw.githubusercontent.com/GNOME/totem/a49f7185e3a8291989c71c7aafa8c2bcbfb278d5/po/ja.po",
+     "sha256": "b5887808aeffb85dd89807b6bcfb8cb9d0db740739c4fa3c4c5131c0f46cbfea"
+    },
+    "ko": {
+     "url": "https://raw.githubusercontent.com/GNOME/totem/a49f7185e3a8291989c71c7aafa8c2bcbfb278d5/po/ko.po",
+     "sha256": "e7fa2f326a932f1ff0b2432693e5b0ac46dd0115811dd48b5223f5fec8464c7c"
+    },
+    "fr": {
+     "url": "https://raw.githubusercontent.com/GNOME/totem/a49f7185e3a8291989c71c7aafa8c2bcbfb278d5/po/fr.po",
+     "sha256": "6e43d9f116e620ff65b8638be49a032b54c4ad55c6a2bd39487b66d5a30e02e5"
+    },
+    "de": {
+     "url": "https://raw.githubusercontent.com/GNOME/totem/a49f7185e3a8291989c71c7aafa8c2bcbfb278d5/po/de.po",
+     "sha256": "bcfb4b5412a45ebc4b602ba0ddc796b185ff849136385413e7a2ae7c1c9e25fd"
+    },
+    "es": {
+     "url": "https://raw.githubusercontent.com/GNOME/totem/a49f7185e3a8291989c71c7aafa8c2bcbfb278d5/po/es.po",
+     "sha256": "72667f8d5beda74740df58e951156e152d9dec20c53180ef8406102098e070c8"
+    },
+    "ru": {
+     "url": "https://raw.githubusercontent.com/GNOME/totem/a49f7185e3a8291989c71c7aafa8c2bcbfb278d5/po/ru.po",
+     "sha256": "3f479fd701fc62c3ca189f88f306ad620f0de6fb812412f2704cd71b5d6e97e3"
+    }
+   }
+  },
+  {
+   "name": "vlc",
+   "domain": "media",
+   "repository": "https://github.com/videolan/vlc",
+   "commit": "b1827f03cdfb8f5b196c150f208960b34d98d6cc",
+   "licence_file_says": "GPL-2.0",
+   "files": {
+    "ja": {
+     "url": "https://raw.githubusercontent.com/videolan/vlc/b1827f03cdfb8f5b196c150f208960b34d98d6cc/po/ja.po",
+     "sha256": "3598ea6c85230ea80290da87263d4129ca4d31a21791cf2be70e9a5abac2f780"
+    },
+    "ko": {
+     "url": "https://raw.githubusercontent.com/videolan/vlc/b1827f03cdfb8f5b196c150f208960b34d98d6cc/po/ko.po",
+     "sha256": "e5ca2bcfe68ff33fa7ccde8f2d28da905c75dfb82690f9f205dbeea74dd41b21"
+    },
+    "fr": {
+     "url": "https://raw.githubusercontent.com/videolan/vlc/b1827f03cdfb8f5b196c150f208960b34d98d6cc/po/fr.po",
+     "sha256": "63bd80f4741ea64bce6a81d4a9e47051097eef258d3af96432af8a3a0efddc9a"
+    },
+    "de": {
+     "url": "https://raw.githubusercontent.com/videolan/vlc/b1827f03cdfb8f5b196c150f208960b34d98d6cc/po/de.po",
+     "sha256": "68ade272284ba0f59f9d6ab9789cccbda31f0400ed1e7a3d420ba53c838899c7"
+    },
+    "es": {
+     "url": "https://raw.githubusercontent.com/videolan/vlc/b1827f03cdfb8f5b196c150f208960b34d98d6cc/po/es.po",
+     "sha256": "9c473014d8338763da3db1dbb5c41a18da1fe20a0fa71e1fce17186a27fc555e"
+    },
+    "ru": {
+     "url": "https://raw.githubusercontent.com/videolan/vlc/b1827f03cdfb8f5b196c150f208960b34d98d6cc/po/ru.po",
+     "sha256": "f72745f0da6be2e346700f163f8564aab24e94671185b3ba3a53aa8a05ecb205"
+    }
+   }
+  }
+ ]
+}
