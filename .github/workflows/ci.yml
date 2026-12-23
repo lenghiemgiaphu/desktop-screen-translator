@@ -109,7 +109,7 @@ jobs:
           "thefuzz>=0.22.1,<1" "rapidfuzz>=3.0,<4" "pytesseract>=0.3.10,<0.4"
           "deep-translator>=1.11.4,<2" "pypinyin>=0.51.0,<1" "pytest>=7.4,<9"
       - run: python -m pytest tests/ui/test_golden.py -vv --tb=short -o faulthandler_timeout=30 -o faulthandler_exit_on_timeout=true
-    - name: Collect golden diff diagnostics
+      - name: Collect golden diff diagnostics
         if: failure()
         shell: pwsh
         env:
@@ -167,7 +167,7 @@ jobs:
         with:
           name: golden-diff
           path: _golden_artifacts
-          
+
   types:
     runs-on: ubuntu-latest
     steps:
