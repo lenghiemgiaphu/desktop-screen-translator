@@ -39,7 +39,6 @@ jobs:
     # Offscreen Qt layer: dialogs, overlay and the Save flow run for real (no display needed).
     runs-on: windows-latest
     env:
-      QT_QPA_PLATFORM: offscreen
       QT_QPA_FONTDIR: 'C:\Windows\Fonts'
       QT_OPENGL: software
       QT_QUICK_BACKEND: software
@@ -68,7 +67,6 @@ jobs:
     # golden-image tests compare against the references committed for THIS platform (see tests/ui/test_golden.py)
     runs-on: windows-latest
     env:
-      QT_QPA_PLATFORM: offscreen
       QT_QPA_FONTDIR: 'C:\Windows\Fonts'
       QT_OPENGL: software
       QT_QUICK_BACKEND: software

@@ -10,7 +10,6 @@ jobs:
   build:
     runs-on: windows-latest
     env:
-      QT_QPA_PLATFORM: offscreen
       QT_QPA_FONTDIR: 'C:\Windows\Fonts'
       QT_OPENGL: software
       QT_QUICK__BACKEND: software 
