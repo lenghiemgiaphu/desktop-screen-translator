@@ -362,6 +362,53 @@ class TranslationMemoryTests(unittest.TestCase):
         self.assertIsNone(tm.lookup("5 files", "ru", "general"))                       # few != many
         self.assertEqual(tm.lookup("3 files", "ru", "general").text, "3 файла")
 
+    def test_wording_for_zero_or_one_is_never_reused_for_other_numbers(self):
+        cases = [("fr", "5 selected", "5 fichiers sélectionnés", "1 selected"), ("de", "1 selected", "1 Datei ausgewählt", "7 selected"),
+                 ("vi", "Exit code 1", "Mã thoát 1 (lỗi)", "Exit code 0"), ("vi", "Results: 0", "Không có kết quả nào (0)", "Results: 15"),
+                 ("fr", "2.5 selected", "2.5 sélectionnés", "1.5 selected"), ("vi", "100% done", "Đã xong 100%", "40% done")]
+        for lang, source, answer, other in cases:
+            tm = TranslationMemory(None)
+            self.assertTrue(tm.learn(source, answer, lang, "general"), source)
+            self.assertEqual(tm.lookup(source, lang, "general").text, answer)
+            self.assertIsNone(tm.lookup(other, lang, "general"), (lang, source, other))
+        tm = TranslationMemory(None)
+        tm.learn("5 selected", "5 fichiers sélectionnés", "fr", "general")
+        self.assertEqual(tm.lookup("12 selected", "fr", "general").text, "12 fichiers sélectionnés")      # still reused
+
+    def test_values_glued_to_cjk_text_are_learned(self):
+        cases = [("zh-CN", "3 files changed", "3个文件已更改", "8 files changed", "8个文件已更改"),
+                 ("ja", "Page 2 of 9", "9ページ中2ページ目", "Page 3 of 7", "7ページ中3ページ目"),
+                 ("ko", "3 files changed", "파일 3개가 변경됨", "8 files changed", "파일 8개가 변경됨"),
+                 ("ja", "Open report.pdf", "report.pdfを開く", "Open notes.txt", "notes.txtを開く"),
+                 ("zh-CN", "3 files changed", "更改了（3）个文件", "8 files changed", "更改了（8）个文件")]     # punctuation kept as sent
+        for lang, source, answer, other, expected in cases:
+            tm = TranslationMemory(None)
+            self.assertTrue(tm.learn(source, answer, lang, "general"), answer)
+            self.assertEqual(tm.lookup(other, lang, "general").text, expected)
+
+    def test_a_korean_particle_after_a_value_teaches_nothing(self):
+        for answer in ("report.pdf를 열기", "report.pdf을 열기", "report.pdf로 이동"):         # the particle depends on the value's sound
+            self.assertFalse(TranslationMemory(None).learn("Open report.pdf", answer, "ko", "general"), answer)
+        self.assertTrue(TranslationMemory(None).learn("Open report.pdf", "report.pdf을(를) 엽니다", "ko", "general"))
+
+    def test_a_file_name_followed_by_cjk_text_is_a_slot(self):
+        self.assertEqual(ph.parse("report.pdfを開く").template, "{0}を開く")                    # the name itself is never stored
+        self.assertEqual(ph.parse("a.cô").values, ())
+
+    def test_old_machine_templates_are_dropped_once_and_user_rows_kept(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "tm.sqlite"
+            with contextlib.closing(TranslationMemory(path)) as tm:
+                tm.learn("5 files", "5 tệp", "vi", "ide")
+                tm.learn("7 items", "7 mục", "vi", "ide", status="user")
+                tm.learn("Save", "Lưu", "vi", "ide")
+                tm._conn.execute("PRAGMA user_version = 0")                                      # a file written by 4.0.2
+            for _ in range(2):
+                with contextlib.closing(TranslationMemory(path)) as tm:
+                    self.assertEqual([tm.lookup(t, "vi", "ide") is not None for t in ("8 items", "Save")], [True, True])
+                    self.assertEqual(tm.lookup("8 files", "vi", "ide") is not None, _ == 1)
+                    tm.learn("5 files", "5 tệp", "vi", "ide")                                     # learned again: must survive
+
     def test_second_line_makes_zero_engine_calls(self):
         tm = TranslationMemory(None)
         tr, be = make(tm=tm)

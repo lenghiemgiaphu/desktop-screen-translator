@@ -34,6 +34,7 @@ log = logging.getLogger(__name__)
 MAX_ROWS = 50_000
 EVICT_FRACTION = 0.05           # when the cap is hit, drop this share of the least-used rows at once
 STATUS_RANK = {"machine": 0, "verified": 1, "user": 2}
+RULES_VERSION = 1               # stored as PRAGMA user_version; raise it when machine templates must be learned again
 FLUSH_EVERY = 25                # buffered "uses" counters are written after this many hits
 
 _SCHEMA = """
@@ -55,7 +56,7 @@ class TmHit:
 
 
 def make_key(parsed: ph.Parsed, lang: str, domain: str) -> str:
-    """Hash of (template, slot kinds, plural categories, target language, domain class)."""
+    """Hash of (template, slot kinds, number classes, target language, domain class)."""
     raw = "\x1f".join((parsed.template, ",".join(parsed.kinds), ph.plural_key(lang, parsed), (lang or "").lower(),
                        domain or "general"))
     return hashlib.sha1(raw.encode("utf-8"), usedforsecurity=False).hexdigest()
@@ -85,6 +86,11 @@ class TranslationMemory:
                 conn.execute("PRAGMA synchronous=NORMAL")
             conn.executescript(_SCHEMA)
             conn.execute("SELECT COUNT(*) FROM tm").fetchone()          # raises DatabaseError on a damaged file
+            if conn.execute("PRAGMA user_version").fetchone()[0] < RULES_VERSION:
+                # Up to 4.0.2 a template learned from 0 or 1 answered every number. Machine templates are learned again
+                # from the engine; plain lines and everything the user verified or typed stay.
+                conn.execute("DELETE FROM tm WHERE kinds <> '' AND status = 'machine'")
+                conn.execute(f"PRAGMA user_version = {RULES_VERSION}")
             conn.commit()
         except Exception:
             # Release the file handle before the caller tries to move the damaged file aside: on Windows an open

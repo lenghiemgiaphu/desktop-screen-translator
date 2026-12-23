@@ -14,6 +14,9 @@ Transparency matters for admissions: readers want to know what *you* can explain
   labelled `draft_ai` / "unreviewed". No native speaker has validated them yet.
 * The assistant had **no Windows desktop, no network and no PyQt5** while preparing v4.0: Qt-dependent and Windows-only code paths
   were not run (see `docs/MANUAL_QA.md` v4.0). Its test run used `python -m unittest` (stdlib), not pytest, ruff or mypy.
+* The fixes after 4.0.2 (application profiles, hover, update check, release notes, translation-memory reuse and CJK boundaries, the X2 `adversarial`
+  stream) and the UICT-Natural pilot (program choice, script, sense screening) were found, written and tested by an AI assistant (Claude Code) at the owner's request. The owner has decided to study the code after the
+  final release, so nothing in this list is claimed as written or fully understood by the owner today.
 * The owner's contribution that is *visible* in the repository: a Windows machine on which the offscreen Qt tests were run
   (`CHANGES_v2.md`, "v3.0.1 - first run of the offscreen Qt tests on a real Windows machine (12 failures fixed)"), and an `app.log`
   from real use that revealed the Ctrl+C / native-filter problem fixed here.

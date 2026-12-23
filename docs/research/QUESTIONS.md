@@ -72,7 +72,31 @@ No claim of "state of the art", "outperforms" or "novel" is made anywhere in the
    answer for that domain, so accuracy with full context cannot fail; the no-context arm resolves ties by entry order. Human review of
    the items does not remove this. A meaningful test needs naturally occurring ambiguity with independent gold translations, a
    most-frequent-sense baseline, a deliberately wrong context condition, and MT / LLM baselines. Until then the oracle number must not
-   be presented as evidence that context helps.
+   be presented as evidence that context helps. A feasibility count on real PO files is in [`UICT_NATURAL_PILOT.md`](UICT_NATURAL_PILOT.md).
+
+## RQ1b - Does the application domain predict what a human translator of ANOTHER program chose? (X1 v2)
+
+Written on 2026-12-24, before the experiment was coded or run. **Disclosure:** the feasibility pilot on the same files had already shown that programs of one
+domain agree 3 to 9 points more often than programs of different domains, so the direction was expected. This is not a blind confirmation.
+
+* **Hypothesis H1b.** For UI terms that programs translate differently, choosing the translation used by other programs of the same domain matches a
+  held-out program's human translation more often than choosing the translation most programs use.
+* **Data.** `data/uict_natural/sources.json` (17 programs; vi and zh-CN; terms and answers as defined in `UICT_NATURAL_PILOT.md`). The gold is the held-out
+  program's own human translation; no AI-written or AI-labelled item is used.
+* **Design.** X1 v2 (`experiments/x1_natural.py`), leave one program out. A case is a (held-out program, term) with at least one other program of the same domain
+  and one of another domain. Three arms see the same other programs: `frequent` (most used answer, no context), `context` (most used answer inside the
+  held-out program's domain, ties broken by overall use) and `wrong` (the same rule with each other domain, averaged). A tie counts as the chance of a random pick.
+* **Analysis set.** `contested` cases: the other programs offer at least two different answers (elsewhere no rule can matter). All cases are reported next to it.
+* **Statistics.** Unit: the term (mean difference over its cases, each term counts once). Bootstrap over terms, exact sign test, Holm over the two primary tests
+  (`context` minus `frequent`, `contested`, one per language). A second bootstrap over held-out programs shows whether the result depends on a few programs.
+* **Refuted** for a language if the Holm-adjusted p >= 0.05, **or** the 95 % CI includes 0, **or** the gain is < 5 points (the threshold of H1), **or** the CI of
+  `context` minus `wrong` is not above 0. A significant gain below 5 points is reported as "real but too small to matter". If the program-level CI includes 0, the
+  result is not claimed for programs outside this set.
+* **Secondary, fixed in advance:** all cases; `other_team` (a GNOME program is never predicted from another GNOME program); `one_vote` (one random program of the
+  same domain versus one of another domain, which removes the advantage of having more votes).
+* **Known limits.** Domains were assigned by the assistant, `media` and `system` are not domains of the app, few programs per domain, some old or wrong
+  translations, exact match punishes synonyms in every arm. The arms model the app's rule (a matching domain wins, otherwise ordinary order); OCR, window
+  detection and the shipped glossaries are not tested. MT / LLM baselines: NOT RUN.
 
 ## RQ2 - Does the learned-template translation memory reduce engine calls and latency without lowering accuracy?
 
@@ -85,10 +109,13 @@ No claim of "state of the art", "outperforms" or "novel" is made anywhere in the
   upper bound of the Wilson 95 % CI of the wrong-reuse rate is >= 1 %.
 * **Known limits.** The fake engine encodes the experimenter's rules; it validates the mechanism, not any real engine.
   Latency is local overhead only (engine latency is not simulated).
-* **Known defects the stream does not exercise** (reproduced by direct probes on 2026-12-23, not fixed yet). (a) A value that touches a CJK,
-  kana or Hangul character is never learned (`3个文件已更改`, `9ページ中2ページ目`), which also explains the ja `page` family saving no calls.
-  (b) Wrong reuse is possible: plural agreement outside Russian (`5 fichiers sélectionnés` answers "1 files selected") and value-dependent
-  meaning (`Mã thoát 1 (lỗi)` answers "Exit code 0"). A wrong-reuse rate of 0 on the synthetic stream is therefore not evidence of safety.
+* **Defects found by direct probes on 2026-12-23, which the original streams did not exercise; fixed on 2026-12-24.** (a) A value that touches a CJK,
+  kana or Hangul character was never learned (`3个文件已更改`, `9ページ中2ページ目`), which also explains why the ja `page` family saved no calls.
+  (b) Wrong reuse happened: plural agreement outside Russian (`5 fichiers sélectionnés` answers "1 files selected") and value-dependent
+  meaning (`Mã thoát 1 (lỗi)` answers "Exit code 0"). The old streams showed a wrong-reuse rate of 0 all the same, so that number was
+  not evidence of safety.
+* **Still open.** Wording that depends on an arbitrary value ("HTTP 404 (not found)") is reused wrongly for another value. The `http_error` family of the
+  `adversarial` stream measures this and shows wrong reuses by design; how often real engines answer like that is NOT MEASURED.
 
 ## RQ3 - Does the adaptive OCR pipeline reduce CER/WER on REAL UI screenshots versus raw Tesseract?
 
@@ -118,6 +145,8 @@ No claim of "state of the art", "outperforms" or "novel" is made anywhere in the
 | Date | Change | Reason |
 | :-- | :-- | :-- |
 | 2026-12-10 (4.0.1) | RQ1 design: primary inference is now a cluster bootstrap CI plus an exact term-level sign test (Holm over all comparisons); item-level McNemar / bootstrap / Wilson kept as SECONDARY; seen / unseen subsets, a labelled headline and threats to validity added; dataset grown from 167 to 375 draft items (65 to 168 terms) | UICT items are clustered by term and the shipped glossaries share an author with the items. Made BEFORE any reportable run: every item is still `draft_ai`, so no result was seen that could have motivated it. |
+| 2026-12-24 (after 4.0.2) | RQ2: a fourth stream, `adversarial`, is added to X2 (vi / fr / ru / ja / ko): numbers glued to CJK text, number agreement outside Russian, wording that changes at 0 or 1, Korean particles, and one family (`http_error`) whose wording depends on arbitrary values. Fixed before the run: H2 and its refutation criteria still apply to `static` / `templated` / `mixed` only; on `adversarial` every family except `http_error` must show 0 wrong reuses, and `http_error` is reported as a limit that is not solved. | The old stream could not expose the defects listed under RQ2. The cases were chosen together with the fix, so this is a regression check and not independent evidence of safety. |
+| 2026-12-24 (after 4.0.2) | RQ1b / H1b added with experiment X1 v2 on human translations of open-source programs; X1 v1 stays as a mechanism check only. | The X1 oracle comparison is close to true by construction (RQ1, threat 7). Written after the pilot count and before X1 v2 existed. |
 
 ## References (only items the author is sure exist; verify page numbers before final submission)
 

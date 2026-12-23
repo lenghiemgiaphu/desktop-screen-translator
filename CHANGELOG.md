@@ -15,11 +15,21 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
   name still worked through GitHub's redirect.)
 - **"What's new"** showed v3.1 notes from source and a dead reference in the packaged app. It now shows the section of the running version from
   `CHANGELOG.md`, which `build.spec` bundles (the rebuilt `.exe` is UNVERIFIED).
+- **Translation memory, wrong reuse.** A template learned from one number answered every number: "5 fichiers sélectionnés" for 1 file, "Mã thoát 1 (lỗi)"
+  for exit code 0. The numbers 0 and 1 (and 0 / 1 / 100 %) are now remembered separately in every language, at the price of a few more engine calls.
+  Templates the memory learned from an engine before this version are deleted once and learned again; plain lines and your corrections stay.
+  Not solved: wording that depends on another value ("HTTP 404 (not found)").
+- **Translation memory, Chinese / Japanese / Korean / Thai.** Numbers and file names that touch such text (`3个文件`, `9ページ中2ページ目`) are now learned, and the
+  engine's own punctuation is kept. A Korean particle right after a value is refused, because it depends on the value's pronunciation. A file name followed by
+  such text (`report.pdfを開く`) is recognised, so the name is no longer stored as part of a plain line.
 ### Removed
 - The setting "read native controls through UI Automation" (`ocr_ui_automation`): it was never connected to anything. An old config file still loads.
 ### Tests
+- X2 has an `adversarial` stream (synthetic, fake engine) for the memory defects above. The tracked `results/x2_*` files are older and do not contain it.
 - The "no Qt / no `ui` import" rules now scan `core/engines/` and `core/ocr/` too (no violation found). New `test_capture_profile.py`, `test_release_notes.py`.
 ### Added
+- `scripts/uict_natural_pilot.py`, `data/uict_natural/`, `docs/research/UICT_NATURAL_PILOT.md`: feasibility count of naturally ambiguous UI terms in the translations
+  of 17 open-source programs (pinned commits; no translation is copied into this repository). Exploratory, not evidence for RQ1.
 - `CLAUDE.md` and `.claude/` (working rules for the AI assistant; a hook and deny rules that stop it from publishing to GitHub).
 ### Documentation
 - README: working `git clone` command; states where application context does and does not apply. `CITATION.cff`: current repository URL.

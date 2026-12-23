@@ -194,6 +194,7 @@ v3.0 was written in a sandbox without a Windows desktop and without PyQt5. Run `
 - [ ] Tick *Read the browser address bar* (experimental) in Chrome, Edge and Firefox: the pill still appears in < 0.2 s after F8; with a page whose title says nothing, the host rule still applies. If it never works, leave it off (title rules remain).
 **Translation memory (A2)**
 - [ ] Translate a screen with "3 files changed", then one with "12 files changed" (same domain): the second card says *Memory* and no request is sent (watch app.log at DEBUG or disconnect the network).
+- [ ] Target Japanese or Chinese: capture "3 files changed", then "8 files changed": the second card says *Memory* and shows 8. Capture "1 selected", then "5 selected" in French: the second one is not a Memory answer with a singular noun.
 - [ ] Settings > Privacy: the counter grows; *Clear translation memory* empties it; with *Never* nothing appears in `%APPDATA%\ContextualUITranslator\tm.sqlite`.
 **Selected text (A3)**
 - [ ] Select text in Notepad, Chrome, VS Code and press `Ctrl+Shift+F10`: a popup opens next to the cursor. Chrome must NOT open DevTools (that would mean Ctrl+Shift+C was sent).

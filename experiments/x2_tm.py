@@ -10,6 +10,9 @@ Measured: engine calls, reduction vs always_call and vs cache_only, agreement of
 always_call text, the wrong-reuse rate (answered by the memory but different from the reference), and the local
 overhead per answered line. Everything is synthetic and deterministic given --seed.
 
+A fourth stream, ``adversarial``, holds cases that broke the memory up to 4.0.2 (see the amendment of 2026-12-24 in
+docs/research/QUESTIONS.md). It was written together with the fix, so it is a regression check, not independent evidence.
+
 LIMITS (written into the result file): the fake engine implements translation RULES WRITTEN BY THE EXPERIMENTER
 (vi / ru / ja templates with number formatting, Russian plural categories and a Japanese word-order swap). The run checks
 that the memory's mechanism reuses templates correctly *under those rules*; it says nothing about what Google, DeepL or
@@ -89,6 +92,48 @@ STATIC = {"Settings": ("Cài đặt", "Настройки", "設定"), "Save": (
           "Paste": ("Dán", "Вставить", "貼り付け"), "Find": ("Tìm", "Найти", "検索"),
           "Replace": ("Thay thế", "Заменить", "置換"), "Help": ("Trợ giúp", "Справка", "ヘルプ"),
           "About": ("Giới thiệu", "О программе", "バージョン情報"), "Export": ("Xuất", "Экспорт", "エクスポート")}
+ADV_LANGS = {"vi": "Vietnamese", "fr": "French", "ru": "Russian", "ja": "Japanese", "ko": "Korean"}
+_EXIT = {"vi": ("Mã thoát {n}", " (thành công)", " (lỗi)"), "fr": ("Code de sortie {n}", " (succès)", " (erreur)"),
+         "ru": ("Код выхода {n}", " (успешно)", " (ошибка)"), "ja": ("終了コード{n}", "（成功）", "（エラー）"),
+         "ko": ("종료 코드 {n}", " (성공)", " (오류)")}
+_HTTP = {"404": {"vi": "không tìm thấy", "fr": "introuvable", "ru": "не найдено", "ja": "見つかりません", "ko": "찾을 수 없음"},
+         "500": {"vi": "lỗi máy chủ", "fr": "erreur du serveur", "ru": "ошибка сервера", "ja": "サーバーエラー", "ko": "서버 오류"},
+         "403": {"vi": "bị cấm", "fr": "interdit", "ru": "запрещено", "ja": "禁止", "ko": "금지됨"}}
+
+
+def _exit_code(lang: str) -> Callable[[Dict[str, str]], str]:
+    fmt, zero, one = _EXIT[lang]
+    return lambda v: fmt.format(n=v["n"]) + {"0": zero, "1": one}.get(v["n"], "")
+
+
+def _http_error(lang: str) -> Callable[[Dict[str, str]], str]:
+    return lambda v: f"HTTP {v['n']} ({_HTTP[v['n']][lang]})"
+
+
+# Same shape as TEMPLATES, only used by the "adversarial" stream (its random draws do not change the other streams).
+ADVERSARIAL: Dict[str, Tuple[str, Dict[str, Callable[[Dict[str, str]], str]]]] = {
+    "selected": ("{n} selected", {
+        "vi": lambda v: f"Đã chọn {v['n']}",
+        "fr": lambda v: f"{v['n']} " + ("fichier sélectionné" if int(v["n"]) < 2 else "fichiers sélectionnés"),
+        "ru": lambda v: f"{ru_plural(int(v['n']), 'Выбран', 'Выбрано', 'Выбрано')} {v['n']} "
+                        f"{ru_plural(int(v['n']), 'файл', 'файла', 'файлов')}",
+        "ja": lambda v: f"{v['n']}個を選択中",
+        "ko": lambda v: f"{v['n']}개 선택됨"}),
+    "found": ("Matches: {n}", {
+        "vi": lambda v: "Không có kết quả nào (0)" if v["n"] == "0" else f"Có {v['n']} kết quả",
+        "fr": lambda v: "Aucun résultat (0)" if v["n"] == "0" else f"Résultats : {v['n']}",
+        "ru": lambda v: "Ничего не найдено (0)" if v["n"] == "0" else f"Совпадений: {v['n']}",
+        "ja": lambda v: "一致なし（0件）" if v["n"] == "0" else f"{v['n']}件一致",
+        "ko": lambda v: "결과 없음 (0)" if v["n"] == "0" else f"결과 {v['n']}개"}),
+    "exit_code": ("Exit code {n}", {lang: _exit_code(lang) for lang in ADV_LANGS}),
+    "delete_file": ("Delete {name}", {
+        "vi": lambda v: f"Xóa {v['name']}",
+        "fr": lambda v: f"Supprimer {v['name']}",
+        "ru": lambda v: f"Удалить {v['name']}",
+        "ja": lambda v: f"{v['name']}を削除",
+        "ko": lambda v: f"{v['name']}{'를' if v['name'].endswith(('.pdf', '.exe')) else '을'} 삭제"}),
+    "http_error": ("HTTP error {n}", {lang: _http_error(lang) for lang in ADV_LANGS}),      # unsolved: any value may matter
+}
 LANG_INDEX = {"vi": 0, "ru": 1, "ja": 2}
 NAMES = ["report.docx", "notes.txt", "main.py", "budget.xlsx", "photo.png", "setup.exe", "readme.md", "data.csv"]
 
@@ -103,7 +148,7 @@ def _regex_of(fmt: str) -> "re.Pattern[str]":
     return re.compile("^" + out + re.escape(fmt[last:]) + "$")
 
 
-_PATTERNS = {k: (_regex_of(fmt), fns) for k, (fmt, fns) in TEMPLATES.items()}
+_PATTERNS = {k: (_regex_of(fmt), fns) for k, (fmt, fns) in {**TEMPLATES, **ADVERSARIAL}.items()}
 
 
 class FakeEngine:
@@ -180,6 +225,17 @@ def make_stream(kind: str, n: int, seed: int) -> List[str]:
     return out
 
 
+def make_adversarial_stream(n: int, seed: int) -> List[str]:
+    rng = random.Random(seed)
+    names = NAMES + ["invoice.pdf", "manual.pdf"]
+    out = []
+    for _ in range(n):
+        key = rng.choice(list(ADVERSARIAL))
+        value = rng.choice(list(_HTTP)) if key == "http_error" else str(rng.choice([0, 1, 2, 3, 5, 11, 12, 21, 22, 25, 101]))
+        out.append(ADVERSARIAL[key][0].format(n=value, name=rng.choice(names)))
+    return out
+
+
 def _percentile(values: Sequence[float], q: float) -> Optional[float]:
     if not values:
         return None
@@ -188,7 +244,7 @@ def _percentile(values: Sequence[float], q: float) -> Optional[float]:
 
 
 def replay(stream: Sequence[str], lang: str) -> Tuple[Dict[str, object], list]:
-    name = LANGS[lang]
+    name = ADV_LANGS.get(lang) or LANGS[lang]
     truth_engine = FakeEngine()
     truth = [truth_engine(t, "auto", lang) for t in stream]
 
@@ -249,6 +305,8 @@ def classify_wrong(source: str, lang: str) -> str:
                 return "number_format"
             if key == "page" and lang == "ja":
                 return "word_order"
+            if key in ADVERSARIAL:
+                return f"adversarial:{key}"
             if key in ("files", "saved", "ago") and lang == "ru":
                 return "plural_category"
             return f"other:{key}"
@@ -259,11 +317,12 @@ def execute(seed: int, quick: bool, out_dir: Optional[Path] = None, stream_path:
     n = 300 if quick else 2000
     rows, taxonomy, examples, fam_rows = [], {}, [], []
     streams = {kind: make_stream(kind, n, seed) for kind in ("static", "templated", "mixed")}
+    streams["adversarial"] = make_adversarial_stream(n, seed)
     if stream_path is not None:
         lines = [ln.strip() for ln in Path(stream_path).read_text(encoding="utf-8").splitlines() if ln.strip()]
         streams = {"owner_stream": lines}
     for kind, stream in streams.items():
-        for lang in LANGS:
+        for lang in (ADV_LANGS if kind == "adversarial" else LANGS):
             row, wrong = replay(stream, lang)
             for family, c in sorted(row.pop("families").items()):
                 fam_rows.append({"stream": kind, "lang": lang, "family": family, **c,
@@ -279,7 +338,8 @@ def execute(seed: int, quick: bool, out_dir: Optional[Path] = None, stream_path:
     meta.update({"seed": seed, "quick": quick, "lines_per_stream": n})
     payload = {
         "limits": ("The fake engine implements rules written by the experimenter; this measures the memory's mechanism under "
-                   "those rules, not any real engine. Streams are generated (Zipf-weighted templates), not captured from use."),
+                   "those rules, not any real engine. Streams are generated (Zipf-weighted templates), not captured from use. The adversarial stream was written "
+                   "together with the fix it checks; its http_error family is a known unsolved case."),
         "wrong_reuse_taxonomy": dict(sorted(taxonomy.items())), "wrong_reuse_examples": examples,
     }
     return write_result("x2_translation_memory", meta, payload, {"replay": rows, "by_family": fam_rows}, "", out_dir)

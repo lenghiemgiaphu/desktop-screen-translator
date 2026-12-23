@@ -277,6 +277,14 @@ class X1ClusterAwareTests(unittest.TestCase):
 
 
 class X2Tests(unittest.TestCase):
+    def test_adversarial_stream_is_wrong_only_in_the_family_declared_unsolved(self):
+        stream = x2_tm.make_adversarial_stream(400, 11)
+        self.assertEqual(stream, x2_tm.make_adversarial_stream(400, 11))
+        for lang in x2_tm.ADV_LANGS:
+            row, wrong = x2_tm.replay(stream, lang)
+            self.assertEqual({x2_tm.classify_wrong(w[0], lang) for w in wrong}, {"adversarial:http_error"}, lang)
+            self.assertLess(row["calls_cache_plus_tm"], row["calls_cache_only"], lang)            # and it still saves calls
+
     def test_fake_engine_rules(self):
         t = x2_tm.FakeEngine.translate
         self.assertEqual(t("3 files changed", "vi"), "3 tệp đã thay đổi")

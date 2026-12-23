@@ -13,7 +13,7 @@ Reply to the owner in Vietnamese; code, comments, commits and repo docs stay in 
    - Fix hypotheses and refutation criteria before a run; log changes in the Amendments table of `docs/research/QUESTIONS.md`.
    - Report negative results. Say NOT RUN / UNVERIFIED when that is the truth. Never tune on a frozen test split.
 3. **AI disclosure.** Record substantial AI work in `docs/AI_ASSISTANCE.md`. The owner's own entries are written by the owner.
-   For parts the owner marks as "mine", review and ask questions; do not write the solution.
+   The owner studies the code after the final release: until then implement every part, unless the owner marks one as "mine".
 
 ## Architecture
 - `main.py` AppController (tray, hotkeys, capture) -> `ui/app_extras.py` (engines, packs, profiles, timers).
