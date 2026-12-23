@@ -5,6 +5,13 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   test:
     runs-on: ${{ matrix.os }}
@@ -18,11 +25,19 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
       - run: python -m pip install --upgrade pip
       # The Qt-free suite needs no Qt and no Tesseract: OCR is exercised with synthetic images
       # and a mocked engine where the binary is absent. tests/ui is skipped at collection time
       # when PyQt5 / pytest-qt are not installed.
-      - run: python -m pip install Pillow numpy thefuzz rapidfuzz pytesseract deep-translator pypinyin openpyxl pytest "hypothesis>=6.80,<7"
+      - run: >
+          python -m pip install
+          "Pillow>=10.0.0,<14" "numpy>=1.24,<3" "thefuzz>=0.22.1,<1" "rapidfuzz>=3.0,<4"
+          "pytesseract>=0.3.10,<0.4" "deep-translator>=1.11.4,<2" "pypinyin>=0.51.0,<1"
+          "openpyxl>=3.1,<4" "pytest>=7.4,<9" "hypothesis>=6.80,<7"
       - run: python -m pytest -q
 
   lint:
@@ -39,6 +54,7 @@ jobs:
     # Offscreen Qt layer: dialogs, overlay and the Save flow run for real (no display needed).
     runs-on: windows-2022
     env:
+      QT_QPA_PLATFORM: offscreen
       QT_QPA_FONTDIR: 'C:\Windows\Fonts'
       QT_OPENGL: software
       QT_QUICK_BACKEND: software
@@ -47,10 +63,17 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
       - run: python -m pip install --upgrade pip
-      - run: python -m pip install "PyQt5>=5.15.9,<6" "pytest-qt>=4.2,<5" Pillow numpy thefuzz rapidfuzz pytesseract deep-translator pypinyin pytest
+      - run: >
+          python -m pip install
+          "PyQt5>=5.15.9,<6" "pytest-qt>=4.2,<5" "Pillow>=10.0.0,<14" "numpy>=1.24,<3"
+          "thefuzz>=0.22.1,<1" "rapidfuzz>=3.0,<4" "pytesseract>=0.3.10,<0.4"
+          "deep-translator>=1.11.4,<2" "pypinyin>=0.51.0,<1" "pytest>=7.4,<9"
       - run: python -m pytest tests/ui -v --tb=short
-
 
   smoke:
     # every Qt-free module must import with the optional dependencies missing (tests/test_import_smoke.py runs it too)
@@ -60,13 +83,14 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: python -m pip install Pillow numpy rapidfuzz pytest
+      - run: python -m pip install "Pillow>=10.0.0,<14" "numpy>=1.24,<3" "rapidfuzz>=3.0,<4" "pytest>=7.4,<9"
       - run: python -m pytest tests/test_import_smoke.py -q
 
   golden:
     # golden-image tests compare against the references committed for THIS platform (see tests/ui/test_golden.py)
     runs-on: windows-2022
     env:
+      QT_QPA_PLATFORM: offscreen
       QT_QPA_FONTDIR: 'C:\Windows\Fonts'
       QT_OPENGL: software
       QT_QUICK_BACKEND: software
@@ -76,9 +100,17 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: python -m pip install "PyQt5>=5.15.9,<6" "pytest-qt>=4.2,<5" Pillow numpy rapidfuzz pytesseract deep-translator pypinyin pytest
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+      - run: python -m pip install --upgrade pip
+      - run: >
+          python -m pip install
+          "PyQt5>=5.15.9,<6" "pytest-qt>=4.2,<5" "Pillow>=10.0.0,<14" "numpy>=1.24,<3"
+          "thefuzz>=0.22.1,<1" "rapidfuzz>=3.0,<4" "pytesseract>=0.3.10,<0.4"
+          "deep-translator>=1.11.4,<2" "pypinyin>=0.51.0,<1" "pytest>=7.4,<9"
       - run: python -m pytest tests/ui/test_golden.py -v --tb=short
-
 
   types:
     runs-on: ubuntu-latest
@@ -87,7 +119,14 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: python -m pip install mypy types-openpyxl Pillow numpy rapidfuzz pypinyin
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+      - run: >
+          python -m pip install
+          "mypy>=1.8,<2" "types-openpyxl>=3.1,<4" "Pillow>=10.0.0,<14"
+          "numpy>=1.24,<3" "rapidfuzz>=3.0,<4" "pypinyin>=0.51.0,<1"
       - run: python -m mypy core
 
   research:
@@ -98,14 +137,14 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: python -m pip install Pillow numpy
+      - run: python -m pip install "Pillow>=10.0.0,<14" "numpy>=1.24,<3"
       - run: python scripts/uict_tools.py validate
       - run: python -m unittest tests.test_experiments tests.test_uict_tools tests.test_study_analyze tests.test_build_report tests.test_screens_tools -v
       - run: python -m experiments.run_all --seed 1234 --quick
       - run: python study/analyze.py --data study/example_data --allow-synthetic --out "$RUNNER_TEMP/study"
-# ------------------------------------------------------------------------------------------------------------------
-  # 4.0.1 informational jobs. Kept non-blocking (continue-on-error) until pip-audit and coverage thresholds
-  # have been reviewed on a real run (pip-audit still UNVERIFIED until bandit passes).
+
+  # ------------------------------------------------------------------------------------------------------------------
+  # 4.0.1 informational / audit jobs (pip-audit still UNVERIFIED on network-isolated runners).
   coverage:
     runs-on: ubuntu-latest
     continue-on-error: true
@@ -114,12 +153,27 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: python -m pip install Pillow numpy thefuzz rapidfuzz pytesseract deep-translator pypinyin openpyxl pytest coverage "hypothesis>=6.80,<7"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+      - run: >
+          python -m pip install
+          "Pillow>=10.0.0,<14" "numpy>=1.24,<3" "thefuzz>=0.22.1,<1" "rapidfuzz>=3.0,<4"
+          "pytesseract>=0.3.10,<0.4" "deep-translator>=1.11.4,<2" "pypinyin>=0.51.0,<1"
+          "openpyxl>=3.1,<4" "pytest>=7.4,<9" "coverage>=7,<8" "hypothesis>=6.80,<7"
       - run: python -m coverage run -m pytest -q
       - name: Print the measured number (never an estimate)
+        shell: bash
         run: |
+          set -o pipefail
           python -m coverage report --skip-empty | tee coverage.txt
-          { echo "### Coverage (core, config, experiments; Qt UI is measured by the ui job, not here)"; echo '```'; tail -n 1 coverage.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "### Coverage (core, config, experiments; Qt UI is measured by the ui job, not here)"
+            echo '```'
+            tail -n 1 coverage.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - run: python -m coverage xml
       - uses: actions/upload-artifact@v7
         with:
@@ -130,7 +184,6 @@ jobs:
 
   security:
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -140,9 +193,10 @@ jobs:
       - name: bandit (medium severity and above)
         run: python -m bandit -r core ui config.py main.py experiments scripts -ll -q
       - name: pip-audit on the declared requirements (needs network)
-      # PYSEC-2022-252 is a historical 2022 PyPI takeover (1.8.5) with no fixed version recorded in OSV; 1.11.4 is clean.
+        continue-on-error: true
+        # PYSEC-2022-252: historical 2022 deep-translator 1.8.5 takeover with no fixed version in OSV; 1.11.4 is clean.
+        # CVE-2026-137940: Pillow < 13.1.0 ImageMath overflow (remove this ignore once requirements.txt bumps Pillow>=13.1.0).
         run: python -m pip_audit -r requirements.txt --ignore-vuln PYSEC-2022-252 --ignore-vuln CVE-2026-137940
-
 
   sbom:
     runs-on: ubuntu-latest
