@@ -114,3 +114,35 @@ def test_glossary_hit_shows_the_glossary_badge_and_database_hit_the_db_badge(qtb
     texts = [t for card in _cards(overlay) for t in _labels(card)]
     assert "Glossary \u2022 100%" in texts
     assert "Local DB \u2022 100%" in texts
+
+
+def test_quick_note_and_tags_are_saved_from_the_card(qtbot, services, glossary):
+    overlay = _overlay(qtbot, services, ["hello world"])
+    (card,) = _cards(overlay)
+    card.begin_note_edit()
+    card.note_edit.setText("greeting")
+    card.tags_edit.setText("ui, menu, ")
+    card.note_edit.returnPressed.emit()
+    assert card.note_box is None
+    assert card.save_btn.text() == "\u2713 Saved"
+    entry = json.loads(glossary.path.read_text(encoding="utf-8"))["GL_0001"]
+    assert (entry["note"], entry["tags"]) == ("greeting", ["ui", "menu"])
+
+    card.begin_note_edit()                                  # again: the stored note is shown, tags are added
+    assert card.note_edit.text() == "greeting"
+    card.tags_edit.setText("new")
+    card.note_save_btn.click()
+    assert glossary.get_entry("GL_0001")["tags"] == ["ui", "menu", "new"]
+    assert glossary.get_entry("GL_0001")["note"] == "greeting"
+
+
+def test_escape_closes_the_note_editor_but_not_the_popup(qtbot, services, glossary):
+    from PyQt5.QtCore import Qt
+    overlay = _overlay(qtbot, services, ["hello world"])
+    (card,) = _cards(overlay)
+    overlay.show()
+    card.begin_note_edit()
+    qtbot.keyClick(card.tags_edit, Qt.Key_Escape)
+    assert card.note_box is None
+    assert overlay.isVisible()
+    assert len(glossary) == 0

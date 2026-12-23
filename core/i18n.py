@@ -572,6 +572,11 @@ VI.update({
 })
 
 
+# ---- quick note and tags in the popup
+EN.update({"ov.note_placeholder": "Note (optional)…", "ov.tags_placeholder": "Tags, comma-separated…"})
+VI.update({"ov.note_placeholder": "Ghi chú (tùy chọn)…", "ov.tags_placeholder": "Thẻ, cách nhau bằng dấu phẩy…"})
+
+
 CATALOGS = {"en": EN, "vi": VI}
 _PLACEHOLDER = re.compile(r"\{(\w+)\}")
 

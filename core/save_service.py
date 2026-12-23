@@ -83,6 +83,17 @@ def is_saved(glossary: Glossary, result: TranslationResult, target_code: str, do
     return glossary.contains(pair.source_lang, pair.source_text, target_code, context)
 
 
+def saved_note(glossary: Glossary, result: TranslationResult, target_code: str,
+               domain: Optional[str]) -> str:
+    """The note already stored for ``result`` ("" when there is none)."""
+    pair = prepare_pair(result, target_code)
+    if isinstance(pair, str):
+        return ""
+    entry = glossary.find_entry(pair.source_lang, pair.source_text, target_code, context_for(domain))
+    note = entry.get("note", "") if entry else ""
+    return note if isinstance(note, str) else ""
+
+
 def pending_count(glossary: Glossary, results: Iterable[TranslationResult], target_code: str,
                   domain: Optional[str]) -> int:
     """Number of results that Save would still store (savable and not in the Glossary yet)."""
@@ -96,8 +107,12 @@ def pending_count(glossary: Glossary, results: Iterable[TranslationResult], targ
 
 
 def save_results(glossary: Glossary, results: Sequence[TranslationResult], target_code: str,
-                 domain: Optional[str], app: str = "") -> SaveReport:
-    """Store every successful result with one file write. Idempotent (re-saving reports ``skipped``)."""
+                 domain: Optional[str], app: str = "", *, note: str = "",
+                 tags: Optional[Sequence[str]] = None) -> SaveReport:
+    """Store every successful result with one file write. Idempotent (re-saving reports ``skipped``).
+
+    ``note`` / ``tags`` are attached to every stored result (see :meth:`Glossary.save_translation`).
+    """
     report = SaveReport()
     rows: List[tuple] = []
     context = context_for(domain)
@@ -110,7 +125,7 @@ def save_results(glossary: Glossary, results: Sequence[TranslationResult], targe
             report.reasons.append(f"{(result.source_text or '?')[:40]}: {pair}")
             continue
         rows.append((pair.source_text, pair.source_lang, target_code, pair.translated, context,
-                     pair.pinyin, app, "scan"))
+                     pair.pinyin, app, "scan") + ((note, tags) if note or tags else ()))
     if not rows:
         return report
     try:

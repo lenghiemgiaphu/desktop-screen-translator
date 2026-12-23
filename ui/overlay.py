@@ -19,7 +19,7 @@ from core.languages import LANG_MAP, find_language, lang_codes
 from core.pronunciation import guess_tts_lang, pinyin_for_pair
 from core import exporter
 from core.rescan import CHANGED_HINT, MODE_LIVE, MODE_NEW_AREA, MODE_SMART, MODE_SNAPSHOT, plan_smart
-from core.save_service import SaveReport, is_saved, pending_count, save_results
+from core.save_service import SaveReport, is_saved, pending_count, save_results, saved_note
 from core.selection import place_near_cursor
 from core.text_utils import reading_side
 from core.translator import USER_ENGINE, ErrorKind, Source, TranslationResult
@@ -59,6 +59,7 @@ class ResultCard(QWidget):
     3. divider, then the translation (+ Pinyin when the translation is Chinese) and ``Copy``
     """
     save_requested = pyqtSignal(object)      # emits the TranslationResult to store
+    save_with_meta_requested = pyqtSignal(object, str, list)   # (result, note, tags) from the inline editor
     speak_requested = pyqtSignal(str, str, str)   # text, voice language, "source" | "target"
     retry_requested = pyqtSignal()                # an error card asks to re-translate the failed lines
     clicked = pyqtSignal(object, object)          # (card, keyboard modifiers): multi-select of cards
@@ -87,6 +88,12 @@ class ResultCard(QWidget):
         self.save_btn: Optional[QPushButton] = None
         self.retry_btn: Optional[QPushButton] = None
         self.pinyin_label: Optional[QLabel] = None
+        self.note_box: Optional[QWidget] = None          # inline note / tags editor (begin_note_edit)
+        self.note_edit: Optional[QLineEdit] = None
+        self.tags_edit: Optional[QLineEdit] = None
+        self.note_save_btn: Optional[QPushButton] = None
+        self.note_lookup: Optional[Callable[[], str]] = None   # the note already stored for this card
+        self._note_shown = ""
         self.setObjectName("ResultCard")
         self.setAttribute(Qt.WA_StyledBackground, True)
         self.setStyleSheet(card_qss(theme))
@@ -164,6 +171,7 @@ class ResultCard(QWidget):
             menu.addSeparator()
             menu.addAction(tr("card.edit_translation"), lambda: self.edit_translation_requested.emit(self))
             menu.addAction(tr("card.edit_source"), lambda: self.edit_source_requested.emit(self))
+            menu.addAction(tr("popup.add_note"), self.begin_note_edit)
         btn.clicked.connect(lambda: menu.exec_(btn.mapToGlobal(btn.rect().bottomLeft())))
         return btn
 
@@ -171,6 +179,7 @@ class ResultCard(QWidget):
     def begin_edit(self, initial: str, accept: Callable[[str], None]) -> None:
         """A one-line editor at the bottom of the card: Enter accepts, Esc (or clicking away) cancels."""
         self.end_edit()
+        self.end_note_edit()
         edit = QLineEdit(initial, self)
         edit.setObjectName("InlineEdit")
         edit.setAccessibleName(tr("card.edit_translation"))
@@ -195,6 +204,67 @@ class ResultCard(QWidget):
             edit.removeEventFilter(self)
             edit.hide()
             edit.deleteLater()
+
+    # ------------------------------------------------------------ quick note and tags
+    def begin_note_edit(self) -> None:
+        """Note + tags row at the bottom of the card: Enter or Save stores, Esc cancels."""
+        self.end_edit()
+        self.end_note_edit()
+        box = QWidget(self)
+        row = QHBoxLayout(box)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(6)
+        self.note_edit, self.tags_edit = QLineEdit(box), QLineEdit(box)
+        for edit, placeholder, name in ((self.note_edit, "ov.note_placeholder", "gl.note"),
+                                        (self.tags_edit, "ov.tags_placeholder", "td.add_tags")):
+            edit.setObjectName("InlineEdit")
+            edit.setPlaceholderText(tr(placeholder))
+            edit.setAccessibleName(tr(name))
+            edit.returnPressed.connect(self._submit_note)
+        self.note_edit.setText(self.note_lookup() if self.note_lookup else "")
+        self._note_shown = self.note_edit.text()
+        self.note_save_btn = QPushButton(tr("popup.save"), box)
+        self.note_save_btn.setObjectName("SaveBtn")
+        self.note_save_btn.setCursor(Qt.PointingHandCursor)
+        self.note_save_btn.clicked.connect(lambda _checked=False: self._submit_note())
+        row.addWidget(self.note_edit, stretch=3)
+        row.addWidget(self.tags_edit, stretch=2)
+        row.addWidget(self.note_save_btn)
+        for widget in (self.note_edit, self.tags_edit, self.note_save_btn):
+            widget.installEventFilter(self)
+        self.note_box = box
+        self.layout().addWidget(box)
+        self.note_edit.setFocus()
+        QTimer.singleShot(0, self._reveal_note_editor)
+
+    def _reveal_note_editor(self) -> None:
+        """Scroll the result list so a short popup does not hide the new editor."""
+        if self.note_box is None:
+            return
+        parent = self.parentWidget()
+        while parent is not None and not isinstance(parent, QScrollArea):
+            parent = parent.parentWidget()
+        if parent is not None:
+            parent.ensureWidgetVisible(self.note_box)
+
+    def _submit_note(self) -> None:
+        if self.note_box is None:
+            return
+        shown = self.note_edit.text()
+        note = "" if shown == self._note_shown else shown.strip()     # an untouched note is not rewritten
+        tags = [t.strip() for t in self.tags_edit.text().split(",") if t.strip()]
+        self.end_note_edit()
+        self.save_with_meta_requested.emit(self.result, note, tags)
+
+    def end_note_edit(self) -> None:
+        box = self.note_box
+        if box is None:
+            return
+        for widget in (self.note_edit, self.tags_edit, self.note_save_btn):
+            widget.removeEventFilter(self)
+        self.note_box = self.note_edit = self.tags_edit = self.note_save_btn = None
+        box.hide()
+        box.deleteLater()
 
     def mark_autocorrected(self, original: str) -> None:
         """Small marker under the card: "auto-corrected" + Undo (the stored OCR fix is removed)."""
@@ -246,6 +316,10 @@ class ResultCard(QWidget):
         from PyQt5.QtCore import QEvent
         if obj is getattr(self, "_editor", None) and event.type() == QEvent.KeyPress and event.key() == Qt.Key_Escape:
             self.end_edit()                 # Esc cancels the edit and must not close the popup
+            return True
+        if self.note_box is not None and obj in (self.note_edit, self.tags_edit, self.note_save_btn) \
+                and event.type() == QEvent.KeyPress and event.key() == Qt.Key_Escape:
+            self.end_note_edit()
             return True
         if self.hover_actions and event.type() == QEvent.FocusIn:
             self._set_actions_idle(False)
@@ -940,11 +1014,12 @@ class MultiLineOverlay(PinnableWindow, QWidget):
     def _target_code(self) -> str:
         return lang_codes(self.target_lang)["db"]
 
-    def _save_results(self, results: List[TranslationResult]) -> SaveReport:
+    def _save_results(self, results: List[TranslationResult], *, note: str = "",
+                      tags: Optional[List[str]] = None) -> SaveReport:
         """The ONE save path (toolbar Save and per-card + Save). One telemetry event per call."""
         context = self.effective_context()
         report = save_results(self.services.glossary, results, self._target_code(), context.domain,
-                              app=getattr(context, "process_name", "") or "")
+                              app=getattr(context, "process_name", "") or "", note=note, tags=tags)
         if report.saved:
             self._emit_feature("save_to_glossary", detail=context.domain)
         return report
@@ -1004,6 +1079,22 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         else:
             card.mark_save_failed(report.tooltip or report.label)
         self.update_save_state()
+
+    def save_to_glossary_with_meta(self, result: TranslationResult, note: str, tags: List[str],
+                                   card: "ResultCard") -> None:
+        """Save from the card's note / tags editor (also annotates an entry that is already saved)."""
+        report = self._save_results([result], note=note, tags=tags)
+        if report.saved:
+            card.mark_saved()
+        elif report.skipped:
+            card.mark_saved("\u2713 Already saved")
+        else:
+            card.mark_save_failed(report.tooltip or report.label)
+        self.update_save_state()
+        self.show_status(report.label, error=bool(report.failed))
+
+    def _saved_note(self, result: TranslationResult) -> str:
+        return saved_note(self.services.glossary, result, self._target_code(), self.effective_context().domain)
 
     # ------------------------------------------------------- selection of cards
     def selected_cards(self) -> List["ResultCard"]:
@@ -1079,7 +1170,8 @@ class MultiLineOverlay(PinnableWindow, QWidget):
             self._autohide.stop()
 
     def _autohide_fire(self) -> None:
-        if not self.pinned and not self.underMouse() and not self.isActiveWindow():
+        typing = any(card.note_box is not None for card in self._cards())   # never discard a half-typed note
+        if not typing and not self.pinned and not self.underMouse() and not self.isActiveWindow():
             self.close()
         else:
             self._arm_autohide()
@@ -1472,6 +1564,9 @@ class MultiLineOverlay(PinnableWindow, QWidget):
                                                  self.effective_context().domain),
                     compact=self.compact, hover_actions=bool(self.services.config.get("hover_actions")))
                 card.save_requested.connect(lambda res, c=card: self.save_to_glossary(res, c))
+                card.save_with_meta_requested.connect(
+                    lambda res, note, tags, c=card: self.save_to_glossary_with_meta(res, note, tags, c))
+                card.note_lookup = lambda res=result: self._saved_note(res)
                 card.clicked.connect(self.on_card_clicked)
                 card.retry_requested.connect(self.retry_failed)
                 card.speak_requested.connect(self.on_speak)

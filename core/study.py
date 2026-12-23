@@ -81,7 +81,9 @@ def face_for(info: Dict[str, str], mode: str) -> CardFace:
         reading = pin
         if not reading and (has_kana(side) or has_hangul(side)):
             reading = pinyin_for_pair(side, "")          # entries saved before Japanese / Korean readings existed
-        return CardFace(side, reading or "", speak_text=side, speak_lang=guess_tts_lang(side), hint=other)
+        lang = guess_tts_lang(side)
+        lang = "zh" if lang == "zh-CN" else lang                     # Chinese keeps its established code
+        return CardFace(side, reading or "", speak_text=side, speak_lang=lang, hint=other)
     return CardFace(term, tr, hint=pin if has_cjk_reading_script(tr) else "")
 
 

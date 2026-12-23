@@ -88,6 +88,18 @@ def entry_tag_list(entry) -> list:
     return raw if isinstance(raw, list) else []
 
 
+def normalize_tags(tags: Union[str, Sequence[str], None]) -> List[str]:
+    """Clean tag list: stripped, non-empty, no case-insensitive repeats. A string is split on ``,`` / ``;``."""
+    if isinstance(tags, str):
+        tags = tags.replace(";", ",").split(",")
+    seen: Dict[str, str] = {}
+    for tag in tags or ():
+        text = str(tag).strip()
+        if text:
+            seen.setdefault(text.casefold(), text)
+    return list(seen.values())
+
+
 def entry_pinyin(entry) -> str:
     value = entry.get("pinyin", "") if isinstance(entry, dict) else ""
     return value if isinstance(value, str) else ""
@@ -238,7 +250,7 @@ class SaveOutcome(NamedTuple):
     """Result of :meth:`Glossary.save_translation` (unpacks like ``(entry_id, action)``).
 
     ``action`` is ``"added"`` (new entry), ``"updated"`` (an existing entry gained a target
-    language), ``"overwritten"`` (an existing translation was replaced) or ``"skipped"``
+    language, a new note or new tags), ``"overwritten"`` (an existing translation was replaced) or ``"skipped"``
     (it was already stored and was kept).
     """
     entry_id: str
@@ -641,6 +653,16 @@ class Glossary:
             found = self._find(norm, (source_lang, target_lang), parse_contexts(context))
             return bool(found and target_lang in entry_languages(found[1]))
 
+    def find_entry(self, source_lang: str, text: str, target_lang: str,
+                   context=GLOBAL_CONTEXT) -> Optional[dict]:
+        """A copy of the entry a Save of this translation would merge into, or ``None``."""
+        norm = normalize_for_match(text or "")
+        if not norm:
+            return None
+        with self._lock:
+            found = self._find(norm, (source_lang, target_lang), parse_contexts(context))
+            return dict(found[1]) if found else None
+
     def touch(self, entry_ids: Union[str, Iterable[str]]) -> int:
         """Count a use of one or several entries (glossary store only). Returns how many.
 
@@ -768,7 +790,8 @@ class Glossary:
     def save_translation(self, source_text: str, source_lang: str, target_lang: str,
                          translated: str, context: Union[str, List[str]] = GLOBAL_CONTEXT,
                          pinyin: str = "", *, overwrite: bool = False, app: str = "",
-                         origin: str = "scan") -> SaveOutcome:
+                         origin: str = "scan", note: str = "",
+                         tags: Union[str, Sequence[str], None] = None) -> SaveOutcome:
         """Store one translation and say what happened (:class:`SaveOutcome`).
 
         Entries are matched on the source text (in the source *or* target language, so the
@@ -777,19 +800,22 @@ class Glossary:
         existing translation; otherwise it is kept (``"skipped"``). Saving the same thing
         twice is idempotent and does not touch the file the second time.
 
+        A non-empty ``note`` replaces the stored one; ``tags`` are added to the existing ones. An empty
+        value never removes anything.
+
         Raises ``ValueError`` for empty text, identical languages or text that is only a
         shortcut. Raises ``OSError`` when the file cannot be written (the in-memory store is
         then left unchanged).
         """
         return self._transaction(lambda: self._merge_locked(
             source_text, source_lang, target_lang, translated, context, pinyin,
-            overwrite, app, origin))
+            overwrite, app, origin, note=note, tags=tags))
 
     def save_many(self, rows: Iterable[tuple]) -> List[Union[SaveOutcome, ValueError]]:
         """Save several translations with ONE file write.
 
         ``rows`` are ``(source_text, source_lang, target_lang, translated, context, pinyin, app,
-        origin)`` tuples (missing trailing items default). Returns one :class:`SaveOutcome` per
+        origin, note, tags)`` tuples (missing trailing items default). Returns one :class:`SaveOutcome` per
         row, or the ``ValueError`` that made that row invalid (it does not stop the others).
         An ``OSError`` rolls the whole batch back and is raised.
         """
@@ -803,9 +829,12 @@ class Glossary:
                 pinyin = row[5] if len(row) > 5 else ""
                 app = row[6] if len(row) > 6 else ""
                 origin = row[7] if len(row) > 7 else "scan"
+                note = row[8] if len(row) > 8 else ""
+                tags = row[9] if len(row) > 9 else None
                 try:
                     outcomes.append(self._merge_locked(source_text, source_lang, target_lang, translated,
-                                                       context, pinyin, False, app, origin))
+                                                       context, pinyin, False, app, origin,
+                                                       note=note, tags=tags))
                 except ValueError as exc:
                     outcomes.append(exc)
         if prepared:
@@ -878,7 +907,7 @@ class Glossary:
         return None
 
     def _merge_locked(self, source_text, source_lang, target_lang, translated, context, pinyin,
-                      overwrite, app, origin) -> SaveOutcome:
+                      overwrite, app, origin, *, note="", tags=None) -> SaveOutcome:
         """Mutate ``_raw`` (no save). Runs inside :meth:`_transaction`, i.e. under the lock."""
         source_text, translated = (source_text or "").strip(), (translated or "").strip()
         if not source_text or not translated:
@@ -890,6 +919,8 @@ class Glossary:
             raise ValueError("source text has nothing to translate")
         stored_context = context_value(context)
         pinyin = (pinyin or "").strip()
+        note = note.strip() if isinstance(note, str) else ""
+        tags = normalize_tags(tags)
         is_user_store = self.kind == KIND_GLOSSARY
 
         found = self._find(norm, (source_lang, target_lang), parse_contexts(stored_context))
@@ -909,6 +940,21 @@ class Glossary:
             if pinyin and not entry_pinyin(entry):
                 entry["pinyin"] = pinyin
                 changed = True
+            annotated = False
+            if note and note != str(entry.get("note", "") or "").strip():
+                entry["note"] = note
+                annotated = True
+            if tags:
+                current = entry_tag_list(entry)
+                known = {str(t).casefold() for t in current}
+                added = [t for t in tags if t.casefold() not in known]
+                if added:
+                    entry["tags"] = current + added
+                    annotated = True
+            if annotated:
+                changed = True
+                if action == "skipped":
+                    action = "updated"
             if changed:
                 if is_user_store:
                     entry["updated"] = _now()
@@ -926,6 +972,10 @@ class Glossary:
             if app:
                 new_entry["app"] = app
             new_entry.update({"uses": 1, "note": "", "starred": False})
+        if note:
+            new_entry["note"] = note
+        if tags:
+            new_entry["tags"] = tags
         entry_id = self._next_id()
         self._raw[entry_id] = new_entry
         self._changed = True

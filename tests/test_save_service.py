@@ -10,7 +10,7 @@ from core.exporter import (export_glossary_csv, export_scan_json, glossary_pairs
                            rows_to_tsv, scan_file_name, scan_records, scan_rows)
 from core.glossary import KIND_GLOSSARY, Glossary
 from core.langguess import UNDETERMINED, detect_source_lang, guess_latin, script_guess
-from core.save_service import context_for, is_saved, pending_count, prepare_pair, save_results
+from core.save_service import context_for, is_saved, pending_count, prepare_pair, save_results, saved_note
 from core.text_utils import clean_for_glossary
 from core.translator import Source, TranslationResult
 
@@ -254,6 +254,58 @@ class ListenerTests(unittest.TestCase):
         g.delete_entry("GL_0001")
         g.restore(snap)
         self.assertEqual(g.lookup("Open file", "vi").translated, "Mở tệp")
+
+
+class NoteAndTagTests(unittest.TestCase):
+    def setUp(self):
+        self.g = Glossary(data={}, kind=KIND_GLOSSARY)
+        self.results = [TranslationResult("Open file", "Mở tệp", Source.GOOGLE)]
+
+    def save(self, **meta):
+        report = save_results(self.g, self.results, "vi", "browser", app="chrome.exe", **meta)
+        return (report.added, report.updated, report.skipped, report.failed)
+
+    def entry(self):
+        return self.g.get_entry("GL_0001")
+
+    def test_new_entry_stores_note_and_tags(self):
+        self.assertEqual(self.save(note="  File menu ", tags=["ui", " menu ", "", "UI"]), (1, 0, 0, 0))
+        self.assertEqual((self.entry()["note"], self.entry()["tags"]), ("File menu", ["ui", "menu"]))
+
+    def test_plain_save_adds_no_tags(self):
+        self.save()
+        self.assertEqual(self.entry()["note"], "")
+        self.assertNotIn("tags", self.entry())
+
+    def test_saved_entry_gets_note_and_merged_tags(self):
+        self.save(tags=["ui"])
+        self.assertEqual(self.save(note="shortcut", tags=["UI", "menu"]), (0, 1, 0, 0))
+        self.assertEqual((self.entry()["note"], self.entry()["tags"]), ("shortcut", ["ui", "menu"]))
+        self.assertEqual(len(self.g), 1)
+
+    def test_nothing_new_is_skipped_and_empty_values_remove_nothing(self):
+        self.save(note="keep", tags=["ui"])
+        self.assertEqual(self.save(note="keep", tags=["Ui"]), (0, 0, 1, 0))
+        self.assertEqual(self.save(note="", tags=[]), (0, 0, 1, 0))
+        self.assertEqual((self.entry()["note"], self.entry()["tags"]), ("keep", ["ui"]))
+
+    def test_save_many_accepts_eight_and_ten_item_rows(self):
+        self.g.save_many([("Open", "en", "vi", "Mở", "global", "", "", "scan"),
+                          ("Close", "en", "vi", "Đóng", "global", "", "", "scan", "n", "a, b;c")])
+        self.assertNotIn("tags", self.g.get_entry("GL_0001"))
+        self.assertEqual(self.g.get_entry("GL_0002")["tags"], ["a", "b", "c"])
+
+    def test_saved_note_reads_the_entry_of_the_same_context(self):
+        self.save(note="browser note")
+        self.assertEqual(saved_note(self.g, self.results[0], "vi", "browser"), "browser note")
+        self.assertEqual(saved_note(self.g, self.results[0], "vi", "ide"), "")
+
+    def test_a_failed_write_leaves_the_entry_unchanged(self):
+        from unittest import mock
+        self.save(note="old", tags=["a"])
+        with mock.patch.object(Glossary, "save", side_effect=OSError("disk full")):
+            self.assertEqual(self.save(note="new", tags=["b"]), (0, 0, 0, 1))
+        self.assertEqual((self.entry()["note"], self.entry()["tags"]), ("old", ["a"]))
 
 
 if __name__ == "__main__":

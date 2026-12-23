@@ -22,7 +22,7 @@ Notes
 """
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_data_files, collect_submodules
+from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, collect_submodules
 
 ROOT = Path(SPECPATH)
 
@@ -31,12 +31,19 @@ ROOT = Path(SPECPATH)
 pypinyin_modules = collect_submodules("pypinyin")
 pypinyin_data = collect_data_files("pypinyin")
 
+# Optional extras that PyInstaller cannot see on its own. Each call returns [] when the package is not installed.
+# winrt-* is loaded through importlib (Windows OCR, OneCore speech).
+winrt_modules = collect_submodules("winrt")
+winrt_binaries = collect_dynamic_libs("winrt")
+# pykakasi dictionaries (Japanese readings). pykakasi is GPL-3.0: install it here only if the release may ship it.
+pykakasi_data = collect_data_files("pykakasi")
+
 datas = [
     # Seed glossary -> _MEIPASS/database.json (resolved via config.BASE_DIR).
     (str(ROOT / "database.json"), "."),
     # v3.1 starter domain packs (imported by hand from the Domain Packs window).
     (str(ROOT / "starter_packs"), "starter_packs"),
-] + pypinyin_data
+] + pypinyin_data + pykakasi_data
 vendored_tesseract = ROOT / "vendor" / "tesseract"
 if vendored_tesseract.is_dir():
     datas.append((str(vendored_tesseract), "tesseract"))
@@ -44,7 +51,7 @@ if vendored_tesseract.is_dir():
 a = Analysis(
     [str(ROOT / "main.py")],
     pathex=[str(ROOT)],
-    binaries=[],
+    binaries=winrt_binaries,
     datas=datas,
     hiddenimports=[
         # PyQt5 (Qt plugins are auto-detected; list the modules we import).
@@ -154,7 +161,7 @@ a = Analysis(
         "ui.styles",
         "ui.tts",
         "ui.workers",
-    ] + pypinyin_modules,
+    ] + pypinyin_modules + winrt_modules,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
