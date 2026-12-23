@@ -4,6 +4,12 @@ Prepared by an AI assistant with: Python 3.12.3, Linux sandbox, **no network, no
 pypinyin / coverage / bandit**; openpyxl and Pillow were present. All counts below come from `python -m unittest discover -s tests -t .` (stdlib), not from pytest.
 The owner's own Windows run of 4.0.0 is recorded in `CHANGELOG.md` ("Verification on Windows"); **nothing in 4.0.1 has been run on Windows.**
 
+> **Later update (4.0.2).** This report describes the assistant's sandbox at the time 4.0.1 was prepared and is kept as written. Since then
+> `CHANGELOG.md` ("Verification on Windows") records an owner run on Windows: 1259 passed, 4 skipped, including `tests/ui` and 16 golden tests,
+> `ruff` and `mypy core` clean, 92 % coverage, and lock files generated. CI also runs the offscreen UI and golden jobs on Windows. So the
+> rows below marked UNVERIFIED or "not generated" for those tools are superseded. Interactive desktop checks (`MANUAL_QA.md`), the review of
+> UICT items, X1, X3 and the user study are **still open**.
+
 ## Real test result
 | Run | Result |
 | :-- | :-- |

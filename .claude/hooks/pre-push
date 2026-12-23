@@ -1,0 +1,7 @@
+#!/bin/sh
+# Refuses pushes started from a Claude Code shell; the owner's own terminal is unaffected.
+if [ -n "$CLAUDECODE" ]; then
+  echo "pre-push: blocked, this shell belongs to Claude Code." >&2
+  exit 1
+fi
+exit 0

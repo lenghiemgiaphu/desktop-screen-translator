@@ -67,6 +67,13 @@ No claim of "state of the art", "outperforms" or "novel" is made anywhere in the
 6. **Multiple comparisons.** 144 comparisons per run (3 KBs x 2 languages x 6 subsets x 4 context pairs) share one Holm family,
    which is conservative; subsets overlap, so the tests are not independent either.
 
+7. **The oracle comparison is close to true by construction** (found in a design review on 2026-12-23, on `draft_ai` items, NOT FOR REPORTING).
+   The hand-written title / host makes the app detect the gold domain on every item (375 of 375), and the oracle glossary holds the gold
+   answer for that domain, so accuracy with full context cannot fail; the no-context arm resolves ties by entry order. Human review of
+   the items does not remove this. A meaningful test needs naturally occurring ambiguity with independent gold translations, a
+   most-frequent-sense baseline, a deliberately wrong context condition, and MT / LLM baselines. Until then the oracle number must not
+   be presented as evidence that context helps.
+
 ## RQ2 - Does the learned-template translation memory reduce engine calls and latency without lowering accuracy?
 
 * **Hypothesis H2.** On streams with templated strings, cache + memory makes fewer engine calls than cache alone and
@@ -78,6 +85,10 @@ No claim of "state of the art", "outperforms" or "novel" is made anywhere in the
   upper bound of the Wilson 95 % CI of the wrong-reuse rate is >= 1 %.
 * **Known limits.** The fake engine encodes the experimenter's rules; it validates the mechanism, not any real engine.
   Latency is local overhead only (engine latency is not simulated).
+* **Known defects the stream does not exercise** (reproduced by direct probes on 2026-12-23, not fixed yet). (a) A value that touches a CJK,
+  kana or Hangul character is never learned (`3个文件已更改`, `9ページ中2ページ目`), which also explains the ja `page` family saving no calls.
+  (b) Wrong reuse is possible: plural agreement outside Russian (`5 fichiers sélectionnés` answers "1 files selected") and value-dependent
+  meaning (`Mã thoát 1 (lỗi)` answers "Exit code 0"). A wrong-reuse rate of 0 on the synthetic stream is therefore not evidence of safety.
 
 ## RQ3 - Does the adaptive OCR pipeline reduce CER/WER on REAL UI screenshots versus raw Tesseract?
 

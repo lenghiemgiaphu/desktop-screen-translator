@@ -1,7 +1,7 @@
 # Reproducibility: environment, lock file, third-party notices
 
-**Status: `requirements.lock` generated on Windows (Python 3.14.6).** It must be generated on a machine with network access; the
-sandbox this release was prepared in had none and no `pip-compile`, so no lock file was written and none was invented.
+**Status: `requirements.lock` and `requirements-dev.lock` exist, generated with hashes on Windows (Python 3.14).** They were made by the
+owner on a machine with network access, after 4.0.1 was prepared in a sandbox that had none. Regenerate them with the steps below.
 
 ## Why this matters here
 The owner's 4.0.0 test run used the **global** Python 3.14.6 with about 250 installed packages (streamlit, torch, langchain, ...,

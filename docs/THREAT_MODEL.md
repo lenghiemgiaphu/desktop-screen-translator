@@ -64,5 +64,6 @@ TMX / TBX, packs, backup zip) | the network (update check, engines, telemetry) |
 * `history.json` and `tm.sqlite` are unencrypted local files.
 * The keyboard-hook fallback can trigger antivirus heuristics; unsigned binaries.
 * Windows-only mitigations (capture exclusion, clipboard marking, UI Automation refusals) are not verified here.
-* No dependency audit (pip-audit), SBOM or bandit run has been performed in this release (Q2 not done).
+* CI runs `bandit` (medium severity and above, blocking), `pip-audit` and a CycloneDX SBOM (both informational: a finding does not fail the build).
+  No manual penetration test or external security review has been done.
 * Telemetry device UUID is pseudonymous, not anonymous.

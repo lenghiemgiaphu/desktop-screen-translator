@@ -74,7 +74,7 @@ Read this before quoting any accuracy number from this project (details in [`DES
 
 ## Key Features
 
-* **App & Site Context:** Detects the foreground app (`Code.exe`, `chrome.exe`, `figma.exe`, etc.) and browser site rules (GitHub → `IDE`, arXiv → `Academic`) to disambiguate UI terms (*Branch* in IDE vs. Office).
+* **App & Site Context:** Detects the foreground app (`Code.exe`, `chrome.exe`, `figma.exe`, etc.) and browser site rules (GitHub → `IDE`, arXiv → `Academic`) to disambiguate UI terms (*Branch* in IDE vs. Office). **Scope:** context selects among terms your glossary, packs or the bundled database contain, and is passed to the optional AI engine; the default Google engine translates without it.
 * **Adaptive OCR:** **Tesseract** (default), **Windows OCR**, and **RapidOCR (ONNX)** with dark-mode inversion, upscaling, monospace code repair, and layout-aware paragraph grouping.
 * **Hybrid Translation Chain:** `Glossary → Domain Packs → Local DB → Translation Memory → Cache → Engine Chain` (Google default, MyMemory, LibreTranslate, Offline Argos, DeepL, Azure, and context-aware AI/LLM) with fallback and circuit breaker.
 * **CJK Readings & Speech (`🔊`):** Chinese Pinyin (optional `pypinyin`), built-in Korean Revised Romanization (zero extra deps), optional Japanese Romaji (`pykakasi`, Kana-gated), and Windows TTS with optional **WinRT OneCore** voices, automatic **SAPI5** fallback, and **`0.75x–1.25x`** speech-rate control.
@@ -95,7 +95,7 @@ Download the Windows installer from [UB Mannheim](https://github.com/UB-Mannheim
 ### 2. Run from Source
 
 ```bash
-git clone [https://github.com/lenghiemgiaphu/desktop-screen-translator.git](https://github.com/lenghiemgiaphu/desktop-screen-translator.git)
+git clone https://github.com/lenghiemgiaphu/desktop-screen-translator.git
 cd desktop-screen-translator
 python -m venv venv
 venv\Scripts\activate

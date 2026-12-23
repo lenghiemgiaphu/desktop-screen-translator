@@ -1,6 +1,25 @@
 # Changelog
 All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Older history: `docs/CHANGES_v2.md`.
 
+## [Unreleased]
+### Fixed
+- **Application profile of a reused popup.** A pinned popup, "Select a new area" and Re-translate without an open popup kept the engines and OCR
+  engine of the previously captured application, so text of an application restricted to an offline engine could go to an online one. The profile is
+  now applied on every capture, and each job carries its own engine list. The open window keeps its language and compact mode.
+  **Known gap, not fixed:** when Google is the only enabled engine, a profile's engine list is still ignored.
+- **"What's new"** showed v3.1 notes from source and a dead reference in the packaged app. It now shows the section of the running version from
+  `CHANGELOG.md`, which `build.spec` bundles (the rebuilt `.exe` is UNVERIFIED).
+### Removed
+- The setting "read native controls through UI Automation" (`ocr_ui_automation`): it was never connected to anything. An old config file still loads.
+### Tests
+- The "no Qt / no `ui` import" rules now scan `core/engines/` and `core/ocr/` too (no violation found). New `test_capture_profile.py`, `test_release_notes.py`.
+### Added
+- `CLAUDE.md` and `.claude/` (working rules for the AI assistant; a hook and deny rules that stop it from publishing to GitHub).
+### Documentation
+- README: working `git clone` command; states where application context does and does not apply. `CITATION.cff`: current repository URL.
+- `docs/research/QUESTIONS.md`: records that the X1 oracle comparison is close to true by construction, and two translation-memory defects.
+- Contradictions removed from the gate report, threat model, reproducibility guide and `results/README.md`.
+
 ## [4.0.2] - "WinRT TTS, CJK readings, quick notes, and green Windows CI" (2026-12-23)
 ### Added
 - **WinRT OneCore TTS & speech-rate control** (`config.py`, `ui/tts.py`, `ui/study_window.py`, `ui/settings_dialog.py`, `core/i18n.py`, `requirements-extras.txt`, `tests/test_tts.py`):
