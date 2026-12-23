@@ -241,6 +241,7 @@ desktop-screen-translator/
 │   ├── measure_core.py         # micro-measurements of the Qt-free v3 code paths
 │   ├── build_uict_draft.py     # v4.0 regenerates the AI-drafted UICT items (status draft_ai)
 │   ├── uict_tools.py           # v4.0 UICT validate / stats / overlap / Cohen kappa / promote / export (reviewed-only guard); kb_overlap is computed
+│   ├── uict_natural_pilot.py   # counts UI terms that open-source translators render differently (feasibility pilot, PO files stay outside the repo)
 │   ├── screens_tools.py        # v4.0.1 real-screenshot OCR set: schema, consistency checker, dev/test split, frozen test hash
 │   ├── audit_accessibility.py  # v4.0.1 static accessibility audit (contrast, accessible names, shortcuts); numbers feed docs/ACCESSIBILITY.md
 │   ├── annotate_screens.py     # v4.0.1 CLI annotator (expected text per line; deliberately no OCR pre-fill)

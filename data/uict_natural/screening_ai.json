@@ -1,0 +1,499 @@
+{
+ "warning": "AI SCREENING, NOT GOLD DATA, NOT FOR REPORTING AS HUMAN ANNOTATION",
+ "annotator": "ai_assistant",
+ "date": "2026-12-24",
+ "seed": 1234,
+ "labels": {
+  "vi": [
+   {
+    "term": "start time",
+    "label": "synonym"
+   },
+   {
+    "term": "local",
+    "label": "synonym"
+   },
+   {
+    "term": "clear selection",
+    "label": "synonym"
+   },
+   {
+    "term": "add repository",
+    "label": "synonym"
+   },
+   {
+    "term": "camera",
+    "label": "sense",
+    "borderline": true
+   },
+   {
+    "term": "templates",
+    "label": "synonym"
+   },
+   {
+    "term": "pattern",
+    "label": "sense"
+   },
+   {
+    "term": "arguments",
+    "label": "synonym"
+   },
+   {
+    "term": "right to left",
+    "label": "synonym"
+   },
+   {
+    "term": "scale factor",
+    "label": "synonym"
+   },
+   {
+    "term": "brush radius",
+    "label": "error"
+   },
+   {
+    "term": "category",
+    "label": "synonym"
+   },
+   {
+    "term": "space",
+    "label": "sense"
+   },
+   {
+    "term": "help",
+    "label": "synonym"
+   },
+   {
+    "term": "edit",
+    "label": "synonym"
+   },
+   {
+    "term": "all",
+    "label": "synonym"
+   },
+   {
+    "term": "apps",
+    "label": "synonym"
+   },
+   {
+    "term": "stretch",
+    "label": "synonym"
+   },
+   {
+    "term": "alignment",
+    "label": "synonym"
+   },
+   {
+    "term": "grid lines",
+    "label": "synonym"
+   },
+   {
+    "term": "regular",
+    "label": "synonym"
+   },
+   {
+    "term": "publisher",
+    "label": "synonym"
+   },
+   {
+    "term": "modified",
+    "label": "synonym"
+   },
+   {
+    "term": "priority",
+    "label": "synonym"
+   },
+   {
+    "term": "measurement",
+    "label": "synonym"
+   },
+   {
+    "term": "container",
+    "label": "error"
+   },
+   {
+    "term": "cameras",
+    "label": "sense",
+    "borderline": true
+   },
+   {
+    "term": "damp",
+    "label": "error"
+   },
+   {
+    "term": "select all",
+    "label": "synonym"
+   },
+   {
+    "term": "clear all",
+    "label": "synonym"
+   },
+   {
+    "term": "ungroup",
+    "label": "synonym"
+   },
+   {
+    "term": "align right",
+    "label": "synonym"
+   },
+   {
+    "term": "negative",
+    "label": "sense"
+   },
+   {
+    "term": "monitoring",
+    "label": "synonym"
+   },
+   {
+    "term": "width",
+    "label": "synonym"
+   },
+   {
+    "term": "end",
+    "label": "sense",
+    "borderline": true
+   },
+   {
+    "term": "best fit",
+    "label": "synonym"
+   },
+   {
+    "term": "results",
+    "label": "synonym"
+   },
+   {
+    "term": "on",
+    "label": "sense"
+   },
+   {
+    "term": "medium",
+    "label": "synonym"
+   },
+   {
+    "term": "bitrate",
+    "label": "synonym"
+   },
+   {
+    "term": "power",
+    "label": "sense"
+   },
+   {
+    "term": "row height",
+    "label": "synonym"
+   },
+   {
+    "term": "caching",
+    "label": "synonym"
+   },
+   {
+    "term": "no folder selected",
+    "label": "synonym"
+   },
+   {
+    "term": "paste from clipboard",
+    "label": "synonym"
+   },
+   {
+    "term": "audio codec",
+    "label": "synonym"
+   },
+   {
+    "term": "extract",
+    "label": "sense"
+   },
+   {
+    "term": "total",
+    "label": "synonym"
+   },
+   {
+    "term": "outline color",
+    "label": "synonym"
+   },
+   {
+    "term": "behavior",
+    "label": "synonym"
+   },
+   {
+    "term": "refresh",
+    "label": "synonym"
+   },
+   {
+    "term": "flatten",
+    "label": "synonym"
+   },
+   {
+    "term": "mix",
+    "label": "synonym"
+   },
+   {
+    "term": "unmute",
+    "label": "synonym"
+   },
+   {
+    "term": "export",
+    "label": "synonym"
+   },
+   {
+    "term": "render",
+    "label": "synonym"
+   },
+   {
+    "term": "destination",
+    "label": "synonym"
+   },
+   {
+    "term": "marker",
+    "label": "synonym"
+   },
+   {
+    "term": "waves",
+    "label": "synonym"
+   }
+  ],
+  "zh_CN": [
+   {
+    "term": "update available",
+    "label": "synonym"
+   },
+   {
+    "term": "motion",
+    "label": "synonym"
+   },
+   {
+    "term": "collapse all",
+    "label": "synonym"
+   },
+   {
+    "term": "add filter",
+    "label": "sense"
+   },
+   {
+    "term": "center horizontally",
+    "label": "synonym"
+   },
+   {
+    "term": "wrap",
+    "label": "sense"
+   },
+   {
+    "term": "register",
+    "label": "sense"
+   },
+   {
+    "term": "assigned",
+    "label": "synonym"
+   },
+   {
+    "term": "sidebar",
+    "label": "synonym"
+   },
+   {
+    "term": "spectrum",
+    "label": "sense",
+    "borderline": true
+   },
+   {
+    "term": "c",
+    "label": "error"
+   },
+   {
+    "term": "chinese",
+    "label": "error"
+   },
+   {
+    "term": "type to search",
+    "label": "synonym"
+   },
+   {
+    "term": "japanese",
+    "label": "synonym"
+   },
+   {
+    "term": "fade type",
+    "label": "synonym"
+   },
+   {
+    "term": "all files",
+    "label": "synonym"
+   },
+   {
+    "term": "area",
+    "label": "sense"
+   },
+   {
+    "term": "vertical",
+    "label": "synonym"
+   },
+   {
+    "term": "all",
+    "label": "synonym"
+   },
+   {
+    "term": "interpolation",
+    "label": "synonym"
+   },
+   {
+    "term": "select profile",
+    "label": "synonym"
+   },
+   {
+    "term": "save template",
+    "label": "synonym"
+   },
+   {
+    "term": "number of segments",
+    "label": "sense"
+   },
+   {
+    "term": "running",
+    "label": "synonym"
+   },
+   {
+    "term": "no recent files",
+    "label": "synonym"
+   },
+   {
+    "term": "created",
+    "label": "synonym"
+   },
+   {
+    "term": "center vertically",
+    "label": "synonym"
+   },
+   {
+    "term": "discard",
+    "label": "synonym"
+   },
+   {
+    "term": "strength",
+    "label": "synonym"
+   },
+   {
+    "term": "codec",
+    "label": "synonym"
+   },
+   {
+    "term": "album",
+    "label": "sense"
+   },
+   {
+    "term": "other",
+    "label": "synonym"
+   },
+   {
+    "term": "objects",
+    "label": "synonym"
+   },
+   {
+    "term": "filter files",
+    "label": "synonym"
+   },
+   {
+    "term": "bit depth",
+    "label": "synonym"
+   },
+   {
+    "term": "show name",
+    "label": "sense"
+   },
+   {
+    "term": "preserve",
+    "label": "synonym"
+   },
+   {
+    "term": "noise threshold",
+    "label": "synonym"
+   },
+   {
+    "term": "blank page",
+    "label": "synonym"
+   },
+   {
+    "term": "restore defaults",
+    "label": "synonym"
+   },
+   {
+    "term": "simplified",
+    "label": "sense"
+   },
+   {
+    "term": "center",
+    "label": "synonym"
+   },
+   {
+    "term": "pan left",
+    "label": "sense"
+   },
+   {
+    "term": "reduce",
+    "label": "synonym"
+   },
+   {
+    "term": "autodetect",
+    "label": "synonym"
+   },
+   {
+    "term": "footer",
+    "label": "sense",
+    "borderline": true
+   },
+   {
+    "term": "purge",
+    "label": "synonym"
+   },
+   {
+    "term": "best fit",
+    "label": "synonym"
+   },
+   {
+    "term": "select all text",
+    "label": "synonym"
+   },
+   {
+    "term": "grid lines",
+    "label": "synonym"
+   },
+   {
+    "term": "number",
+    "label": "sense",
+    "borderline": true
+   },
+   {
+    "term": "folder name",
+    "label": "synonym"
+   },
+   {
+    "term": "server requires authentication",
+    "label": "synonym"
+   },
+   {
+    "term": "driver",
+    "label": "sense"
+   },
+   {
+    "term": "new document",
+    "label": "synonym"
+   },
+   {
+    "term": "plain",
+    "label": "sense",
+    "borderline": true
+   },
+   {
+    "term": "show all",
+    "label": "synonym"
+   },
+   {
+    "term": "always",
+    "label": "synonym"
+   },
+   {
+    "term": "owner",
+    "label": "synonym"
+   },
+   {
+    "term": "blocks",
+    "label": "synonym"
+   }
+  ]
+ }
+}
