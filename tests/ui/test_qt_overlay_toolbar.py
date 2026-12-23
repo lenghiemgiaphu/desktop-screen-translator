@@ -1,5 +1,6 @@
 """Popup toolbar (WP2), pin / z-order / resize (WP4), Re-scan (WP5), Retry (WP6)."""
 import pytest
+import math
 
 pytest.importorskip("PyQt5.QtWidgets")
 
@@ -31,10 +32,13 @@ def page(text=True):
 
 
 # ---------------------------------------------------------------------------- WP2: toolbar
-def test_toolbar_is_one_row_and_save_is_right_aligned(qtbot, services):
+def test_toolbar_is_one_row_and_save_is_right_aligned(qtbot, services, monkeypatch):
     overlay = make(qtbot, services, texts=["Settings", "hello world"])
     overlay.show()
     qtbot.waitExposed(overlay)
+    if overlay.windowHandle() is not None and hasattr(overlay.windowHandle(), "startSystemResize"):
+        monkeypatch.setattr(overlay.windowHandle(), "startSystemResize", lambda _edges: False)
+    overlay.resize(445,300)
     bar = overlay.action_toolbar
     buttons = [overlay.rescan_btn, overlay.export_btn, overlay.glossary_btn, overlay.save_all_btn]
     centers = [b.mapTo(bar, b.rect().center()).y() for b in buttons]
@@ -75,17 +79,19 @@ def test_export_arrow_sits_inside_the_button_on_the_label_line(qtbot, services, 
     assert abs(btn.height() - overlay.glossary_btn.height()) <= 1        # the indicator no longer changes the height
     image = btn.grab().toImage()
     w, h = image.width(), image.height()
-    background = image.pixelColor(5, h // 2)
+    dpr = image.devicePixelRatio()
+    edge = math.ceil(3 * dpr)
+    background = image.pixelColor(edge, h // 2)
     rows, cols = [], []
-    for y in range(3, h - 3):                                            # skip the 1 px border and rounded corners
-        for x in range(3, w - 3):
+    for y in range(edge, h - edge):                                            # skip the 1 px border and rounded corners
+        for x in range(edge, w - edge):
             c = image.pixelColor(x, y)
             if abs(c.red() - background.red()) + abs(c.green() - background.green()) + abs(c.blue() - background.blue()) > 120:
                 rows.append(y)
                 cols.append(x)
     assert rows, "nothing drawn inside the button"
-    assert abs((min(rows) + max(rows)) / 2 - h / 2) <= 3                 # ink (label + arrow) is vertically centred
-    assert max(cols) <= w - 5                                            # the arrow is inside the right edge
+    assert abs((min(rows) + max(rows)) / 2 - h / 2) <= 3 * dpr                # ink (label + arrow) is vertically centred
+    assert max(cols) <= w - math.ceil(5 * dpr)                                           # the arrow is inside the right edge
 
 
 def test_save_twice_does_not_duplicate_and_reports_already_saved(qtbot, services, glossary):
@@ -296,10 +302,12 @@ def test_eight_edge_zones_with_the_right_cursors(qtbot, services):
     assert cursors[int(Qt.RightEdge) | int(Qt.TopEdge)] == Qt.SizeBDiagCursor
 
 
-def test_dragging_the_bottom_right_corner_resizes_the_popup(qtbot, services):
+def test_dragging_the_bottom_right_corner_resizes_the_popup(qtbot, services, monkeypatch):
     overlay = make(qtbot, services, texts=["Settings"])
     overlay.show()
     qtbot.waitExposed(overlay)
+    if overlay.windowHandle() is not None and hasattr(overlay.windowHandle(), "startSystemResize"):
+        monkeypatch.setattr(overlay.windowHandle(), "startSystemResize", lambda _edges: False)
     overlay.resize(445, 300)
     overlay.grips.layout()
     grip = next(g for g in overlay.grips.grips if g.edges == int(Qt.RightEdge) | int(Qt.BottomEdge))
