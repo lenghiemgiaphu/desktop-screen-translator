@@ -12,6 +12,8 @@ jobs:
     env:
       QT_QPA_PLATFORM: offscreen
       QT_QPA_FONTDIR: 'C:\Windows\Fonts'
+      QT_OPENGL: software
+      QT_QUICK__BACKEND: software 
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
