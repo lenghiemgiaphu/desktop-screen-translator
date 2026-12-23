@@ -6,7 +6,7 @@ frozen snapshot of the last capture and says which one to OCR.
 """
 from __future__ import annotations
 
-from typing import Optional, Tuple
+from typing import Tuple
 
 THUMB_SIZE = (64, 64)
 BLANK_STDDEV = 4.0          # a grayscale std-dev below this is an empty / uniform area
@@ -22,24 +22,30 @@ def thumbnail(image):
     return image.convert("L").resize(THUMB_SIZE)
 
 
+def _pixels(image):
+    if hasattr(image, "get_flattened_data"):
+        return list(image.get_flattened_data())
+    return list(image.getdata())
+
+
 def thumbnail_hash(image) -> str:
     """A 64x64 grayscale fingerprint (hex of the 4096 bytes' 64-bit average hash) for debug logs."""
     thumb = thumbnail(image)
-    data = list(thumb.getdata())
+    data = _pixels(thumb)
     avg = sum(data) / len(data)
     small = thumb.resize((8, 8))
-    bits = "".join("1" if px >= avg else "0" for px in small.getdata())
+    bits = "".join("1" if px >= avg else "0" for px in _pixels(small))
     return f"{int(bits, 2):016x}"
 
 
 def difference(a, b) -> float:
     """Mean absolute difference of the two thumbnails, 0 (same) .. 1 (inverted)."""
-    da, db = list(thumbnail(a).getdata()), list(thumbnail(b).getdata())
+    da, db = _pixels(thumbnail(a)), _pixels(thumbnail(b))
     return sum(abs(x - y) for x, y in zip(da, db)) / (255.0 * len(da))
 
 
 def is_blank(image) -> bool:
-    data = list(thumbnail(image).getdata())
+    data = _pixels(thumbnail(image))
     mean = sum(data) / len(data)
     return (sum((v - mean) ** 2 for v in data) / len(data)) ** 0.5 < BLANK_STDDEV
 

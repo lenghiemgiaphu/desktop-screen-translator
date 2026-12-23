@@ -53,11 +53,13 @@ jobs:
   ui:
     # Offscreen Qt layer: dialogs, overlay and the Save flow run for real (no display needed).
     runs-on: windows-2022
+    timeout-minutes: 10
     env:
       QT_QPA_PLATFORM: offscreen
       QT_QPA_FONTDIR: 'C:\Windows\Fonts'
       QT_OPENGL: software
       QT_QUICK_BACKEND: software
+      PYTHONUNBUFFERED: "1"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -73,7 +75,7 @@ jobs:
           "PyQt5>=5.15.9,<6" "pytest-qt>=4.2,<5" "Pillow>=10.0.0,<14" "numpy>=1.24,<3"
           "thefuzz>=0.22.1,<1" "rapidfuzz>=3.0,<4" "pytesseract>=0.3.10,<0.4"
           "deep-translator>=1.11.4,<2" "pypinyin>=0.51.0,<1" "pytest>=7.4,<9"
-      - run: python -m pytest tests/ui -v --tb=short
+      - run: python -m pytest tests/ui -vv -s --tb=short -o faulthandler_timeout=30
 
   smoke:
     # every Qt-free module must import with the optional dependencies missing (tests/test_import_smoke.py runs it too)
@@ -89,12 +91,14 @@ jobs:
   golden:
     # golden-image tests compare against the references committed for THIS platform (see tests/ui/test_golden.py)
     runs-on: windows-2022
+    timeout-minutes: 10
     env:
       QT_QPA_PLATFORM: offscreen
       QT_QPA_FONTDIR: 'C:\Windows\Fonts'
       QT_OPENGL: software
       QT_QUICK_BACKEND: software
       GOLDEN_STRICT: "1"
+      PYTHONUNBUFFERED: "1"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -110,7 +114,7 @@ jobs:
           "PyQt5>=5.15.9,<6" "pytest-qt>=4.2,<5" "Pillow>=10.0.0,<14" "numpy>=1.24,<3"
           "thefuzz>=0.22.1,<1" "rapidfuzz>=3.0,<4" "pytesseract>=0.3.10,<0.4"
           "deep-translator>=1.11.4,<2" "pypinyin>=0.51.0,<1" "pytest>=7.4,<9"
-      - run: python -m pytest tests/ui/test_golden.py -v --tb=short
+      - run: python -m pytest tests/ui/test_golden.py -vv -s --tb=short -o faulthandler_timeout=30
 
   types:
     runs-on: ubuntu-latest
