@@ -52,7 +52,7 @@ jobs:
 
   ui:
     # Offscreen Qt layer: dialogs, overlay and the Save flow run for real (no display needed).
-    runs-on: windows-2022
+    runs-on: windows-latest
     timeout-minutes: 10
     env:
       QT_QPA_PLATFORM: offscreen
@@ -87,7 +87,7 @@ jobs:
 
   golden:
     # golden-image tests compare against the references committed for THIS platform (see tests/ui/test_golden.py)
-    runs-on: windows-2022
+    runs-on: windows-latest
     timeout-minutes: 10
     env:
       QT_QPA_PLATFORM: offscreen
