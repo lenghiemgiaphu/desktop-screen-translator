@@ -20,7 +20,7 @@
 
 **Contextual UI Screen Translator** is a lightweight Windows tray app that combines screen OCR, foreground-app context, and a personal glossary into one fast workflow. It detects the active application (and browser site), adapts OCR for dark/light UIs and monospace code, and checks your glossary and translation memory before calling online or AI engines.
 
-> For full architecture, configuration keys, OCR benchmarks, v3.x–v4.0.2 changes, and evidence status, see [`DESCRIPTION.md`](./DESCRIPTION.md) and [`docs/`](./docs/).
+> For full architecture, configuration keys, OCR benchmarks, v3.x–v4.1.0 changes, and evidence status, see [`DESCRIPTION.md`](./DESCRIPTION.md) and [`docs/`](./docs/).
 
 ---
 

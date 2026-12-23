@@ -10,6 +10,18 @@ Start with the diagnosis, which reports missing packages, the Tesseract path and
 python main.py --check
 ```
 
+## Before the v4.1.0 tag (about 15 minutes, real desktop)
+Use a build with a file `portable.flag` next to the exe, so that your own data is not touched. Record date, Windows build and result for every line.
+
+- [ ] The exe starts (note any SmartScreen / Smart App Control message), the tray icon appears, `F8` captures and translates a line.
+- [ ] **Privacy:** only Google enabled, profile `notepad.exe` = `offline`. Capture Notepad: lines that are not in the glossary show "This app's profile allows none of the enabled engines".
+- [ ] **Privacy, reused popup:** pin the popup of another application, then capture Notepad: same message, no translation.
+- [ ] **Privacy, hover:** hover translate on, another window in front, hold Alt over the visible Notepad window: no translation card. Repeat on a second monitor with another scale, if you have one.
+- [ ] Hover over an application without a profile: the card appears and matches the line under the cursor.
+- [ ] Target Japanese: capture "3 files changed", then "8 files changed": the second card says *Memory* and shows 8.
+- [ ] Tray > What's new shows the 4.1.0 notes. Settings > check for updates gives no error.
+- [ ] Quit from the tray and start again: settings are kept and no crash message appears.
+
 ## Setup
 - [ ] `pip install -r requirements-dev.txt` finishes without errors
 - [ ] `pytest -v` -> every test `PASSED` (GUI-free, runs anywhere)

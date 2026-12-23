@@ -1,4 +1,5 @@
 """Tray > "What's new" shows the notes of the running version, from source and from the packaged .exe."""
+import importlib.util
 import unittest
 from pathlib import Path
 
@@ -6,6 +7,9 @@ import config as cfg
 from core.updates import notes_for_version
 
 ROOT = Path(__file__).resolve().parent.parent
+_spec = importlib.util.spec_from_file_location("release_notes", ROOT / "scripts" / "release_notes.py")
+release = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(release)
 SAMPLE = """# Changelog
 ## [Unreleased]
 - next
@@ -37,6 +41,15 @@ class NotesForVersionTests(unittest.TestCase):
     def test_the_changelog_describes_the_running_version(self):
         text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
         self.assertIn(cfg.APP_VERSION, notes_for_version(text, cfg.APP_VERSION).splitlines()[0])
+
+    def test_the_release_workflow_refuses_a_tag_that_is_not_the_app_version(self):
+        notes = release.release_notes("v4.0.1", SAMPLE, "4.0.1")
+        self.assertTrue(notes.startswith("### Fixed\n- one") and "SHA256SUMS.txt" in notes, notes)
+        for tag, version in (("v4.0.2", "4.0.1"), ("4.0.1", "4.0.1"), ("v9.9.9", "9.9.9")):       # other version, no "v", no notes
+            with self.assertRaises(ValueError):
+                release.release_notes(tag, SAMPLE, version)
+        workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+        self.assertLess(workflow.index("release_notes.py"), workflow.index("build_exe.py"))        # stops before the build
 
     def test_the_packaged_app_contains_the_changelog(self):
         self.assertIn('(str(ROOT / "CHANGELOG.md"), ".")', (ROOT / "build.spec").read_text(encoding="utf-8"))

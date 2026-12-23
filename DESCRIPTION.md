@@ -13,13 +13,13 @@ Python · PyQt5 · Tesseract OCR · Win32 API (ctypes)
 [![Target](https://img.shields.io/badge/Target-Windows%2010%2F11-0078D6?style=flat-square&logo=windows&logoColor=white)](#8-installation)
 [![License](https://img.shields.io/badge/License-MIT-16A34A?style=flat-square)](./LICENSE)
 
-[Overview](#1-overview) · [Architecture](#3-architecture) · [Technical highlights](#4-technical-highlights) · [Evaluation](#6-experimental-evaluation) · [Install](#8-installation) · [Limitations](#11-limitations) · [v3.0](#14-whats-new-in-v30) · [v4.0.2](#15-whats-new-in-v402)
+[Overview](#1-overview) · [Architecture](#3-architecture) · [Technical highlights](#4-technical-highlights) · [Evaluation](#6-experimental-evaluation) · [Install](#8-installation) · [Limitations](#11-limitations) · [v3.0](#14-whats-new-in-v30) · [v4.0.2](#15-whats-new-in-v402) · [v4.1.0](#16-whats-new-in-v410)
 
 </div>
 
 ---
 
-## 0. v4.0–v4.0.2 "evidence-grade" release: what is and is not here
+## 0. v4.0–v4.1 "evidence-grade" release: what is and is not here
 
 **One-minute pitch.** A Windows tray app: press a hotkey, drag over text on screen, and a popup shows a translation chosen with the
 help of the *foreground application* (VS Code, Word, Figma, a game, a website). The research question this project tests is narrow:
@@ -255,6 +255,7 @@ desktop-screen-translator/
 │   ├── build_exe.py            # PyInstaller wrapper -> dist/ContextualUITranslator.exe + SHA256SUMS.txt
 │   ├── build_installer.py      # Inno Setup installer + SHA-256 checksums
 │   └── make_release_zip.py     # clean source zip (forward-slash paths, no user data)
+│   ├── release_notes.py        # release workflow: stops when the tag is not the app version, writes the GitHub notes from CHANGELOG.md
 ├── installer/                  # Inno Setup script (per-user install, autostart option)
 ├── build.spec                  # PyInstaller one-file spec (conditionally collects winrt modules/DLLs and pykakasi data when installed)
 ├── .github/workflows/
@@ -669,7 +670,19 @@ Duplicate finder with side-by-side conflict resolution, bulk edit, find and repl
 
 ---
 
-## 16. License
+## 16. What's new in v4.1.0
+
+- **Per-application engine limits hold on every path (privacy).** Reused popups, hover translate and the default Google-only setup obey the profile of the application being read; when no
+  enabled engine is allowed, nothing is sent and the card says why.
+- **Translation memory.** Wording for 0, 1 and 100 % is kept apart from other numbers; values next to Chinese, Japanese, Korean and Thai text are learned. Machine-learned templates are rebuilt once.
+- **Update check and "What's new"** use the renamed repository and the notes of the running version.
+- **Research.** First results on human translations: no gain from an application-domain rule (`docs/research/QUESTIONS.md`, RQ1b and RQ1c).
+
+Full list: [`CHANGELOG.md`](CHANGELOG.md).
+
+---
+
+## 17. License
 
 The source code in this repository is MIT, see [`LICENSE`](./LICENSE). **Binary releases bundle PyQt5, which is available under GPLv3
 or a commercial licence; they are therefore distributed under GPL-3.0-or-later terms with the corresponding source** (decision #35;

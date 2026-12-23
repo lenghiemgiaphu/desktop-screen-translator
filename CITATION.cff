@@ -5,7 +5,7 @@ type: software
 authors:
   - family-names: "Lê"
     given-names: "Nghiêm Gia Phú"
-version: "4.0.2"
+version: "4.1.0"
 license: MIT
 repository-code: "https://github.com/lenghiemgiaphu/desktop-screen-translator"
 abstract: "A Windows tray application that uses the foreground application as context when translating text read from the screen, with an evaluation harness. Data and results status: see DESCRIPTION.md section 0 (and the \"Status and evidence\" section of README.md)."
