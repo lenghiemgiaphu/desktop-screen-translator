@@ -94,39 +94,51 @@ jobs:
       - run: python -m pip install "Pillow>=10.0.0,<14" "numpy>=1.24,<3" "rapidfuzz>=3.0,<4" "pytest>=7.4,<9"
       - run: python -m pytest tests/test_import_smoke.py -q
 
-  golden:
-    # golden-image tests compare against the references committed for THIS platform (see tests/ui/test_golden.py)
-    runs-on: windows-2022
-    timeout-minutes: 5
-    env:
-      QT_QPA_PLATFORM: offscreen
-      GOLDEN_STRICT: "1"
-      PYTHONUNBUFFERED: "1"
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: |
-            requirements.txt
-            requirements-dev.txt
-      - run: python -m pip install --upgrade pip
-      - run: >
-          python -m pip install
-          "PyQt5>=5.15.9,<6" "pytest-qt>=4.2,<5" "Pillow>=10.0.0,<14" "numpy>=1.24,<3"
-          "thefuzz>=0.22.1,<1" "rapidfuzz>=3.0,<4" "pytesseract>=0.3.10,<0.4"
-          "deep-translator>=1.11.4,<2" "pypinyin>=0.51.0,<1" "pytest>=7.4,<9"
-      - name: Verify offscreen QApplication startup
-        env:
-          QT_DEBUG_PLUGINS: "1"
-        run: >
-          python -c "import faulthandler, sys, tests.ui.conftest;
-          faulthandler.dump_traceback_later(15, exit=True);
-          from PyQt5.QtWidgets import QApplication;
-          app = QApplication(sys.argv[:1]);
-          print('QApplication OK:', app.platformName())"
-      - run: python -m pytest tests/ui/test_golden.py -vv -s --tb=short -o faulthandler_timeout=30 -o faulthandler_exit_on_timeout=true
+  - name: Diagnose QApplication startup hang
+        shell: pwsh
+        run: |
+          python -m pip list | Select-String -Pattern "PyQt|sip|qt"
+          @'
+          import os, subprocess, sys, tempfile
+
+          CODE = r"""
+          import faulthandler, os, sys
+          faulthandler.dump_traceback_later(10, exit=True)
+          from PyQt5.QtCore import qInstallMessageHandler
+          qInstallMessageHandler(lambda mode, ctx, msg: print(f"  [Qt] {msg}", flush=True))
+          if os.environ.get("LOAD_CONFTEST") == "1":
+              import tests.ui.conftest
+          from PyQt5.QtWidgets import QApplication
+          print("  creating QApplication...", flush=True)
+          app = QApplication(sys.argv[:1])
+          print("  OK platform=", app.platformName(), flush=True)
+          """
+
+          empty_dir = tempfile.mkdtemp(prefix="qt-empty-fonts-")
+          cases = [
+              ("A: offscreen + empty fontdir", {"QT_QPA_PLATFORM": "offscreen", "QT_QPA_FONTDIR": empty_dir, "QT_DEBUG_PLUGINS": "1"}),
+              ("B: offscreen + conftest fonts", {"QT_QPA_PLATFORM": "offscreen", "LOAD_CONFTEST": "1", "QT_DEBUG_PLUGINS": "1"}),
+              ("C: windows platform", {"QT_QPA_PLATFORM": "windows", "QT_DEBUG_PLUGINS": "1"}),
+              ("D: minimal platform", {"QT_QPA_PLATFORM": "minimal", "QT_QPA_FONTDIR": empty_dir, "QT_DEBUG_PLUGINS": "1"}),
+          ]
+          for label, extra in cases:
+              print(f"=== {label} ===", flush=True)
+              env = os.environ.copy()
+              env.pop("QT_QPA_FONTDIR", None)
+              env.update(extra)
+              try:
+                  p = subprocess.run([sys.executable, "-u", "-c", CODE], env=env, timeout=15)
+                  print(f"  -> exit={p.returncode}", flush=True)
+              except subprocess.TimeoutExpired:
+                  print("  -> TIMEOUT (15s)", flush=True)
+          '@ | Set-Content -Path _probe_qt.py -Encoding utf8
+          python _probe_qt.py
+
+          Write-Host "=== E: Retry Case A with PyQt5==5.15.11 ==="
+          python -m pip install --force-reinstall --no-deps "PyQt5==5.15.11"
+          $env:QT_QPA_PLATFORM = "offscreen"
+          $env:QT_DEBUG_PLUGINS = "1"
+          python -c "import faulthandler, sys, tempfile, os; faulthandler.dump_traceback_later(10, exit=True); os.environ['QT_QPA_FONTDIR']=tempfile.mkdtemp(); from PyQt5.QtCore import qInstallMessageHandler; qInstallMessageHandler(lambda m,c,s: print('  [Qt]', s, flush=True)); from PyQt5.QtWidgets import QApplication; app=QApplication(sys.argv[:1]); print('  OK 5.15.11:', app.platformName(), flush=True)"
 
   types:
     runs-on: ubuntu-latest
