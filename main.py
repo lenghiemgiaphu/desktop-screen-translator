@@ -437,16 +437,14 @@ def build_app():
             self.last_capture_rect = rect
             self.last_capture_context = context
             target, self._in_place_target = self._in_place_target, None
-            if target is not None and target is self.overlay and target.isVisible():
-                target.update_capture(image, context, rect)      # re-scan "new area": same window, same state
-                return
-            pinned = self._pinned_overlay()
-            if pinned is not None:                      # pinned: update in place, keep position and size
-                pinned.update_capture(image, context, rect)
-                return
-            if self.overlay is not None:
+            reuse = target if target is not None and target is self.overlay and target.isVisible() else self._pinned_overlay()
+            if reuse is None and self.overlay is not None:
                 self.overlay.close()
-            profile = self.extras.apply_profile(context)          # per-application profile (engines, OCR, language)
+            # Always, also for a reused popup: the engines / OCR of the previous application must not read this one.
+            profile = self.extras.apply_profile(context)
+            if reuse is not None:         # "new area" or pinned: same window, position, size and language
+                reuse.update_capture(image, context, rect, profile=profile)
+                return
             self._show_overlay(MultiLineOverlay(self.services, rect=rect, image=image, context=context, profile=profile))
 
         def _wire_overlay(self, overlay) -> None:
@@ -475,8 +473,9 @@ def build_app():
                 self.tray.showMessage(cfg_mod.APP_NAME, "Could not re-capture the last area.",
                                       QSystemTrayIcon.Warning, 4000)
                 return
-            self._show_overlay(MultiLineOverlay(self.services, rect=self.last_capture_rect,
-                                                image=qimage_to_pil(qimg), context=self.last_capture_context))
+            profile = self.extras.apply_profile(self.last_capture_context)      # another popup may have changed it since
+            self._show_overlay(MultiLineOverlay(self.services, rect=self.last_capture_rect, image=qimage_to_pil(qimg),
+                                                context=self.last_capture_context, profile=profile))
 
         def _wait_until_hidden(self, widget, timeout_ms: int = 400) -> None:
             """Replace the old fixed 120 ms sleep: wait until the window is really hidden, then let

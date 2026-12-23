@@ -43,6 +43,8 @@ datas = [
     (str(ROOT / "database.json"), "."),
     # v3.1 starter domain packs (imported by hand from the Domain Packs window).
     (str(ROOT / "starter_packs"), "starter_packs"),
+    # Tray > "What's new" shows the section of the running version.
+    (str(ROOT / "CHANGELOG.md"), "."),
 ] + pypinyin_data + pykakasi_data
 vendored_tesseract = ROOT / "vendor" / "tesseract"
 if vendored_tesseract.is_dir():

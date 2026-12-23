@@ -326,9 +326,7 @@ class SettingsDialog(QDialog):
         self.group_cb.setChecked(c.get("auto_group_paragraphs"))
         self.invert_cb = QCheckBox(tr("st.automatically_invert_dark_mode"))
         self.invert_cb.setChecked(c.get("dark_mode_auto_invert"))
-        self.uia_cb = QCheckBox(tr("st.experimental_read_native_controls"))
-        self.uia_cb.setChecked(c.get("ocr_ui_automation"))
-        for w in (self.group_cb, self.invert_cb, self.uia_cb):
+        for w in (self.group_cb, self.invert_cb):
             root.addWidget(w)
         root.addStretch()
 
@@ -336,7 +334,6 @@ class SettingsDialog(QDialog):
             self.engine_combo.setCurrentIndex(0)
             self.group_cb.setChecked(True)
             self.invert_cb.setChecked(True)
-            self.uia_cb.setChecked(False)
             for b in self.lang_boxes.values():
                 b.setChecked(True)
         self._reset_fns[2] = reset
@@ -851,7 +848,6 @@ class SettingsDialog(QDialog):
             # empty list = "use every installed pack" (auto)
             "ocr_languages": [] if set(checked) == set(self.installed) else checked,
             "ocr_engine": self.engine_combo.currentData(),
-            "ocr_ui_automation": self.uia_cb.isChecked(),
             "auto_group_paragraphs": self.group_cb.isChecked(),
             "dark_mode_auto_invert": self.invert_cb.isChecked(),
             "translation_engines": engines,

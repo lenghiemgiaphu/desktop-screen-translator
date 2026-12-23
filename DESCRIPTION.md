@@ -105,7 +105,7 @@ It started as a single-file prototype (`snipping_tool.py`). This version is a mo
 | **CJK readings (Pinyin / Romaji / Romanization)** | Shown under whichever side contains CJK script (`reading_side()`). Curated `pinyin` fields are preserved. Otherwise: **Chinese** uses optional `pypinyin`; **Korean** uses pure-Python Revised Romanization (Unicode Hangul decomposition, zero extra dependencies); **Japanese** uses optional lazy-loaded `pykakasi` (strictly gated on Kana so pure Chinese Kanji is not misclassified as Japanese; GPL-3.0 licence note in `requirements-extras.txt`). Stored in the existing `pinyin` field (no schema change). |
 | **Read aloud (`🔊`)** | A speaker button on the source and translation rows reads text aloud in a background thread. In v4.0.2, Windows 10/11 supports an optional **WinRT OneCore** backend (`winrt-Windows.Media.SpeechSynthesis`, played via `winsound`) with automatic fallback to **PowerShell SAPI5** (text passed via stdin, never inside a command line; rate passed via `CUT_TTS_RATE`). Configurable `tts_backend` (`auto` / `winrt` / `sapi5`) and speech rate (`0.75x`–`1.25x` in Study & Settings; clamped `0.5`–`2.0`). A new click or closing the window stops previous speech. |
 | **Translation engine chain** (v3.0) | Ordered, optional engines with per-engine pacing, back-off, circuit breaker and automatic fallback: Google (default, only one enabled), MyMemory, LibreTranslate, **offline** (Argos packs), DeepL, Azure, and a **context-aware AI engine** (Anthropic or any OpenAI-compatible endpoint). The badge names the engine that answered. See section 14.2 and [`docs/ENGINES.md`](docs/ENGINES.md). |
-| **OCR backends** (v3.0) | Tesseract (default), Windows built-in OCR, RapidOCR (ONNX); `Auto` picks per script and falls back on empty / weak results. Experimental UI Automation text (off). |
+| **OCR backends** (v3.0) | Tesseract (default), Windows built-in OCR, RapidOCR (ONNX); `Auto` picks per script and falls back on empty / weak results. |
 | **Lens, hover, selection** (v3.0) | Translated text drawn over the original region (click-through, never captured); hold a key and hover to translate a line; select several cards (click / Ctrl / Shift) to save, export or copy only those. |
 | **Study** (v3.0) | SM-2 spaced repetition on your Glossary (term / translation / listening / reading cards), quiz mode, statistics and streaks, Anki `.apkg` export, plus a speech-rate selector next to the Speak button (v4.0.2). |
 | **Glossary power tools** (v3.0) | Duplicate / conflict resolver, bulk edit, find & replace, import preview (CSV, XLSX, Anki, TMX / TBX, JSON), per-application rules, custom domains, sync folder, rolling backups. |
@@ -162,7 +162,7 @@ desktop-screen-translator/
 │   ├── translator.py           # glossary -> LRU cache -> engine chain (or the legacy single backend); ja/ko/zh-CN buckets
 │   ├── engines/                # base, chain (breaker, back-off, fallback), registry, google, mymemory, libretranslate,
 │   │                           #   deepl, azure, llm (context-aware prompts), offline (Argos), http, codes, ratelimit
-│   ├── ocr/                    # OcrBackend interface: tesseract, windows_ocr, onnx_ocr, selector (Auto), uia
+│   ├── ocr/                    # OcrBackend interface: tesseract, windows_ocr, onnx_ocr, selector (Auto), uia (not connected)
 │   ├── secrets.py              # API keys in the Windows Credential Manager (keyring) - never in config / logs
 │   ├── srs.py                  # SM-2 scheduling, study queue and session (injectable clock)
 │   ├── study.py                # card faces (CJK reading + detected TTS lang), review log, statistics, multiple-choice quiz
@@ -556,7 +556,6 @@ The result is `dist/ContextualUITranslator.exe` plus `dist/SHA256SUMS.txt` (publ
 | `engine_settings` | `{}` | non-secret per-engine settings (endpoint, model, region, prices). **API keys are never stored here**: they live in the Windows Credential Manager |
 | `llm_usage` | zeros | token counters for the AI engine's cost estimate |
 | `ocr_engine` | `"auto"` | `auto`, `tesseract`, `windows`, `onnx` |
-| `ocr_ui_automation` | `false` | EXPERIMENTAL: read native controls through UI Automation |
 | `app_rules` | `{}` | `{"acrobat.exe": "academic"}`: per-application domain lock |
 | `custom_domains` | `{}` | `{"medical": {"label": "Medical", "boost": 12, "penalty": 8}}` |
 | `sync_folder` | `""` | off; a OneDrive / Dropbox / share folder that holds a merged copy of `glossary.json` |

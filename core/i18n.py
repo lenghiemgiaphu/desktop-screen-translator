@@ -71,7 +71,6 @@ EN: Dict[str, str] = {
     "gl.command_palette_ctrl_k": "Command palette (Ctrl+K)",
     "st.counts_timings_and_feature": "Counts, timings and feature names only - never text or screenshots.",
     "st.drag_to_reorder_the": "Drag to reorder. The first enabled engine that answers wins; the next one is the fallback.",
-    "st.experimental_read_native_controls": "Experimental: read native controls through UI Automation (off by default)",
     "ov.export_what_was_scanned": "Export what was scanned in this window",
     "gl.exports_the_selected_rows": "Exports the selected rows, else the filtered view, else everything",
     "gl.fill_in_the_pinyin": "Fill in the Pinyin of the Chinese text",
@@ -228,6 +227,7 @@ EN: Dict[str, str] = {
     "update.open": "Open release page", "crash.title": "Something went wrong",
     "crash.body": "The app hit an unexpected error. A redacted report is ready to copy.",
     "crash.copy": "Copy diagnostics", "whatsnew.title": "What's new in {version}",
+    "whatsnew.missing": "The release notes of this version were not found. See CHANGELOG.md in the project repository.",
     "sync.done": "Synced ({added} new, {updated} updated)", "sync.conflicts": "{n} conflict(s) kept in {file}",
     "sync.failed": "Sync paused: {reason}", "backup.done": "Backup saved",
 }
@@ -289,7 +289,6 @@ VI: Dict[str, str] = {
     "gl.command_palette_ctrl_k": "Bảng lệnh (Ctrl+K)",
     "st.counts_timings_and_feature": "Chỉ số lần, thời gian và tên tính năng - không bao giờ gửi văn bản hay ảnh chụp.",
     "st.drag_to_reorder_the": "Kéo để sắp xếp lại. Engine đầu tiên đang bật trả lời được sẽ được dùng; engine kế tiếp là dự phòng.",
-    "st.experimental_read_native_controls": "Thử nghiệm: đọc điều khiển gốc qua UI Automation (mặc định tắt)",
     "ov.export_what_was_scanned": "Xuất nội dung đã quét trong cửa sổ này",
     "gl.exports_the_selected_rows": "Xuất các dòng đã chọn; nếu không có thì xuất bảng đang lọc; nếu không thì xuất tất cả",
     "gl.fill_in_the_pinyin": "Điền phiên âm Pinyin của văn bản tiếng Trung",
@@ -436,6 +435,7 @@ VI: Dict[str, str] = {
     "update.open": "Mở trang phát hành", "crash.title": "Đã xảy ra sự cố",
     "crash.body": "Ứng dụng gặp lỗi bất ngờ. Báo cáo đã được ẩn thông tin cá nhân, sẵn sàng để sao chép.",
     "crash.copy": "Sao chép chẩn đoán", "whatsnew.title": "Có gì mới ở {version}",
+    "whatsnew.missing": "Không tìm thấy ghi chú phát hành của phiên bản này. Xem CHANGELOG.md trong kho mã nguồn.",
     "sync.done": "Đã đồng bộ ({added} mới, {updated} cập nhật)", "sync.conflicts": "{n} xung đột được giữ trong {file}",
     "sync.failed": "Tạm dừng đồng bộ: {reason}", "backup.done": "Đã sao lưu",
 }

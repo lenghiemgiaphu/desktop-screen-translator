@@ -1,0 +1,81 @@
+"""The profile of the application being captured is applied on every capture path of ``main.py``.
+
+``AppController`` is defined inside ``main.build_app`` (it needs Qt), so its methods are compiled from the source and
+run against a stub: the real code is executed, without a display.
+"""
+import ast
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def controller_method(name: str, **namespace):
+    tree = ast.parse((ROOT / "main.py").read_text(encoding="utf-8"))
+    cls = next(n for n in ast.walk(tree) if isinstance(n, ast.ClassDef) and n.name == "AppController")
+    func = next(n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == name)
+    func.returns = None
+    exec(compile(ast.Module(body=[func], type_ignores=[]), "main.py", "exec"), namespace)      # the project's own source
+    return namespace[name]
+
+
+class FakeOverlay:
+    pinned = True
+
+    def __init__(self, log):
+        self.log = log
+
+    def isVisible(self):
+        return True
+
+    def close(self):
+        self.log.append("close")
+
+    def update_capture(self, image, context, rect=None, profile=None):
+        self.log.append(("update", context, profile))
+
+
+class CaptureProfileTests(unittest.TestCase):
+    def setUp(self):
+        self.log = []
+        self.profile = {"engines": ["offline"]}
+
+        def apply_profile(context):
+            self.log.append(("apply", context))
+            return self.profile
+        self.overlay = FakeOverlay(self.log)
+        self.ctl = SimpleNamespace(overlay=self.overlay, _in_place_target=None, services=None,
+                                   extras=SimpleNamespace(apply_profile=apply_profile),
+                                   _pinned_overlay=lambda: self.overlay if self.overlay.pinned else None,
+                                   _show_overlay=lambda overlay: self.log.append(("show", overlay)))
+
+    def capture(self):
+        on_captured = controller_method("on_captured", MultiLineOverlay=lambda *a, **k: k["profile"])
+        on_captured(self.ctl, "image", "rect", "app-b")
+
+    def test_a_pinned_popup_gets_the_profile_of_the_new_application(self):
+        self.capture()
+        self.assertEqual(self.log, [("apply", "app-b"), ("update", "app-b", self.profile)])
+
+    def test_select_a_new_area_gets_the_profile_of_the_new_application(self):
+        self.overlay.pinned = False
+        self.ctl._in_place_target = self.overlay
+        self.capture()
+        self.assertEqual(self.log, [("apply", "app-b"), ("update", "app-b", self.profile)])
+
+    def test_a_new_popup_still_gets_the_profile(self):
+        self.overlay.pinned = False
+        self.capture()
+        self.assertEqual(self.log, ["close", ("apply", "app-b"), ("show", self.profile)])
+
+    def test_retranslate_without_a_popup_uses_the_profile_of_the_last_capture(self):
+        self.ctl.overlay = None
+        self.ctl.last_capture_rect, self.ctl.last_capture_context = "rect", "app-a"
+        controller_method("do_retranslate", MODE_SMART="smart", capture_rect=lambda _r: "grab", qimage_to_pil=lambda q: q,
+                          MultiLineOverlay=lambda *a, **k: k["profile"])(self.ctl)
+        self.assertEqual(self.log, [("apply", "app-a"), ("show", self.profile)])
+
+
+if __name__ == "__main__":
+    unittest.main()

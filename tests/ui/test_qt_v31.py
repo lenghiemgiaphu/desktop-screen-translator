@@ -13,6 +13,8 @@ from PyQt5.QtWidgets import QApplication, QFileDialog, QLineEdit, QMessageBox  #
 from core import packs as pk  # noqa: E402
 from core.context_detector import AppContext  # noqa: E402
 from core.corrections import Corrections  # noqa: E402
+from core.engines.base import Capabilities, TranslationEngine  # noqa: E402
+from core.engines.chain import EngineChain  # noqa: E402
 from core.tm import TranslationMemory  # noqa: E402
 from core.translator import Source  # noqa: E402
 from ui.overlay import MultiLineOverlay  # noqa: E402
@@ -238,3 +240,85 @@ def test_delayed_animations_never_touch_a_deleted_widget(qtbot, services):
     overlay.render_results()
     overlay.render_results()                                    # the first cards are deleted before their timers fire
     qtbot.wait(400)
+
+
+# --------------------------------------------------------------------------- profile of a reused popup, dead switches
+class RecordingEngine(TranslationEngine):
+    def __init__(self, engine_id, log):
+        self.id, self.label, self.log = engine_id, engine_id, log
+        self.capabilities = Capabilities(offline=engine_id == "offline")
+
+    def translate_batch(self, texts, source, target, context=None):
+        self.log.append((self.id, list(texts)))
+        return [f"{self.id}:{t}" for t in texts]
+
+
+def test_a_reused_popup_translates_with_the_engines_of_the_new_application(qtbot, services):
+    log = []
+    services.translator.chain = EngineChain([RecordingEngine(i, log) for i in ("google", "offline")], use_timeout_thread=False)
+    services.ocr = SimpleNamespace(recognize=lambda _image: SimpleNamespace(texts=["first unseen line"], mean_conf=95.0))
+    overlay = make(qtbot, services, image=object(), rect=QRect(0, 0, 50, 50))
+    services.ocr = SimpleNamespace(recognize=lambda _image: SimpleNamespace(texts=["second unseen line"], mean_conf=95.0))
+    language = overlay.target_lang
+    # the shared filter is deliberately left alone: the job itself must carry the restriction
+    overlay.update_capture(object(), AppContext("b.exe", "B"), QRect(0, 0, 50, 50),
+                           profile={"engines": ["offline"], "target_lang": "Japanese"})
+    assert log == [("google", ["first unseen line"]), ("offline", ["second unseen line"])]
+    assert overlay.target_lang == language                          # documented: the open window keeps its language
+    overlay.update_capture(object(), AppContext("c.exe", "C"), QRect(0, 0, 50, 50), profile={})
+    assert "engines" not in overlay.profile                         # the restriction does not stick to the next application
+
+
+def test_whats_new_shows_the_notes_of_the_running_version(qtbot, monkeypatch):
+    import config as cfg
+    from ui.app_extras import AppExtras
+    shown = []
+    monkeypatch.setattr(QMessageBox, "exec_", lambda box: shown.append(box.detailedText()))
+    AppExtras.whats_new(None)
+    assert shown and shown[0].startswith(f"## [{cfg.APP_VERSION}]")
+
+
+def hover_once(monkeypatch, config, hwnd, contexts):
+    """Run the real ``_hover_tick`` over a fake desktop; returns the ``engines`` arguments of the translator."""
+    from core import context_detector
+    from ui import app_extras, lens, snipper
+    asked, asked_hwnd = [], []
+
+    def translate_texts(lines, target, ctx, engines=None):
+        asked.append((ctx.process_name, engines))
+        return [SimpleNamespace(ok=False)]
+    ex = app_extras.AppExtras.__new__(app_extras.AppExtras)
+    app_extras.QObject.__init__(ex)
+    ex.config, ex.hover_card = config, None
+    ex.throttle = SimpleNamespace(moved=lambda _p: None, ready=lambda: True, consumed=lambda: None)
+    ex.hover_budget = SimpleNamespace(engines=lambda: ("offline", "google"))
+    ex.signals, ex.pool = app_extras._Signals(), SimpleNamespace(start=lambda job: job.run())
+    ex.ctl = SimpleNamespace(services=SimpleNamespace(
+        ocr=SimpleNamespace(recognize=lambda _i: SimpleNamespace(texts=["one line"])),
+        translator=SimpleNamespace(translate_texts=translate_texts)))
+    monkeypatch.setattr(lens, "modifier_down", lambda _n: True)
+    monkeypatch.setattr(lens, "hover_capture_rect", lambda _p: QRect(0, 0, 10, 10))
+    monkeypatch.setattr(snipper, "capture_rect", lambda _r: "grab")
+    monkeypatch.setattr(snipper, "qimage_to_pil", lambda _q: SimpleNamespace(width=10))
+    monkeypatch.setattr(context_detector, "get_window_at_cursor", lambda: hwnd)
+    monkeypatch.setattr(context_detector, "get_foreground_context", lambda: contexts[0])
+    monkeypatch.setattr(context_detector, "get_window_context", lambda h: asked_hwnd.append(h) or contexts[h])
+    ex._hover_tick()
+    return asked
+
+
+def test_hover_obeys_the_profile_of_the_window_under_the_cursor(qtbot, config, monkeypatch):
+    config.update(app_profiles={"private.exe": {"engines": ["offline"]}})
+    contexts = {0: AppContext("front.exe", "Front"), 7: AppContext("private.exe", "Private"), 8: AppContext("", "ours")}
+    assert hover_once(monkeypatch, config, 7, contexts) == [("private.exe", ("offline",))]
+    assert hover_once(monkeypatch, config, 0, contexts) == [("front.exe", ("offline", "google"))]   # unknown: foreground
+    assert hover_once(monkeypatch, config, 8, contexts) == []                                       # own / unreadable window
+
+
+def test_hover_treats_a_sensitive_background_window_as_sensitive(qtbot, config, monkeypatch):
+    from ui.app_extras import AppExtras
+    from core import context_detector
+    monkeypatch.setattr(context_detector, "get_window_context", lambda _h: AppContext("keepassxc.exe", "Vault"))
+    stub = SimpleNamespace(config=config, _valid_domains=lambda: set())
+    assert "keepassxc.exe" in config.get("sensitive_processes")
+    assert AppExtras.detect_context(stub, 7).sensitive

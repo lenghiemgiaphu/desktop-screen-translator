@@ -32,7 +32,7 @@ class PipelineJob(QRunnable):
 
     def __init__(self, job_id: int, services: AppServices, signals: WorkerSignals, target_lang: str,
                  context: Optional[AppContext], image=None, texts: Optional[List[str]] = None,
-                 use_failure_cache: bool = True):
+                 use_failure_cache: bool = True, engines: Optional[List[str]] = None):
         super().__init__()
         self.job_id = job_id
         self.services = services
@@ -42,6 +42,9 @@ class PipelineJob(QRunnable):
         self.image = image
         self.texts = texts or []
         self.use_failure_cache = use_failure_cache     # False for Retry: re-send lines that failed recently
+        # The profile's engines, fixed when the job is created: a newer capture of another application must not
+        # change what this job may use while it is still in OCR.
+        self.engines = tuple(engines) if engines else None
 
     def run(self) -> None:
         started = time.monotonic()
@@ -64,7 +67,8 @@ class PipelineJob(QRunnable):
                 self.signals.stage.emit(self.job_id, "Translating\u2026")
                 t1 = time.monotonic()
                 results = self.services.translator.translate_texts(texts, self.target_lang, self.context,
-                                                                use_failure_cache=self.use_failure_cache)
+                                                                use_failure_cache=self.use_failure_cache,
+                                                                engines=self.engines)
                 api_ms = int((time.monotonic() - t1) * 1000)
             self._emit_metrics(results, ocr, ocr_ms, api_ms, int((time.monotonic() - started) * 1000))
             self.signals.finished.emit(self.job_id, results)

@@ -67,6 +67,11 @@ def hover_line(result, point: Tuple[float, float], tolerance: float = DEFAULT_TO
     return str(texts[0]).strip() if len(texts) == 1 else None
 
 
+def restrict(engines: Sequence[str], profile_engines: Optional[Sequence[str]]) -> Tuple[str, ...]:
+    """``engines`` without those the hovered application's profile excludes (no profile engines = no limit)."""
+    return tuple(e for e in engines if not profile_engines or e in profile_engines)
+
+
 class MinuteCap:
     """At most ``limit`` acquisitions in any rolling ``window`` seconds (thread-safe, injectable clock)."""
 

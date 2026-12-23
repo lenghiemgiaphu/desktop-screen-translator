@@ -208,6 +208,10 @@ v3.0 was written in a sandbox without a Windows desktop and without PyQt5. Run `
 **Guard rails (A6)**
 - [ ] Open a password manager and capture something: the pill shows the sensitive notice, nothing is added to History, and an online engine is not used.
 - [ ] Settings > Context > profiles: add `notepad.exe` with a different target language; a capture over Notepad uses it.
+- [ ] Enable Google and the offline engine, restrict `notepad.exe` to `offline`. Capture another application, pin the popup, capture Notepad: the badge names the offline engine (or an error), never Google.
+- [ ] With only Google enabled, restrict `notepad.exe` to `offline`: a capture over Notepad shows "This app's profile allows none of the enabled engines" for lines that are not in the glossary.
+- [ ] Hover translate on: with another window in front, hold Alt over a visible Notepad window (restricted as above): no translation card. Over a password manager in the background: no online translation. Repeat on a second monitor with a different scale.
+- [ ] Tray > What's new shows the notes of the installed version, also in the packaged `.exe`.
 
 ## v4.0 (written without a Windows desktop - every box is unverified)
 **Ctrl+C / shutdown (P0.4)**

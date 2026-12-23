@@ -391,9 +391,18 @@ class ConfigV3Tests(unittest.TestCase):
     def test_defaults_are_conservative(self):
         d = cfg.DEFAULTS
         self.assertEqual([e["id"] for e in d["translation_engines"] if e["enabled"]], ["google"])
-        for key in ("update_check", "hover_translate", "keep_examples", "ocr_ui_automation", "autostart", "use_accent_colour"):
+        for key in ("update_check", "hover_translate", "keep_examples", "autostart", "use_accent_colour"):
             self.assertFalse(d[key], key)
         self.assertEqual((d["effects"], d["ocr_engine"], d["hotkey_backend"], d["ui_language"]), ("full", "auto", "auto", "auto"))
+
+    def test_the_removed_ui_automation_switch_is_dropped_from_old_files(self):
+        self.assertNotIn("ocr_ui_automation", cfg.sanitize({"ocr_ui_automation": True}, apply_env=False))
+
+    def test_the_former_repository_name_is_replaced_and_a_custom_one_kept(self):
+        for stored, used in (("lenghiemgiaphu/UI_Screen_Translator_Tool", cfg.DEFAULT_REPO), ("me/my-fork", "me/my-fork")):
+            self.assertEqual(cfg.sanitize({"update_repo": stored}, apply_env=False)["update_repo"], used)
+        citation = (Path(cfg.__file__).parent / "CITATION.cff").read_text(encoding="utf-8")
+        self.assertIn(f"https://github.com/{cfg.DEFAULT_REPO}\"", citation)          # one project, one address
 
     def test_old_config_files_still_load_and_gain_defaults(self):
         out = cfg.sanitize({"theme": "studio_dark", "hotkey": "f9", "target_lang": "Vietnamese"}, apply_env=False)

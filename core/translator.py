@@ -59,6 +59,8 @@ def classify_error(exc: BaseException) -> ErrorKind:
 
 
 BLOCKED_SENSITIVE = "sensitive"     # TranslationResult.error_kind: online engines are off for a sensitive app
+BLOCKED_PROFILE = "profile"         # error_kind: the application profile allows none of the enabled engines
+DEFAULT_ENGINE = "google"           # id of the engine behind the single-backend path (no chain)
 USER_ENGINE = "user"                # TranslationResult.engine of a translation the user corrected in the popup
 MEMORY_ENGINE = "memory"            # TranslationResult.engine of a translation-memory answer (Source stays CACHE)
 
@@ -97,6 +99,8 @@ class TranslationResult:
             return ""
         if self.error_kind == BLOCKED_SENSITIVE:
             return "Online translation is off for this app (sensitive) - use an offline engine or the glossary"
+        if self.error_kind == BLOCKED_PROFILE:
+            return "This app's profile allows none of the enabled engines - check Settings > Context and Translation engines"
         if self.error_kind == ErrorKind.RATE_LIMIT.value:
             wait = max(1, int(math.ceil(self.retry_after))) if self.retry_after else 0
             return f"Rate limited - retrying in {wait} s" if wait else "Rate limited - try again in a moment"
@@ -265,7 +269,6 @@ class HybridTranslator:
         # single-backend path below (the default: only Google enabled).
         self.tm = tm                                    # core.tm.TranslationMemory or None (no memory)
         self.share_site_with_ai = False                 # setting: the short site label may go to AI engines
-        self.engine_filter: Optional[Tuple[str, ...]] = None   # application profile: only these engine ids
         self._chain = None
         self._fingerprint_cache: Tuple[int, str] = (-1, "")
         self.chain = chain
@@ -284,22 +287,30 @@ class HybridTranslator:
         self._fingerprint_cache = (-1, "")
         self.cache.clear()
 
-    def engine_fingerprint(self) -> str:
-        """Identifies the engine setup: part of the cache key, so reordering / enabling engines is effective at once."""
+    def _any_engine_allowed(self, engines: Optional[Sequence[str]]) -> bool:
+        """False when ``engines`` rules out every enabled engine: then nothing may be sent anywhere."""
+        if engines is None:
+            return True
+        enabled = [DEFAULT_ENGINE] if self._chain is None else [getattr(e, "id", "?") for e in self._chain.engines]
+        return any(e in engines for e in enabled)
+
+    def engine_fingerprint(self, engines: Optional[Sequence[str]] = None) -> str:
+        """Identifies the engine setup of a call (``engines`` = its restriction): part of the cache key, so reordering /
+        enabling engines is effective at once and a restricted app never gets the answer of an engine it excludes."""
         if self._chain is None:
             return "legacy"
         try:
             ids = [str(getattr(e, "id", "?")) for e in self._chain.engines
                    if getattr(e, "is_configured", lambda: True)()
-                   and (self.engine_filter is None or getattr(e, "id", "?") in self.engine_filter)]
+                   and (engines is None or getattr(e, "id", "?") in engines)]
             return "|".join(ids)
         except Exception:  # noqa: BLE001 - a broken engine must not break the cache
             return "chain"
 
-    def _cache_key(self, text: str, gt_code: str, domain: str) -> tuple:
+    def _cache_key(self, text: str, gt_code: str, domain: str, engines: Optional[Sequence[str]] = None) -> tuple:
         """(text, target, domain class, engine fingerprint): the same untranslated string in an IDE and in Office
         is cached separately, and a changed engine setup never serves old answers."""
-        return (text, gt_code, domain or GENERAL, self.engine_fingerprint())
+        return (text, gt_code, domain or GENERAL, self.engine_fingerprint(engines))
 
     def set_stores(self, stores: Sequence[Glossary]) -> None:
         """Replace the lookup stores (Glossary, enabled packs, Database): sorted by kind, given order kept inside a kind."""
@@ -331,8 +342,9 @@ class HybridTranslator:
         """Translate ``texts``. ``use_failure_cache=False`` (the Retry button) re-sends lines that
         failed in the last 30 s instead of answering with the remembered error.
 
-        ``engines`` restricts THIS call to those engine ids (hover translate uses it to stay on cheap engines); the
-        application profile's own filter still applies on top, so the call can only get narrower, never wider."""
+        ``engines`` restricts the call to those engine ids: the application's profile, for hover also the cheap engines.
+        It is an argument and not translator state, so a capture of another app cannot change it. ``None`` = no limit; when
+        no enabled engine is in it, lines without a local answer fail with ``BLOCKED_PROFILE`` and nothing is sent."""
         codes = lang_codes(target_lang_name)
         db_code, gt_code = codes["db"], codes["gt"]
         domain = context.domain if context else GENERAL
@@ -377,7 +389,7 @@ class HybridTranslator:
                     results[i] = TranslationResult(text, memo.text, Source.CACHE, pinyin=pinyin_for_pair(text, memo.text),
                                                    engine=MEMORY_ENGINE, engine_label="Memory")
                     continue
-            cached = self.cache.get(self._cache_key(text, gt_code, domain))
+            cached = self.cache.get(self._cache_key(text, gt_code, domain, engines))
             if cached is not None:
                 if isinstance(cached, str):                       # an entry written by older code
                     cached = CachedTranslation(cached)
@@ -405,9 +417,13 @@ class HybridTranslator:
                 for idx, text in items:                  # nothing local can answer: say so, never go online
                     results[idx] = TranslationResult(text, "", Source.ERROR, error="online translation is off",
                                                      error_kind=BLOCKED_SENSITIVE)
+            elif not self._any_engine_allowed(engines):
+                for idx, text in items:
+                    results[idx] = TranslationResult(text, "", Source.ERROR, error="no enabled engine is allowed for this app",
+                                                     error_kind=BLOCKED_PROFILE)
             elif self.chain is not None:
                 self._translate_with_chain(bucket, items, gt_code, db_code, context, results, domain, sensitive,
-                                           only=self._narrow(engines))
+                                           only=engines)
             else:
                 self._translate_pending(bucket, items, gt_code, results, domain)
 
@@ -513,13 +529,6 @@ class HybridTranslator:
         except Exception:  # noqa: BLE001 - learning is best effort
             log.debug("translation memory learn failed", exc_info=True)
 
-    def _narrow(self, engines: Optional[Sequence[str]]) -> Optional[Tuple[str, ...]]:
-        """The engine ids allowed for one call: the profile filter, further restricted by ``engines`` when given."""
-        profile = self.engine_filter
-        if engines is None:
-            return profile
-        return tuple(e for e in engines if profile is None or e in profile)
-
     def _translate_with_chain(self, source: str, items: List[Tuple[int, str]], gt_code: str, db_code: str,
                               context: Optional[AppContext],
                               results: List[Optional[TranslationResult]], domain: str = GENERAL,
@@ -535,7 +544,7 @@ class HybridTranslator:
                     if not detected:
                         guess = detect_source_lang(text)
                         detected = guess.code if guess.code and guess.code != "und" else ""
-                    self.cache.put(self._cache_key(text, gt_code, domain),
+                    self.cache.put(self._cache_key(text, gt_code, domain, only),
                                    CachedTranslation(outcome.text, outcome.engine_id, outcome.engine_label, detected))
                     if not sensitive:
                         self._learn(text, outcome.text, gt_code, domain, outcome.engine_id)

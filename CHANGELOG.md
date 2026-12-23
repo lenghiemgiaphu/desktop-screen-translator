@@ -6,7 +6,13 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - **Application profile of a reused popup.** A pinned popup, "Select a new area" and Re-translate without an open popup kept the engines and OCR
   engine of the previously captured application, so text of an application restricted to an offline engine could go to an online one. The profile is
   now applied on every capture, and each job carries its own engine list. The open window keeps its language and compact mode.
-  **Known gap, not fixed:** when Google is the only enabled engine, a profile's engine list is still ignored.
+- **Profile engines with only Google enabled (privacy).** The default single-engine path ignored a profile's engine list, so an app limited to
+  `offline` was still sent to Google. It now sends nothing and the card says why; glossary and memory answers still work. The limit is passed with
+  every call instead of being shared state, and is part of the cache key.
+- **Hover translate** used the engine limits of the last capture and the context of the foreground window. It now uses the window under the cursor,
+  for the profile and for the sensitive-application guard, and does nothing over the app's own windows or a window whose process cannot be read.
+- **Update check** asks the renamed repository `desktop-screen-translator`; the former name stored in older config files is replaced on load. (The former
+  name still worked through GitHub's redirect.)
 - **"What's new"** showed v3.1 notes from source and a dead reference in the packaged app. It now shows the section of the running version from
   `CHANGELOG.md`, which `build.spec` bundles (the rebuilt `.exe` is UNVERIFIED).
 ### Removed

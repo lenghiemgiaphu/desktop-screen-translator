@@ -1352,10 +1352,14 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         self.domain_combo.setCurrentIndex(max(index, 0))
         self.domain_combo.blockSignals(blocked)
 
-    def update_capture(self, image, context: Optional[AppContext], rect=None) -> None:
+    def update_capture(self, image, context: Optional[AppContext], rect=None, profile: Optional[dict] = None) -> None:
         """Show a new capture inside this window instead of closing and recreating it (pinned
-        windows for new captures; every window for Re-scan / "Select a new area")."""
+        windows for new captures; every window for Re-scan / "Select a new area").
+
+        ``profile`` is the captured application's profile. Its engines apply to the new job; the language and the
+        compact mode of the open window are kept, like its position and size."""
         self.context = context
+        self.profile = dict(profile or {})
         if rect is not None:
             self.capture_rect = rect
         self.has_capture = True
@@ -1427,7 +1431,8 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         self._job_domain = context.domain
         self.show_loading("Recognizing text\u2026" if image is not None else "Translating\u2026")
         job = PipelineJob(self.job_id, self.services, self.signals, self.target_lang, context,
-                          image=image, texts=texts, use_failure_cache=use_failure_cache)
+                          image=image, texts=texts, use_failure_cache=use_failure_cache,
+                          engines=self.profile.get("engines"))
         self.update_save_state()
         self.update_rescan_state()
         self.services.pool.start(job)

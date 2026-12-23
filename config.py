@@ -22,7 +22,7 @@ from core.web_context import sanitize_web_rules
 from core.engines.registry import DEFAULT_ORDER, sanitize_engine_list, sanitize_engine_settings
 from core.integration import is_portable, portable_data_dir
 from core.languages import DEFAULT_TARGET_LANG, LANG_MAP, PREFERRED_OCR_LANGS  # noqa: F401 (re-export)
-from core.updates import DEFAULT_REPO, valid_repo
+from core.updates import DEFAULT_REPO, current_repo, valid_repo
 
 log = logging.getLogger(__name__)
 
@@ -68,7 +68,6 @@ DEFAULTS: Dict[str, object] = {
     "engine_settings": {},           # non-secret per-engine settings (endpoint, model, region); keys live in the vault
     "llm_usage": {"tokens_in": 0, "tokens_out": 0},
     "ocr_engine": "auto",            # "auto" | "tesseract" | "windows" | "onnx"
-    "ocr_ui_automation": False,      # EXPERIMENTAL: read native controls through UI Automation
     "app_rules": {},                 # {"acrobat.exe": "academic"}: per-application domain lock
     "custom_domains": {},            # {"medical": {"label": "Medical", "boost": 12, "penalty": 8}}
     # --- v3.1 ---
@@ -239,7 +238,7 @@ def _sanitize_v3(raw: dict, out: dict) -> None:
     for key, allowed in choices.items():
         if raw.get(key) in allowed:
             out[key] = raw[key]
-    for key in ("use_accent_colour", "compact_mode", "hover_actions", "ocr_ui_automation", "autostart", "update_check",
+    for key in ("use_accent_colour", "compact_mode", "hover_actions", "autostart", "update_check",
                 "hover_translate", "hover_allow_llm", "keep_examples", "snap_to_edge", "onboarding_done", "engine_hint_shown"):
         if isinstance(raw.get(key), bool):
             out[key] = raw[key]
@@ -264,7 +263,7 @@ def _sanitize_v3(raw: dict, out: dict) -> None:
     _sanitize_v31(raw, out)
     _sanitize_tts(raw, out)
     repo = raw.get("update_repo")
-    out["update_repo"] = repo.strip() if isinstance(repo, str) and valid_repo(repo.strip()) else DEFAULT_REPO
+    out["update_repo"] = current_repo(repo.strip()) if isinstance(repo, str) and valid_repo(repo.strip()) else DEFAULT_REPO
     last = raw.get("last_update_check")
     out["last_update_check"] = last if isinstance(last, str) and len(last) <= 40 else ""
 

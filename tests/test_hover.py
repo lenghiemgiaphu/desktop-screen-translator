@@ -8,7 +8,7 @@ from core import hover, i18n
 from core.engines.base import Capabilities, TranslationEngine
 from core.engines.chain import EngineChain
 from core.glossary import KIND_DATABASE, Glossary
-from core.translator import HybridTranslator, Source
+from core.translator import BLOCKED_PROFILE, HybridTranslator, Source
 
 
 def block(text, x, y, w, h):
@@ -178,15 +178,49 @@ class TranslatorEngineRestrictionTests(unittest.TestCase):
         make_translator(log).translate_texts(["Hello unseen phrase"], "Vietnamese", engines=hover.CHEAP_ENGINES + ("llm",))
         self.assertEqual(log, ["llm"])
 
-    def test_the_call_can_only_narrow_the_application_profile_never_widen_it(self):
+    def test_hover_engines_are_narrowed_by_the_profile_never_widened(self):
+        self.assertEqual(hover.restrict(hover.CHEAP_ENGINES, ["offline", "deepl"]), ("offline",))
+        self.assertEqual(hover.restrict(hover.CHEAP_ENGINES, ["deepl"]), ())
+        for no_limit in (None, []):
+            self.assertEqual(hover.restrict(hover.CHEAP_ENGINES, no_limit), hover.CHEAP_ENGINES)
+
+    def test_no_allowed_engine_sends_nothing_and_says_why(self):
+        for engines in ((), ("offline",)):
+            log = []
+            res = make_translator(log).translate_texts(["Hello unseen phrase"], "Vietnamese", engines=engines)[0]
+            self.assertEqual((log, res.source, res.error_kind), ([], Source.ERROR, BLOCKED_PROFILE))
+            self.assertIn("profile", res.error_message)
+
+    def test_a_restricted_app_does_not_get_the_cached_answer_of_an_excluded_engine(self):
         log = []
         tr = make_translator(log)
-        tr.engine_filter = ("google",)                               # profile: Google only
-        tr.translate_texts(["Hello unseen phrase"], "Vietnamese", engines=("llm", "deepl"))
-        self.assertEqual(log, [])                                    # the intersection is empty: nothing may be called
-        tr.translate_texts(["Another unseen phrase"], "Vietnamese", engines=("llm", "google"))
-        self.assertEqual(log, ["google"])
-        self.assertEqual(tr.engine_filter, ("google",))              # the shared attribute was not touched
+        tr.translate_texts(["Hello unseen phrase"], "Vietnamese")
+        res = tr.translate_texts(["Hello unseen phrase"], "Vietnamese", engines=("google",))[0]
+        self.assertEqual((log, res.engine), (["llm", "google"], "google"))
+        self.assertIs(tr.translate_texts(["Hello unseen phrase"], "Vietnamese", engines=("google",))[0].source, Source.CACHE)
+
+
+class DefaultGoogleRestrictionTests(unittest.TestCase):
+    """Only Google enabled = no chain: the single-backend path must obey the profile too."""
+
+    def setUp(self):
+        self.calls = []
+        self.tr = HybridTranslator([Glossary(data={"E1": {"en": "Save", "vi": "Lưu"}}, kind=KIND_DATABASE)], tm=None,
+                                   backend=lambda text, s, t: self.calls.append(text) or "X")
+
+    def test_an_offline_only_profile_never_reaches_google(self):
+        res = self.tr.translate_texts(["Private unseen phrase", "Save"], "Vietnamese", engines=("offline",))
+        self.assertEqual(self.calls, [])
+        self.assertEqual((res[0].error_kind, res[1].translated), (BLOCKED_PROFILE, "Lưu"))      # local answers still work
+
+    def test_the_block_is_not_remembered_for_other_applications(self):
+        self.tr.translate_texts(["Shared phrase"], "Vietnamese", engines=("offline",))
+        self.assertTrue(self.tr.translate_texts(["Shared phrase"], "Vietnamese")[0].ok)
+
+    def test_a_profile_that_lists_google_and_no_profile_still_translate(self):
+        self.tr.translate_texts(["First phrase"], "Vietnamese", engines=("offline", "google"))
+        self.tr.translate_texts(["Second phrase"], "Vietnamese")
+        self.assertEqual(self.calls, ["First phrase", "Second phrase"])
 
     def test_a_glossary_hit_never_reaches_an_engine(self):
         log = []

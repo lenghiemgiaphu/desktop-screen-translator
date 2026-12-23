@@ -191,7 +191,7 @@ class DocumentLinkTests(unittest.TestCase):
 
 class CodeHygieneTests(unittest.TestCase):
     def test_no_debug_prints_or_todo_markers_in_the_app(self):
-        for path in list((ROOT / "core").glob("*.py")) + list((ROOT / "ui").glob("*.py")) + [ROOT / "config.py"]:
+        for path in list((ROOT / "core").rglob("*.py")) + list((ROOT / "ui").glob("*.py")) + [ROOT / "config.py"]:
             tree = ast.parse(path.read_text(encoding="utf-8"))
             prints = [n.lineno for n in ast.walk(tree) if isinstance(n, ast.Call)
                       and isinstance(n.func, ast.Name) and n.func.id == "print"]
@@ -212,7 +212,7 @@ class CodeHygieneTests(unittest.TestCase):
             self.assertNotRegex(path.read_text(encoding="utf-8"), r"#[0-9a-fA-F]{6}\b", path.name)
 
     def test_core_never_imports_qt(self):
-        for path in (ROOT / "core").glob("*.py"):
+        for path in (ROOT / "core").rglob("*.py"):
             for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
                 names = []
                 if isinstance(node, ast.Import):

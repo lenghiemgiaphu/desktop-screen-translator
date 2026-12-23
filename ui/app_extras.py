@@ -32,7 +32,7 @@ from core.sensitive import match_sensitive, resolve_profile, sanitize_app_profil
 from core.tm import TranslationMemory
 from core.engines.registry import build_chain, is_default_chain
 from core.glossary_tools import Snapshot  # noqa: F401  (documented type)
-from core.hover import HoverBudget, cursor_in_image, hover_line
+from core.hover import HoverBudget, cursor_in_image, hover_line, restrict
 from core.lens_layout import Throttle
 from core.ocr.onnx_ocr import OnnxBackend
 from core.ocr.selector import AutoOcr
@@ -126,18 +126,18 @@ class AppExtras(QObject):
     def apply_domains(self) -> None:
         context_detector.set_custom_domains(self.config.get("custom_domains"))
 
-    def detect_context(self):
-        """The foreground window's context: the ONE entry point (hotkey, selection, hover, clipboard).
+    def detect_context(self, hwnd: int = 0):
+        """The context of the foreground window, or of ``hwnd`` (hover): the ONE entry point for every feature.
 
         Precedence (core.web_context.resolve): user web rules > user app rules > built-in web rules >
         process list > title hints. The manual domain lock of the popup is applied later by the overlay.
         Optionally the browser's host is read through UI Automation (``web_context_uia``, off by default,
         150 ms hard timeout, reduced to a hostname at once).
         """
-        fg = context_detector.get_foreground_context()
+        fg = context_detector.get_window_context(hwnd) if hwnd else context_detector.get_foreground_context()
         host = ""
         if self.config.get("web_context_uia") and fg.process_name in web_context.BROWSER_PROCESSES:
-            host = self.host_reader.read_host(fg.process_name, context_detector.get_foreground_hwnd())
+            host = self.host_reader.read_host(fg.process_name, hwnd or context_detector.get_foreground_hwnd())
         app_rules = context_detector.sanitize_app_rules(self.config.get("app_rules"))
         for proc, prof in sanitize_app_profiles(self.config.get("app_profiles"), self._valid_domains()).items():
             if "domain" in prof:
@@ -223,13 +223,15 @@ class AppExtras(QObject):
     def clear_corrections(self) -> None:
         self.corrections.clear()
 
+    def profile_for(self, context) -> dict:
+        """The profile of the application in ``context`` (``{}`` = none)."""
+        return resolve_profile(getattr(context, "process_name", ""),
+                               sanitize_app_profiles(self.config.get("app_profiles"), self._valid_domains()))
+
     def apply_profile(self, context) -> dict:
-        """Per-application profile for the capture that is starting: engines and OCR engine are applied here;
-        target language / compact mode are passed to the popup. Returns the profile (``{}`` = none)."""
-        profile = resolve_profile(getattr(context, "process_name", ""),
-                                  sanitize_app_profiles(self.config.get("app_profiles"), self._valid_domains()))
-        engines = profile.get("engines")
-        self.ctl.services.translator.engine_filter = tuple(engines) if engines else None
+        """Per-application profile for the capture that is starting: the OCR engine is applied here; engines, target
+        language and compact mode go to the popup, whose jobs carry them. Returns the profile (``{}`` = none)."""
+        profile = self.profile_for(context)
         ocr = self.ctl.ocr
         if isinstance(ocr, AutoOcr):
             ocr.configure(profile.get("ocr_engine") or self.config.get("ocr_engine"),
@@ -338,11 +340,16 @@ class AppExtras(QObject):
         from ui.snipper import capture_rect, qimage_to_pil
         if self.hover_card is not None:
             self.hover_card.hide()                          # never grab our own card
+        hwnd = context_detector.get_window_at_cursor()      # the hovered window need not be the foreground one
+        ctx = self.detect_context(hwnd)
+        if hwnd and not ctx.process_name:
+            return                                          # our own window, or an app whose limits cannot be known
+        allowed = self.profile_for(ctx).get("engines")
         region = hover_capture_rect(pos)
         qimg = capture_rect(region)
         if qimg is None:
             return
-        image, ctx = qimage_to_pil(qimg), self.detect_context()
+        image = qimage_to_pil(qimg)
         target = self.config.get("last_target_lang")
         services = self.ctl.services
         dpr = image.width / max(1, region.width())                  # grabbed pixels per logical pixel
@@ -354,7 +361,7 @@ class AppExtras(QObject):
             line = hover_line(result, point, 12.0 * dpr)             # the block under the cursor, never "the longest line"
             if not line:
                 return None
-            tr = services.translator.translate_texts([line], target, ctx, engines=budget.engines())[0]
+            tr = services.translator.translate_texts([line], target, ctx, engines=restrict(budget.engines(), allowed))[0]
             return (pos, f"{line}\n→ {tr.translated}") if tr.ok else None
         self.pool.start(_FuncJob("hover", work, self.signals))
 
@@ -518,14 +525,11 @@ class AppExtras(QObject):
             pass
 
     def whats_new(self) -> None:
-        notes = cfg_mod.BASE_DIR / "docs" / "CHANGES_v2.md"
-        text = ""
         try:
-            raw = notes.read_text(encoding="utf-8")
-            start = raw.find(f"## v{cfg_mod.APP_VERSION}")
-            text = raw[start:start + 3000] if start >= 0 else raw[:3000]
+            changelog = (cfg_mod.BASE_DIR / "CHANGELOG.md").read_text(encoding="utf-8")     # bundled by build.spec
         except OSError:
-            text = "See docs/CHANGES_v2.md"
+            changelog = ""
+        text = updates.notes_for_version(changelog, cfg_mod.APP_VERSION) or i18n.tr("whatsnew.missing")
         box = QMessageBox(QMessageBox.Information, cfg_mod.APP_NAME, i18n.tr("whatsnew.title", version=cfg_mod.APP_VERSION))
         box.setDetailedText(text)
         box.setText(i18n.tr("whatsnew.title", version=cfg_mod.APP_VERSION))

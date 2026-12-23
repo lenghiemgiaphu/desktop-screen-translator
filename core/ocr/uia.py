@@ -1,8 +1,10 @@
 """EXPERIMENTAL: read control names from the Windows UI Automation tree (zero OCR error for native UIs).
 
-Off by default (``ocr_ui_automation``). Uses the optional ``uiautomation`` package, imported lazily; the
+NOT CONNECTED to the app: no capture path calls this module, so there is no setting for it (the switch that once
+claimed to enable it did nothing and was removed). Uses the optional ``uiautomation`` package, imported lazily; the
 rectangle filtering and ordering below are pure functions and unit-tested. Web pages, games and custom-drawn
-UIs expose little or nothing, so this is a *supplement*: when it returns nothing the normal OCR runs.
+UIs expose little or nothing, so it could only ever supplement OCR. Before connecting it, read the tree of the captured
+window by handle and before the snipper opens: at OCR time the foreground window is the app's own popup.
 """
 from __future__ import annotations
 

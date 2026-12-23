@@ -246,7 +246,41 @@ def get_foreground_hwnd() -> int:
         return 0
 
 
-def _win32_foreground() -> AppContext:  # pragma: no cover - Windows only
+def get_window_context(hwnd: int) -> AppContext:
+    """Like :func:`get_foreground_context` for the window ``hwnd``; no process name when it is ours or unreadable."""
+    if sys.platform != "win32" or not hwnd:
+        return AppContext()
+    try:
+        return _win32_foreground(hwnd)
+    except Exception:  # noqa: BLE001 - never let context detection break a capture
+        return AppContext()
+
+
+def get_window_at_cursor() -> int:
+    """Handle of the top-level window under the mouse cursor (0 when unknown / not Windows)."""
+    if sys.platform != "win32":
+        return 0
+    try:  # pragma: no cover - Windows only
+        import ctypes
+        from ctypes import wintypes
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        user32.GetCursorPos.argtypes = [ctypes.POINTER(wintypes.POINT)]
+        user32.WindowFromPoint.argtypes = [wintypes.POINT]
+        user32.WindowFromPoint.restype = wintypes.HWND
+        user32.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
+        user32.GetAncestor.restype = wintypes.HWND
+        point = wintypes.POINT()                             # physical pixels, unlike QCursor.pos()
+        if not user32.GetCursorPos(ctypes.byref(point)):
+            return 0
+        hwnd = user32.WindowFromPoint(point)
+        ga_root = 2
+        return int(user32.GetAncestor(hwnd, ga_root) or hwnd) if hwnd else 0
+    except Exception:  # noqa: BLE001
+        return 0
+
+
+def _win32_foreground(hwnd: int = 0) -> AppContext:  # pragma: no cover - Windows only
+    """Context of the foreground window, or of ``hwnd`` when given."""
     import ctypes
     import sys
     from ctypes import wintypes
@@ -271,7 +305,7 @@ def _win32_foreground() -> AppContext:  # pragma: no cover - Windows only
     kernel32.QueryFullProcessImageNameW.restype = wintypes.BOOL
     kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
 
-    hwnd = user32.GetForegroundWindow()
+    hwnd = hwnd or user32.GetForegroundWindow()
     if not hwnd:
         return AppContext()
 

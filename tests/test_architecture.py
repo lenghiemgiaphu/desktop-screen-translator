@@ -12,15 +12,28 @@ def imported_modules(path: Path):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 yield alias.name
-        elif isinstance(node, ast.ImportFrom) and node.module:
-            yield node.module
+        elif isinstance(node, ast.ImportFrom):
+            if node.module:
+                yield node.module
+            else:                                   # ``from .. import ui``
+                for alias in node.names:
+                    yield alias.name
+
+
+def core_files():
+    """Every module of ``core/``, sub-packages (``core/engines``, ``core/ocr``) included."""
+    return sorted((ROOT / "core").rglob("*.py"))
 
 
 class QtFreeCoreTests(unittest.TestCase):
-    def test_core_never_imports_pyqt5(self):
-        for path in sorted((ROOT / "core").glob("*.py")):
+    def test_the_scan_reaches_the_sub_packages(self):
+        folders = {path.parent.name for path in core_files()}
+        self.assertLessEqual({"core", "engines", "ocr"}, folders)
+
+    def test_core_never_imports_qt(self):
+        for path in core_files():
             for module in imported_modules(path):
-                self.assertFalse(module.startswith("PyQt5"), f"{path.name} imports {module}")
+                self.assertFalse(module.startswith(("PyQt", "PySide")), f"{path.relative_to(ROOT)} imports {module}")
 
     def test_config_and_theme_engine_are_qt_free(self):
         for path in (ROOT / "config.py", ROOT / "ui" / "styles.py"):
@@ -28,9 +41,9 @@ class QtFreeCoreTests(unittest.TestCase):
                 self.assertFalse(module.startswith("PyQt5"), f"{path.name} imports {module}")
 
     def test_core_does_not_depend_on_the_ui_layer(self):
-        for path in sorted((ROOT / "core").glob("*.py")):
+        for path in core_files():
             for module in imported_modules(path):
-                self.assertFalse(module == "ui" or module.startswith("ui."), f"{path.name} imports {module}")
+                self.assertFalse(module == "ui" or module.startswith("ui."), f"{path.relative_to(ROOT)} imports {module}")
 
     def test_widgets_use_theme_tokens_not_hardcoded_colours(self):
         import re

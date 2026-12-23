@@ -5,11 +5,12 @@ import re
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
-from typing import Callable, Optional, Tuple
+from typing import Callable, List, Optional, Tuple
 
 from . import jsonsafe
 
-DEFAULT_REPO = "lenghiemgiaphu/UI_Screen_Translator_Tool"
+DEFAULT_REPO = "lenghiemgiaphu/desktop-screen-translator"
+RENAMED_REPO = "lenghiemgiaphu/UI_Screen_Translator_Tool"     # former name, still stored in older config files
 API = "https://api.github.com/repos/{repo}/releases/latest"
 _REPO_RE = re.compile(r"^[A-Za-z0-9_.-]{1,60}/[A-Za-z0-9_.-]{1,100}$")
 _VER_RE = re.compile(r"(\d+)\.(\d+)(?:\.(\d+))?")
@@ -31,6 +32,28 @@ def parse_version(text: str) -> Optional[Tuple[int, int, int]]:
 def is_newer(candidate: str, current: str) -> bool:
     a, b = parse_version(candidate), parse_version(current)
     return bool(a and b and a > b)
+
+
+def notes_for_version(changelog: str, version: str) -> str:
+    """The section of ``version`` in a Markdown changelog (``## [4.0.2] ...`` or ``## v4.0.2 ...``), ``""`` if absent."""
+    if not version:
+        return ""
+    heading = re.compile(rf"^## (?:\[{re.escape(version)}\]|v?{re.escape(version)}(?![\w.]))")
+    out: List[str] = []
+    for line in changelog.splitlines():
+        if line.startswith("## "):
+            if out:
+                break
+            if heading.match(line):
+                out.append(line)
+        elif out:
+            out.append(line)
+    return "\n".join(out).strip()
+
+
+def current_repo(repo: str) -> str:
+    """The repository to ask: a stored former name of this project becomes the present one."""
+    return DEFAULT_REPO if repo.casefold() == RENAMED_REPO.casefold() else repo
 
 
 def valid_repo(repo: str) -> bool:
