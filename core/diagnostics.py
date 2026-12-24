@@ -1,7 +1,8 @@
 """Redacted diagnostics for the crash dialog / Settings > Advanced (safe to paste into a bug report).
 
 Never included: device id, recognised or translated text, API keys / endpoints, file names of the user's
-documents, the Windows user name (paths are rewritten to ``<user>``).
+documents, the names of the applications, sites and window titles in the user's rules (only their number), the Windows
+user name (paths are rewritten to ``<user>``). Exception messages are removed: they can quote the text on the screen.
 """
 from __future__ import annotations
 
@@ -15,7 +16,13 @@ from typing import Dict, Iterable, List, Mapping, Optional
 
 _SECRET_KEYS = ("device_uuid", "supabase_anon_key", "supabase_url", "api_key", "key", "token", "password")
 _DROP_KEYS = {"tesseract_path", "sync_folder"}                     # paths: reported only as <set>
+_COUNT_ONLY = {"app_rules", "app_profiles", "web_rules", "custom_domains", "sensitive_processes", "sensitive_titles"}
 _WIN_USER = re.compile(r"(?i)([A-Z]:[\\/]+Users[\\/]+)[^\\/\s\"']+")
+_LOG_HEAD = re.compile(r"^(\d{4}-\d\d-\d\d [\d:,]+ [A-Z]+ [\w.]+: )(.*)$")
+_TRANSLATION_LOGGERS = (" core.translator: ", " core.engines.chain: ")
+_SAFE_FAILURE = re.compile(r"^kind=\w+, error=\w+(, http=\d{3})?(; falling back to per-line)?$")
+_FRAME = re.compile(r'^\s*File "[^"]*", line \d+')
+_EXCEPTION = re.compile(r"^([A-Za-z_][\w.]*(?:Error|Exception|Interrupt|Exit|Warning|Timeout|NotFound|Requests))\b(: .*)?$")
 _POSIX_USER = re.compile(r"(/(?:home|Users)/)[^/\s\"']+")
 
 
@@ -35,20 +42,50 @@ def _safe_user() -> str:
         return os.environ.get("USERNAME", "") or os.environ.get("USER", "")
 
 
+def redact_traceback(text: str) -> List[str]:
+    """Frames and exception classes only: an exception message or a source line can contain what was on the screen."""
+    out: List[str] = []
+    for line in (text or "").splitlines():
+        error = _EXCEPTION.match(line.strip())
+        if _FRAME.match(line) or line.startswith("Traceback "):
+            out.append(redact_paths(line.rstrip()))
+        elif error:
+            out.append(error.group(1) + (": <message removed>" if error.group(2) else ""))
+    return out
+
+
+def redact_log(lines: Iterable[str]) -> List[str]:
+    """Log lines for a report. Up to 4.1.0 a failed request was logged with the text to translate, sometimes over several
+    lines, and old log files stay on disk: such details are cut, and lines without a log header are kept only as frames."""
+    out: List[str] = []
+    for line in lines:
+        head = _LOG_HEAD.match(line.rstrip())
+        if head is None:
+            out.extend(redact_traceback(line))
+            continue
+        prefix, message = head.groups()
+        if any(name in prefix for name in _TRANSLATION_LOGGERS) and " failed" in message:
+            before, _, details = message.partition(" failed")
+            details = details.lstrip(", ")
+            message = f"{before} failed, {details}" if _SAFE_FAILURE.match(details) else f"{before} failed <details removed>"
+        out.append(redact_paths(prefix + message))
+    return out
+
+
 def redact_config(values: Mapping[str, object]) -> Dict[str, object]:
     out: Dict[str, object] = {}
     for key, value in values.items():
         low = key.lower()
-        if any(s in low for s in _SECRET_KEYS):
+        if "hotkey" not in low and any(s in low for s in _SECRET_KEYS):
             out[key] = "<hidden>" if value else ""
         elif key in _DROP_KEYS:
             out[key] = "<set>" if value else ""
         elif key == "engine_settings":
             out[key] = {eid: sorted(v) for eid, v in value.items()} if isinstance(value, dict) else {}
-        elif key in ("overlay_geometry", "glossary_geometry", "database_geometry") or key.endswith("_header_state"):
+        elif key.endswith(("_geometry", "_header_state")):
             continue                                              # noise, and screen names can identify a machine
-        elif key == "app_rules" and isinstance(value, dict):
-            out[key] = f"{len(value)} rule(s)"
+        elif key in _COUNT_ONLY and isinstance(value, (dict, list)):
+            out[key] = f"{len(value)} rule(s)"                    # names of the user's applications, sites and window titles
         else:
             out[key] = value
     return out
@@ -71,8 +108,8 @@ def build_report(config_values: Mapping[str, object], *, app_version: str, versi
     for key, value in sorted(redact_config(config_values).items()):
         lines.append(f"  {key}: {value}")
     if traceback_text:
-        lines += ["", "Last error:", redact_paths(traceback_text)]
-    tail = [redact_paths(l.rstrip()) for l in list(log_tail)[-40:]]
+        lines += ["", "Last error:"] + redact_traceback(traceback_text)
+    tail = redact_log(list(log_tail)[-40:])
     if tail:
         lines += ["", "Log tail:"] + ["  " + l for l in tail]
     return "\n".join(lines)

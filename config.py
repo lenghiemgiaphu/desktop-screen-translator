@@ -26,7 +26,7 @@ from core.updates import DEFAULT_REPO, current_repo, valid_repo
 
 log = logging.getLogger(__name__)
 
-APP_VERSION = "4.1.0"
+APP_VERSION = "4.1.1"
 
 APP_NAME = "Contextual UI Screen Translator"
 APP_SERVER_NAME = "ContextualUITranslatorSingleInstance_v3"

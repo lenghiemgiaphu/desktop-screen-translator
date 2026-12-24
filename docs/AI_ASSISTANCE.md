@@ -18,6 +18,9 @@ Transparency matters for admissions: readers want to know what *you* can explain
   stream) and the UICT-Natural pilot (program choice, script, sense screening) and X1 v2 / v3
   (hypotheses, design, code, runs, interpretation, and the correction of a bias in the first X1 v2 analysis) were found, written and tested by an AI assistant (Claude Code) at the owner's request. The owner has decided to study the code after the
   final release, so nothing in this list is claimed as written or fully understood by the owner today.
+* The defects fixed in 4.1.1 (screen text in the log and in copied diagnostics, Google used with every engine off, a failure carried from
+  one application to another, errors classified by the screen text) were found, fixed and tested by the same assistant. They were in
+  the released 4.1.0. The fixes were checked with automated tests only, not on a real desktop.
 * The owner's contribution that is *visible* in the repository: a Windows machine on which the offscreen Qt tests were run
   (`CHANGES_v2.md`, "v3.0.1 - first run of the offscreen Qt tests on a real Windows machine (12 failures fixed)"), and an `app.log`
   from real use that revealed the Ctrl+C / native-filter problem fixed here.

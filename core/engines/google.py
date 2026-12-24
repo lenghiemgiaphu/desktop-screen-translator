@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Callable, List, Optional, Sequence, Union
 
-from .base import Capabilities, EngineContext, EngineError, ErrorKind, EngineResult, TranslationEngine, classify_exception
+from .base import Capabilities, EngineContext, EngineError, ErrorKind, EngineResult, TranslationEngine, classify_exception, public_message
 
 
 def default_backend(text: str, source: str, target: str) -> str:
@@ -28,7 +28,7 @@ class GoogleEngine(TranslationEngine):
         except EngineError:
             raise
         except Exception as exc:  # noqa: BLE001
-            raise EngineError(str(exc)[:160] or type(exc).__name__, classify_exception(exc))
+            raise EngineError(public_message(exc)[:160] or type(exc).__name__, classify_exception(exc))
 
     def translate_batch(self, texts: Sequence[str], source: str, target: str,
                         context: Optional[EngineContext] = None) -> List[Union[str, EngineResult]]:

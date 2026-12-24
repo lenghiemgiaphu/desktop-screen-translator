@@ -31,6 +31,31 @@ class EngineError(RuntimeError):
         self.retry_after = retry_after
 
 
+_URL = re.compile(r"(?i)\burl: \S+|https?://\S+|/\S*\?\S*=\S*")
+_HTTP_STATUS = re.compile(r"\bHTTP (\d{3})\b")
+
+
+def public_message(exc: BaseException) -> str:
+    """``str(exc)`` without the text that was being translated.
+
+    ``deep_translator`` starts its messages with that text and ``requests`` quotes the whole URL (``...&q=<text>``), so
+    neither may reach the log, and neither may be searched for words like "403" to find out what went wrong."""
+    message = getattr(exc, "message", None)
+    if hasattr(exc, "val") and isinstance(message, str):          # deep_translator.exceptions.BaseError
+        return message
+    text = str(exc)
+    url = _URL.search(text)
+    return text if url is None else text[:url.start()] + "<url>"      # cut the rest: the text may contain spaces or line breaks
+
+
+def failure_label(exc: BaseException) -> str:
+    """What the log says about a failed request: its kind, exception class and HTTP status, never its message."""
+    source = exc.__cause__ or exc.__context__ or exc if isinstance(exc, EngineError) else exc
+    status = _HTTP_STATUS.match(str(exc)) if isinstance(exc, EngineError) else None
+    label = f"kind={classify_exception(exc).value}, error={type(source).__name__}"
+    return f"{label}, http={status.group(1)}" if status else label
+
+
 def kind_from_http_status(status: int) -> ErrorKind:
     if status in (401, 403):
         return ErrorKind.AUTH
@@ -54,14 +79,14 @@ def classify_exception(exc: BaseException) -> ErrorKind:
     """Best-effort classification of any exception (engines raise :class:`EngineError` directly)."""
     if isinstance(exc, EngineError):
         return exc.kind
-    text = f"{type(exc).__name__} {exc}".lower()
+    text = f"{type(exc).__name__} {public_message(exc)}".lower()
     if any(h in text for h in _RATE_HINTS):
         return ErrorKind.RATE_LIMIT
     if any(h in text for h in _QUOTA_HINTS):
         return ErrorKind.QUOTA
     if any(h in text for h in _AUTH_HINTS):
         return ErrorKind.AUTH
-    if "empty translation" in text or "bad response" in text:
+    if "empty translation" in text or "bad response" in text or "no translation was found" in text:
         return ErrorKind.BAD_RESPONSE
     return ErrorKind.NETWORK
 

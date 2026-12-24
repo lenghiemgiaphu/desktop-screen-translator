@@ -116,7 +116,7 @@ class OfflineEngine(TranslationEngine):
             try:
                 value = (trn.translate(text, s, t) or "").strip()
             except Exception as exc:  # noqa: BLE001
-                raise EngineError(str(exc)[:120] or "offline translation failed", ErrorKind.BAD_RESPONSE)
+                raise EngineError(f"offline translation failed ({type(exc).__name__})", ErrorKind.BAD_RESPONSE)
             if not value:
                 raise EngineError("empty translation", ErrorKind.BAD_RESPONSE)
             out.append(value)

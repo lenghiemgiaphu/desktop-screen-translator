@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import Callable, Dict, List, Optional, Sequence, Union
 
 from .base import (EngineContext, EngineError, EngineResult, ErrorKind, TranslationEngine, as_result,
-                   classify_exception, redact)
+                   classify_exception, failure_label, public_message, redact)
 from .ratelimit import RateLimiter
 
 log = logging.getLogger(__name__)
@@ -135,7 +135,7 @@ class EngineRunner:
                 return results
             except Exception as exc:  # noqa: BLE001
                 kind = classify_exception(exc)
-                err = exc if isinstance(exc, EngineError) else EngineError(redact(exc)[:160], kind)
+                err = exc if isinstance(exc, EngineError) else EngineError(redact(public_message(exc))[:160], kind)
                 if kind is ErrorKind.RATE_LIMIT and attempt < MAX_ATTEMPTS - 1:
                     delay = max(getattr(err, "retry_after", 0.0), BACKOFF_BASE * (2 ** attempt) * (0.5 + self.rng()))
                     if delay <= budget - (self.clock() - started):
@@ -197,8 +197,7 @@ class EngineChain:
             try:
                 results = runner.run(texts, source, target, context)
             except EngineError as err:
-                log.info("engine %s failed (%s: %s); trying the next one", runner.engine.id, err.kind.value,
-                         redact(err))
+                log.info("engine %s failed, %s", runner.engine.id, failure_label(err))
                 last = err if (last is None or err.kind is not ErrorKind.AUTH) else last
                 continue
             return [ChainOutcome(r.text, runner.engine.id, runner.engine.label, r.detected_lang) for r in results]

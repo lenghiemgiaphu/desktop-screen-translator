@@ -20,18 +20,20 @@ DEFAULT_ORDER = [{"id": "google", "enabled": True}, {"id": "offline", "enabled":
 
 
 def sanitize_engine_list(raw) -> List[Dict[str, object]]:
-    """Valid, de-duplicated ``[{"id", "enabled"}]``; unknown ids dropped; missing engines appended (disabled)."""
+    """Valid, de-duplicated ``[{"id", "enabled"}]``; unknown ids dropped; missing engines appended (disabled).
+
+    Without a usable list (absent, damaged or empty) the default order applies."""
+    if not isinstance(raw, list) or not raw:
+        return [dict(d) for d in DEFAULT_ORDER]
     out: List[Dict[str, object]] = []
     seen = set()
-    if isinstance(raw, list):
-        for item in raw:
-            if isinstance(item, dict) and item.get("id") in ENGINE_IDS and item["id"] not in seen:
-                seen.add(item["id"])
-                out.append({"id": item["id"], "enabled": bool(item.get("enabled", False))})
+    for item in raw:
+        if isinstance(item, dict) and item.get("id") in ENGINE_IDS and item["id"] not in seen:
+            seen.add(item["id"])
+            out.append({"id": item["id"], "enabled": bool(item.get("enabled", False))})
     for default in DEFAULT_ORDER:
         if default["id"] not in seen:
-            out.append(dict(default) if raw is None or not isinstance(raw, list) else
-                       {"id": default["id"], "enabled": False})
+            out.append({"id": default["id"], "enabled": False})
     return out
 
 
@@ -89,9 +91,11 @@ def _truthy(value: object) -> bool:
 
 
 def is_default_chain(order: Sequence[Dict[str, object]]) -> bool:
-    """True when only Google is enabled: the translator then keeps its proven legacy path."""
+    """True when Google is the only enabled engine: the translator then keeps its proven legacy path.
+
+    An order without any enabled engine is NOT the default: the user switched everything off, so nothing may be sent."""
     enabled = [o["id"] for o in order if o.get("enabled")]
-    return enabled in (["google"], [])
+    return enabled == ["google"]
 
 
 def build_chain(order: Sequence[Dict[str, object]], settings: Dict[str, Dict[str, str]],

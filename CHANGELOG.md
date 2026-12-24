@@ -3,6 +3,26 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+## [4.1.1] - "No screen text in the log" (2026-12-24)
+**Update recommended, above all if you share logs or diagnostics.** When a request failed, for example without a network, the text to translate was written to the local file
+`app.log`, and *Copy diagnostics* could copy it.
+
+- **Privacy:** failed requests are logged without the text. *Copy diagnostics* removes such text from older logs too, and only counts your application, site and title rules.
+- **Privacy:** with every engine unticked in Settings, Google was still used. Now nothing is sent and the card says that all engines are off.
+- **Old log files are not changed.** To remove earlier text, quit the app and delete `app.log` and `app.log.1` in `%APPDATA%\ContextualUITranslator`.
+- **Errors:** a failure in one application no longer blocks the same text in another one for 30 seconds, and "Error 403" on the screen is no longer taken for a rejected key.
+
+### Fixed
+- **Text in `app.log` (privacy).** The messages of `deep-translator` and `requests` quote the text or the full URL. The log now has the kind of error, its class and the HTTP status only
+  (`failure_label` in `core/engines/base.py`). The text was not sent anywhere by this defect, but it stayed on the disk and in copied diagnostics.
+- **All engines off (privacy).** An engine list without any enabled engine was treated like the default setup.
+- **Diagnostics.** The report keeps stack frames and exception classes and drops exception messages and source lines. `app_profiles`, `web_rules`, `custom_domains` and the lists of
+  sensitive applications and titles are only counted. Hotkeys are shown again (they were hidden because their name contains "key").
+- **Error classification** looked for words such as "403" or "quota" in messages that quote the screen, which could pause an engine for ten minutes or an hour.
+- **Remembered failures** are kept per engine limits and sensitivity, and are forgotten when the engine settings change.
+### Tests
+- `tests/test_privacy_paths.py`: the real engines behind a socket-level guard. No connection is attempted for sensitive applications or for applications limited to `offline`.
+
 ## [4.1.0] - "Per-app privacy limits and a safer translation memory" (2026-12-24)
 **Update if you limit any application to certain engines:** up to 4.0.2, text of an application set to `offline` could still be sent to Google.
 

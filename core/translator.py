@@ -35,7 +35,7 @@ BACKOFF_BASE_SECONDS = 0.6        # 0.6 s, 1.2 s ... each multiplied by a random
 FAILURE_CACHE_SECONDS = 30.0      # a failed (text, target) is not re-sent for this long
 
 
-from .engines.base import EngineError, ErrorKind  # noqa: E402,F401  (shared taxonomy, re-exported)
+from .engines.base import EngineError, ErrorKind, failure_label, public_message  # noqa: E402,F401  (shared taxonomy, re-exported)
 from .engines.chain import ChainOutcome  # noqa: E402
 from .engines.ratelimit import RateLimiter  # noqa: E402,F401  (re-exported)
 
@@ -50,16 +50,17 @@ _RATE_HINTS = ("429", "too many requests", "toomanrequests", "toomanyrequests", 
 
 def classify_error(exc: BaseException) -> ErrorKind:
     """Default error classifier (pluggable: pass ``classifier=`` to :class:`HybridTranslator`)."""
-    text = f"{type(exc).__name__} {exc}".lower()
+    text = f"{type(exc).__name__} {public_message(exc)}".lower()
     if any(hint in text for hint in _RATE_HINTS):
         return ErrorKind.RATE_LIMIT
-    if isinstance(exc, BadResponse) or "empty translation" in text:
+    if isinstance(exc, BadResponse) or "empty translation" in text or "no translation was found" in text:
         return ErrorKind.BAD_RESPONSE
     return ErrorKind.NETWORK
 
 
 BLOCKED_SENSITIVE = "sensitive"     # TranslationResult.error_kind: online engines are off for a sensitive app
 BLOCKED_PROFILE = "profile"         # error_kind: the application profile allows none of the enabled engines
+BLOCKED_NO_ENGINE = "no_engine"     # error_kind: the user switched every engine off
 DEFAULT_ENGINE = "google"           # id of the engine behind the single-backend path (no chain)
 USER_ENGINE = "user"                # TranslationResult.engine of a translation the user corrected in the popup
 MEMORY_ENGINE = "memory"            # TranslationResult.engine of a translation-memory answer (Source stays CACHE)
@@ -99,6 +100,8 @@ class TranslationResult:
             return ""
         if self.error_kind == BLOCKED_SENSITIVE:
             return "Online translation is off for this app (sensitive) - use an offline engine or the glossary"
+        if self.error_kind == BLOCKED_NO_ENGINE:
+            return "All translation engines are off - turn one on in Settings > Translation engines"
         if self.error_kind == BLOCKED_PROFILE:
             return "This app's profile allows none of the enabled engines - check Settings > Context and Translation engines"
         if self.error_kind == ErrorKind.RATE_LIMIT.value:
@@ -271,9 +274,9 @@ class HybridTranslator:
         self.share_site_with_ai = False                 # setting: the short site label may go to AI engines
         self._chain = None
         self._fingerprint_cache: Tuple[int, str] = (-1, "")
-        self.chain = chain
-        self._failures: Dict[tuple, Tuple[float, str, str]] = {}   # (text, target) -> (until, kind, message)
+        self._failures: Dict[tuple, Tuple[float, str, str]] = {}   # _failure_key(...) -> (until, kind, message)
         self._failures_lock = threading.Lock()
+        self.chain = chain
 
     @property
     def chain(self):
@@ -282,10 +285,12 @@ class HybridTranslator:
     @chain.setter
     def chain(self, value) -> None:
         """Replacing the engine chain (Settings > Translation engines) drops every remembered translation: they
-        were produced by other engines / another order."""
+        were produced by other engines / another order. Remembered failures go too (the user may have fixed a key)."""
         self._chain = value
         self._fingerprint_cache = (-1, "")
         self.cache.clear()
+        with self._failures_lock:
+            self._failures.clear()
 
     def _any_engine_allowed(self, engines: Optional[Sequence[str]]) -> bool:
         """False when ``engines`` rules out every enabled engine: then nothing may be sent anywhere."""
@@ -311,6 +316,11 @@ class HybridTranslator:
         """(text, target, domain class, engine fingerprint): the same untranslated string in an IDE and in Office
         is cached separately, and a changed engine setup never serves old answers."""
         return (text, gt_code, domain or GENERAL, self.engine_fingerprint(engines))
+
+    def _failure_key(self, text: str, gt_code: str, engines: Optional[Sequence[str]], sensitive: bool) -> tuple:
+        """A failure only counts for calls with the same limits: an application restricted to a broken offline engine
+        must not stop another application from using the online one."""
+        return (text, gt_code, self.engine_fingerprint(engines), sensitive)
 
     def set_stores(self, stores: Sequence[Glossary]) -> None:
         """Replace the lookup stores (Glossary, enabled packs, Database): sorted by kind, given order kept inside a kind."""
@@ -398,7 +408,7 @@ class HybridTranslator:
                     engine=cached.engine, engine_label=cached.engine_label, detected_lang=cached.detected_lang,
                     src_lang=(cached.detected_lang.split("-")[0] if cached.detected_lang else ""))
                 continue
-            failed = self._recent_failure(text, gt_code) if use_failure_cache else None
+            failed = self._recent_failure(self._failure_key(text, gt_code, engines, sensitive)) if use_failure_cache else None
             if failed is not None:
                 until, kind, message = failed
                 results[i] = TranslationResult(text, "", Source.ERROR, error=message, error_kind=kind,
@@ -417,6 +427,10 @@ class HybridTranslator:
                 for idx, text in items:                  # nothing local can answer: say so, never go online
                     results[idx] = TranslationResult(text, "", Source.ERROR, error="online translation is off",
                                                      error_kind=BLOCKED_SENSITIVE)
+            elif self.chain is not None and not self.chain.engines:
+                for idx, text in items:
+                    results[idx] = TranslationResult(text, "", Source.ERROR, error="every engine is off",
+                                                     error_kind=BLOCKED_NO_ENGINE)
             elif not self._any_engine_allowed(engines):
                 for idx, text in items:
                     results[idx] = TranslationResult(text, "", Source.ERROR, error="no enabled engine is allowed for this app",
@@ -425,7 +439,7 @@ class HybridTranslator:
                 self._translate_with_chain(bucket, items, gt_code, db_code, context, results, domain, sensitive,
                                            only=engines)
             else:
-                self._translate_pending(bucket, items, gt_code, results, domain)
+                self._translate_pending(bucket, items, gt_code, results, domain, only=engines)
 
         for store, entry_ids in used.values():
             try:
@@ -458,24 +472,24 @@ class HybridTranslator:
     def _call(self, text: str, source: str, target: str) -> str:
         return run_with_timeout(self.backend, self.timeout, text, source, target)
 
-    def _recent_failure(self, text: str, gt_code: str) -> Optional[Tuple[float, str, str]]:
+    def _recent_failure(self, key: tuple) -> Optional[Tuple[float, str, str]]:
         with self._failures_lock:
-            entry = self._failures.get((text, gt_code))
+            entry = self._failures.get(key)
             if entry is None:
                 return None
             if entry[0] <= self.clock():
-                del self._failures[(text, gt_code)]
+                del self._failures[key]
                 return None
             return entry
 
-    def _remember_failure(self, text: str, gt_code: str, exc: BaseException) -> Tuple[str, str]:
-        kind = self.classifier(exc).value
-        message = (str(exc)[:120] or type(exc).__name__)
+    def _remember_failure(self, key: tuple, exc: BaseException) -> Tuple[str, str]:
+        kind = (exc.kind if isinstance(exc, EngineError) else self.classifier(exc)).value
+        message = (public_message(exc)[:120] or type(exc).__name__)
         with self._failures_lock:
             if len(self._failures) > 512:
                 now = self.clock()
                 self._failures = {k: v for k, v in self._failures.items() if v[0] > now}
-            self._failures[(text, gt_code)] = (self.clock() + FAILURE_CACHE_SECONDS, kind, message)
+            self._failures[key] = (self.clock() + FAILURE_CACHE_SECONDS, kind, message)
         return kind, message
 
     def _request(self, text: str, source: str, target: str) -> str:
@@ -553,25 +567,23 @@ class HybridTranslator:
                         engine=outcome.engine_id, engine_label=outcome.engine_label, detected_lang=detected,
                         src_lang=(detected.split("-")[0] if detected else ""))
                 else:
-                    kind = self.classifier(outcome).value if not isinstance(outcome, EngineError) else outcome.kind.value
-                    message = (str(outcome)[:120] or type(outcome).__name__)
+                    kind, message = self._remember_failure(self._failure_key(text, gt_code, only, sensitive), outcome)
                     retry = getattr(outcome, "retry_after", 0.0) or FAILURE_CACHE_SECONDS
-                    with self._failures_lock:
-                        self._failures[(text, gt_code)] = (self.clock() + FAILURE_CACHE_SECONDS, kind, message)
                     results[idx] = TranslationResult(text, "", Source.ERROR, error=message, error_kind=kind,
                                                      retry_after=retry)
 
     def _translate_pending(self, source: str, items: List[Tuple[int, str]], gt_code: str,
-                           results: List[Optional[TranslationResult]], domain: str = GENERAL) -> None:
+                           results: List[Optional[TranslationResult]], domain: str = GENERAL,
+                           only: Optional[Sequence[str]] = None) -> None:
         for chunk in self._chunks(items):
             translations = self._translate_chunk(source, [t for _, t in chunk], gt_code)
             for (idx, text), outcome in zip(chunk, translations):
                 if isinstance(outcome, Exception):
-                    kind, message = self._remember_failure(text, gt_code, outcome)
+                    kind, message = self._remember_failure(self._failure_key(text, gt_code, only, False), outcome)
                     results[idx] = TranslationResult(text, "", Source.ERROR, error=message, error_kind=kind,
                                                      retry_after=FAILURE_CACHE_SECONDS)
                 else:
-                    self.cache.put(self._cache_key(text, gt_code, domain), CachedTranslation(outcome))
+                    self.cache.put(self._cache_key(text, gt_code, domain, only), CachedTranslation(outcome))
                     self._learn(text, outcome, gt_code, domain, "google")
                     results[idx] = TranslationResult(text, outcome, Source.GOOGLE, pinyin=pinyin_for_pair(text, outcome))
 
@@ -592,7 +604,7 @@ class HybridTranslator:
             except Exception as exc:  # noqa: BLE001
                 if self.classifier(exc) is ErrorKind.RATE_LIMIT:
                     return [exc] * len(texts)
-                log.info("batch translation failed (%s); falling back to per-line", exc)
+                log.info("batch translation failed, %s; falling back to per-line", failure_label(exc))
         outcomes: list = []
         failure: Optional[Exception] = None
         for text in texts:

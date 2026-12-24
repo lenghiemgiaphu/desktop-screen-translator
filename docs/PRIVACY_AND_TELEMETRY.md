@@ -55,13 +55,15 @@ on the enabled engines in order; the glossary, the database and the cache are al
   (OneDrive, Dropbox ...) does with it is outside this app.
 * **Study log** (`study_log.json`): entry ids, dates and grades only; no text. Examples of scanned sentences are
   stored with a term only if you enable *Keep the scanned sentence as an example*.
-* **Diagnostics** (Copy diagnostics): redacted; no device id, no text, no keys or endpoints, the Windows user name is replaced by `<user>`.
+* **Diagnostics** (Copy diagnostics): redacted; no device id, no text, no keys or endpoints, the Windows user name is replaced by `<user>`. Exception messages are removed and your
+  rules are only counted. (Up to 4.1.0 the copied log lines could contain text of failed requests.)
 * **Telemetry** is unchanged: no new field or enum value was added in v3.0. A user-defined domain is reported as `general`.
 
 Local files (plain JSON in `%APPDATA%\ContextualUITranslator`, or the project folder when run from
 source): `config.json`, `database.json` (glossary), `history.json` (the recognised text of your last
 100 captures), `app.log`, `session.lock`. Switch history off in *Settings -> Privacy* or erase it with
-*Clear All*. Screenshots are processed in memory and never written to disk.
+*Clear All*. Failed translation requests are logged without their text since 4.1.1; an `app.log` written by an older version
+can contain such text until you delete it, and an unexpected error is logged with its full message. Screenshots are processed in memory and never written to disk.
 
 ## 2. Usage statistics (opt-in)
 
