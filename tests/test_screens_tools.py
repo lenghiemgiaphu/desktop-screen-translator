@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import annotate_screens as an  # noqa: E402
 import screens_tools as st  # noqa: E402
-from experiments import x3_ocr  # noqa: E402
+from experiments import stats, x3_ocr  # noqa: E402
 
 
 def make_png(folder: Path, n: int, size=(120, 60)) -> Path:
@@ -36,7 +36,7 @@ def read_table(out: Path, name: str):
                 r[k] = None
             else:
                 try:
-                    r[k] = float(v) if k not in ("backend", "category", "id", "lang", "app", "error", "note", "ci_excludes_0") else v
+                    r[k] = float(v) if k not in ("backend", "category", "id", "lang", "app", "error", "note", "metric", "ci_excludes_0") else v
                 except ValueError:
                     pass
     return rows
@@ -174,13 +174,42 @@ class CheckerTests(unittest.TestCase):
         self.assertEqual(st.main(["check", "--data", str(empty)]), 0)               # nothing to check is not an error
 
 
+class PrimaryCategoryRuleTests(unittest.TestCase):
+    def setUp(self):
+        self.ws = Workspace(8)
+        self.addCleanup(self.ws.close)
+
+    def add(self, n, category, app, **kw):
+        return an.add(self.ws.sources[n], category, "en", app, "ann1", [f"Line {n}"], self.ws.root,
+                      confirm_no_personal_data=True, **kw)
+
+    def test_small_font_needs_a_measured_cap_height_within_the_limit(self):
+        for bad in (None, 0, st.MAX_SMALL_CAP_HEIGHT_PX + 1):
+            with self.subTest(bad), self.assertRaises(st.ScreensError):
+                self.add(0, "small_font", "Services", cap_height_px=bad)
+        rec = self.add(0, "small_font", "Services", cap_height_px=st.MAX_SMALL_CAP_HEIGHT_PX)
+        self.assertEqual(rec["cap_height_px"], st.MAX_SMALL_CAP_HEIGHT_PX)
+
+    def test_one_application_cannot_dominate_a_primary_category(self):
+        for n, label in enumerate(("VS Code", "vs code", "VS  Code")):             # one application, three spellings
+            self.add(n, "dark_mode", label)
+        with self.assertRaisesRegex(st.ScreensError, "at most 3"):
+            self.add(3, "dark_mode", "VS Code")
+        self.add(3, "code", "VS Code")                                             # another category is not limited
+        self.assertEqual(st.check_rows(st.read_annotations(self.ws.root), self.ws.root), [])
+        rows = st.read_annotations(self.ws.root)
+        for r in rows:
+            r["category"] = "dark_mode"                                            # edited by hand: check still catches it
+        self.assertTrue(any("at most 3" in p for p in st.check_rows(rows, self.ws.root)))
+
+
 class SplitTests(unittest.TestCase):
     def test_split_is_a_pure_function_of_the_id(self):
         ids = [f"scr-{i:012x}" for i in range(400)]
         sides = [st.split_of(i) for i in ids]
         self.assertEqual(sides, [st.split_of(i) for i in ids])
         test_share = sides.count("test") / len(sides)
-        self.assertAlmostEqual(test_share, 0.3, delta=0.08)
+        self.assertAlmostEqual(test_share, st.DEFAULT_CONFIG["test_fraction"], delta=0.08)
         self.assertNotEqual(sides, [st.split_of(i, {"seed": "other", "test_fraction": 0.3}) for i in ids])
 
     def test_adding_images_never_moves_an_existing_one(self):
@@ -283,6 +312,46 @@ class ScoreTests(unittest.TestCase):
         self.assertEqual((s["char_edits"], s["word_edits"]), (9, 2))
 
 
+class VerdictTests(unittest.TestCase):
+    """The rule of RQ3, on invented intervals."""
+
+    @staticmethod
+    def rows(dark, small, n_apps=8):
+        return [{"metric": "cer", "category": c, "n_apps": n_apps, "ci95_lo": lo, "ci95_hi": hi}
+                for c, (lo, hi) in (("dark_mode", dark), ("small_font", small))]
+
+    def test_every_outcome(self):
+        up, across, down = (0.01, 0.05), (-0.01, 0.05), (-0.05, -0.01)
+        self.assertEqual(x3_ocr.h3_verdict(self.rows(up, up)), "supported")
+        self.assertEqual(x3_ocr.h3_verdict(self.rows(up, across)), "not shown")
+        self.assertEqual(x3_ocr.h3_verdict(self.rows(up, (0.0, 0.0))), "not shown")
+        self.assertEqual(x3_ocr.h3_verdict(self.rows(up, down)), "refuted")
+        self.assertEqual(x3_ocr.h3_verdict(self.rows(up, up, n_apps=4)), "insufficient data")
+        self.assertEqual(x3_ocr.h3_verdict(self.rows(up, up)[:1]), "insufficient data")
+        self.assertEqual(x3_ocr.h3_verdict([]), "insufficient data")
+
+    def test_wer_does_not_decide(self):
+        rows = self.rows((0.01, 0.05), (0.01, 0.05))
+        rows += [dict(r, metric="wer", ci95_lo=-0.5, ci95_hi=-0.1) for r in rows]
+        self.assertEqual(x3_ocr.h3_verdict(rows), "supported")
+
+
+class ClusterBootstrapMeanTests(unittest.TestCase):
+    def test_similar_images_of_one_application_widen_the_interval(self):
+        values = [0.0, 0.0, 0.0, 0.1, 0.1, 0.1, 0.2, 0.2, 0.2, 0.3, 0.3, 0.3]
+        apps = [i // 3 for i in range(12)]
+        mean, lo, hi = stats.cluster_bootstrap_mean_ci(values, apps, reps=2000)
+        _, item_lo, item_hi = stats.bootstrap_mean_ci(values, reps=2000)
+        self.assertAlmostEqual(mean, 0.15)
+        self.assertGreater(hi - lo, item_hi - item_lo)
+
+    def test_edge_cases(self):
+        self.assertEqual(stats.cluster_bootstrap_mean_ci([], []), (None, None, None))
+        self.assertEqual(stats.cluster_bootstrap_mean_ci([0.1, 0.3], ["a", "a"])[1:], (None, None))
+        with self.assertRaises(ValueError):
+            stats.cluster_bootstrap_mean_ci([0.1], [])
+
+
 class X3Tests(unittest.TestCase):
     def setUp(self):
         self.ws = Workspace(30)
@@ -326,9 +395,12 @@ class X3Tests(unittest.TestCase):
         self.assertEqual(by[("tesseract", "all")]["cer_micro"], 0.0)
         self.assertGreater(by[("tesseract_raw", "all")]["cer_micro"], 0.0)
         self.assertEqual(by[("tesseract", "all")]["n_images"], doc["n_images"])
-        paired = {r["category"]: r for r in read_table(self.out, "paired_raw_vs_adaptive")}
-        self.assertGreater(paired["all"]["mean_cer_raw_minus_adaptive"], 0.0)
-        self.assertEqual(paired["all"]["ci_excludes_0"], "True")
+        paired = {(r["metric"], r["category"]): r for r in read_table(self.out, "paired_raw_vs_adaptive")}
+        for metric in ("cer", "wer"):
+            self.assertGreater(paired[(metric, "all")]["mean_raw_minus_adaptive"], 0.0)
+            self.assertEqual(paired[(metric, "all")]["n_apps"], 1)
+            self.assertIsNone(paired[(metric, "all")]["ci95_lo"])                  # one application: no interval
+        self.assertEqual(doc["h3_verdict"], "not evaluated on dev")
         n_dev = len(st.split_ids(st.read_annotations(self.ws.root), self.ws.cfg)["dev"])
         self.assertEqual(doc["n_images"], n_dev)                                   # only the dev images were read
 
@@ -350,6 +422,19 @@ class X3Tests(unittest.TestCase):
         path, _ = x3_ocr.execute("test", out_dir=self.out, data_root=self.ws.root, quick=True, runners={"fake": self.perfect})
         doc = json.loads(path.read_text(encoding="utf-8"))
         self.assertEqual((doc["banner"], doc["not_for_reporting"]), ("", False))
+
+    def test_the_test_split_gives_a_verdict_and_no_wer_for_text_without_spaces(self):
+        for n, src in enumerate(self.ws.sources):
+            category = st.PRIMARY_CATEGORIES[n % 2]
+            an.add(src, category, "ja" if n % 4 == 0 else "en", f"App {n}", "ann1", ["Menu item", "Option enabled"], self.ws.root,
+                   confirm_no_personal_data=True, cap_height_px=8)
+        st.freeze(self.ws.root)
+        path, _ = x3_ocr.execute("test", out_dir=self.out, data_root=self.ws.root, quick=True,
+                                 runners={"tesseract_raw": self.noisy, "tesseract": self.perfect})
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(doc["h3_verdict"], "supported")                           # invented engines: tests the wiring only
+        for row in read_table(self.out, "per_image"):
+            self.assertEqual(row["wer"] is None, row["lang"] == "ja")
 
     def test_a_backend_that_raises_is_a_result_not_a_crash(self):
         self.ws.add_all()

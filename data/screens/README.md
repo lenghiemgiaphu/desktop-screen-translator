@@ -4,6 +4,7 @@
 
 * Protocol: [`docs/research/SCREENSHOT_PROTOCOL.md`](../../docs/research/SCREENSHOT_PROTOCOL.md).
 * Annotate: `python scripts/annotate_screens.py add shot.png --category dark_mode --lang en --app "VS Code" --annotator me --confirm-no-personal-data`
+* `small_font` images also need `--cap-height N` (height of a capital letter in the PNG, at most 9 px).
 * Check: `python scripts/screens_tools.py check`
 * Split rule (frozen here): `split_config.json`. An image is `test` or `dev` from its id alone; adding images later never moves one.
 * Freeze the test split once everything is annotated: `python scripts/screens_tools.py freeze`, then commit `FROZEN_TEST_SPLIT.json`.

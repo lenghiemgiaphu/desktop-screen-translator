@@ -229,11 +229,18 @@ with a weaker definition. This is a re-analysis of seen data, not a test on new 
 
 ## RQ3 - Does the adaptive OCR pipeline reduce CER/WER on REAL UI screenshots versus raw Tesseract?
 
-* **Hypothesis H3.** Adaptive < raw in CER and WER on the frozen real-screenshot test split, for dark-mode and small-font
-  categories at least.
+* **Hypothesis H3.** Adaptive < raw in CER on the frozen real-screenshot test split, in the dark-mode category **and** in the
+  small-font category. WER and the other seven categories are secondary and descriptive.
 * **Design.** X3 on `data/screens/` (owner-captured; protocol in `docs/research/SCREENSHOT_PROTOCOL.md`). The test split is
   frozen (hash recorded) and never used for tuning. Backends: tesseract / windows / onnx / Auto, per category.
-* **Refuted if** the paired bootstrap CI of (raw - adaptive) CER includes 0 on the test split.
+  Half of the images are test images. Target: 24 images from 8 applications in each of the two primary categories.
+* **Measure.** Mean per-image difference (raw - adaptive) in CER, with a 95 % bootstrap CI that resamples applications.
+* **Verdict** (`h3_verdict` in `experiments/x3_ocr.py`, test split only), checked in this order:
+  *insufficient data* if a primary category has fewer than 5 applications in the test split;
+  *supported* if both CIs lie entirely above 0; *refuted* if at least one lies entirely below 0; otherwise *not shown*.
+  Both categories must pass, so no correction for multiple tests is needed for "supported".
+* **Known limit.** About 8 applications per category is a small sample: the percentile CI tends to be too narrow, and
+  "not shown" is a likely outcome even if a small gain exists.
 * **Status.** `NOT RUN`: no real screenshot set exists. The README's synthetic benchmark (seed 7) was used for tuning
   and is **not** evidence for H3.
 
@@ -261,6 +268,7 @@ with a weaker definition. This is a re-analysis of seen data, not a test on new 
 | 2026-12-24, third entry (after the RQ1b result) | RQ1c / H1c added: a soft domain weight, tuned on vi / zh-CN, tested once on six languages not yet downloaded. | Suggested by the RQ1b result, so it needs data that did not suggest it. |
 | 2026-12-24, fourth entry (**after** the RQ1b result; before any test language of RQ1c was downloaded) | **Correction of an error in X1 v2.** `contested` is now decided per term, not per case, in RQ1b and RQ1c. RQ1b was run again and its first numbers are withdrawn; the RQ1c weight is tuned again; a shuffle check is added to RQ1c. | The first tuning gave an impossible result: using the domain only to break ties was worse than a random pick. On shuffled answers, where the domain cannot matter, that arm showed -2.3 (vi) and -2.9 (zh-CN) points instead of 0, and 0.0 after the change. The old rule was biased against context. |
 | 2026-12-24, fifth entry (after RQ1c, before X1 v4 was coded or its term sets counted) | RQ1d / H1d added: the same comparison on terms whose meanings differ, chosen from the languages other than the target. | RQ1b and RQ1c could not separate style from meaning. The languages were already seen, which is disclosed in RQ1d. |
+| 2026-12-24, sixth entry (before any screenshot was captured) | RQ3 / H3 and the X3 protocol: test share 30 % to 50 %; 24 images in each of dark mode and small font (108 in total as before); CER is primary and both categories must pass, WER is secondary; the CI resamples applications instead of images; at most 3 images per application in a primary category; "small font" means capital letters at most 9 px high in the PNG; "not shown" is separated from "refuted". | With 12 images per category and 30 % test, a category had 3.6 test images on average. The old rule did not say which CI decides, treated screenshots of one application as independent, and did not say what the 11 px referred to. No screenshot or X3 result existed. |
 
 ## References (only items the author is sure exist; verify page numbers before final submission)
 

@@ -5,7 +5,7 @@
     python scripts/screens_tools.py stats
     python scripts/screens_tools.py split            # which image is dev / test (deterministic, from the id only)
     python scripts/screens_tools.py freeze           # AFTER annotating everything: records the test split hash
-    python -m experiments.x3_ocr --split dev         # evaluation (the test split needs a valid freeze)
+    python -m experiments.run_all                    # evaluation on dev; for the test split see data/screens/README.md
 
 Layout (``data/screens/``):
   images/<id>.png         the screenshot, git-ignored by default (it may show private content: the owner decides)
@@ -20,7 +20,8 @@ reported by ``check`` (re-freeze deliberately with ``freeze --refreeze``; the pr
 
 Record: id ("scr-" + first 12 hex of the image SHA-256), image, sha256, width, height, category, lang, app,
 lines (expected text per line, reading order), annotator (short id), status ("annotated" | "checked"),
-contains_personal_data (must be false), added (YYYY-MM-DD). Stdlib + Pillow; no Qt.
+contains_personal_data (must be false), added (YYYY-MM-DD); small_font images also need
+cap_height_px (height of a capital letter in the PNG, at most 9). Stdlib + Pillow; no Qt.
 """
 from __future__ import annotations
 
@@ -40,7 +41,11 @@ DATA = ROOT / "data" / "screens"
 CATEGORIES = ("light_ui", "dark_mode", "small_font", "menu", "dialog", "code", "web_page", "game_hud", "cjk")
 LANGS = ("en", "vi", "zh-CN", "ja", "ko", "mixed")
 STATUSES = ("annotated", "checked")
-DEFAULT_CONFIG = {"seed": "screens-v1", "test_fraction": 0.3}
+DEFAULT_CONFIG = {"seed": "screens-v1", "test_fraction": 0.5}
+# The two categories hypothesis H3 is about (docs/research/QUESTIONS.md, RQ3); the others are descriptive.
+PRIMARY_CATEGORIES = ("dark_mode", "small_font")
+MAX_IMAGES_PER_APP = 3                 # per primary category: one application must not dominate the answer
+MAX_SMALL_CAP_HEIGHT_PX = 9            # small_font: height of a capital letter in the PNG, in image pixels
 MAX_LINES = 200
 MAX_LINE_CHARS = 300
 REQUIRED = ("id", "image", "sha256", "width", "height", "category", "lang", "app", "lines", "annotator", "status",
@@ -195,6 +200,22 @@ def frozen_problems(rows: Sequence[dict], root: Path = DATA) -> List[str]:
 
 
 # --------------------------------------------------------------------------------------------- checker
+def app_key(app: object) -> str:
+    """One application = one cluster in the analysis, so "VS Code" and "vs  code" must not count as two."""
+    return " ".join(str(app).split()).casefold()
+
+
+def app_limit_problems(rows: Sequence[dict]) -> List[str]:
+    """Primary categories only: more than ``MAX_IMAGES_PER_APP`` screenshots of the same application."""
+    counts: Dict[Tuple[str, str], int] = {}
+    for r in rows:
+        if r.get("category") in PRIMARY_CATEGORIES:
+            key = (str(r["category"]), app_key(r.get("app")))
+            counts[key] = counts.get(key, 0) + 1
+    return [f"{category}: {n} images of application {app!r} (at most {MAX_IMAGES_PER_APP} per application)"
+            for (category, app), n in sorted(counts.items()) if n > MAX_IMAGES_PER_APP]
+
+
 def check_rows(rows: Sequence[dict], root: Path = DATA, verify_files: bool = True, check_frozen: bool = True) -> List[str]:
     """Consistency checker. Returns problems (strings); empty list = consistent. ``check_frozen=False`` validates records
     on their own (the freeze comparison needs the WHOLE set)."""
@@ -236,6 +257,10 @@ def check_rows(rows: Sequence[dict], root: Path = DATA, verify_files: bool = Tru
             problems.append(f"{where}: annotator must be a short id, not a name or an e-mail address")
         if not (isinstance(r["app"], str) and r["app"].strip()):
             problems.append(f"{where}: app must be a non-empty label")
+        if r["category"] == "small_font":
+            cap = r.get("cap_height_px")
+            if not (isinstance(cap, int) and not isinstance(cap, bool) and 0 < cap <= MAX_SMALL_CAP_HEIGHT_PX):
+                problems.append(f"{where}: small_font needs cap_height_px, a whole number from 1 to {MAX_SMALL_CAP_HEIGHT_PX}")
         if not all(isinstance(r[k], int) and not isinstance(r[k], bool) and r[k] > 0 for k in ("width", "height")):
             problems.append(f"{where}: width and height must be positive integers")
         lines = r["lines"]
@@ -275,6 +300,7 @@ def check_rows(rows: Sequence[dict], root: Path = DATA, verify_files: bool = Tru
                             problems.append(f"{where}: image is only {im.size[0]}x{im.size[1]} px")
                 except Exception as exc:  # noqa: BLE001
                     problems.append(f"{where}: not a readable image ({exc.__class__.__name__})")
+    problems.extend(app_limit_problems(rows))
     if complete and check_frozen:
         problems.extend(frozen_problems(rows, root))
     return problems

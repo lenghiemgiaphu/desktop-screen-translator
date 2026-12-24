@@ -6,8 +6,8 @@ normalised): character error rate (edit distance / reference characters) and wor
 category (sum of edits / sum of reference length), plus the mean per-image CER and the median latency.
 Backends: ``tesseract_raw`` (``pytesseract.image_to_string`` defaults, the RQ3 baseline), ``tesseract`` (the app's adaptive
 pipeline), ``windows``, ``onnx``, ``auto`` - only those that are installed; a missing backend is listed as "not available",
-never estimated. The paired difference raw - adaptive is a bootstrap CI over images (images of one application are not
-independent, so read it as descriptive).
+never estimated. The paired difference raw - adaptive has a bootstrap CI that resamples whole applications, because
+screenshots of one application look alike. ``h3_verdict`` applies the rule fixed in docs/research/QUESTIONS.md (RQ3).
 
 Splits. ``dev`` is for tuning and is always stamped NOT FOR REPORTING. ``test`` is allowed only if the test split has been
 frozen (``screens_tools.py freeze``) and still matches its recorded hash; it is stamped NOT FOR REPORTING while any annotation
@@ -39,6 +39,10 @@ from .common import provenance, write_result  # noqa: E402
 Runner = Callable[[object], List[str]]            # PIL image -> recognised lines, reading order
 BANNER_DEV = "DEV SPLIT - tuning only - NOT FOR REPORTING"
 BANNER_UNCHECKED = "NOT FOR REPORTING - annotations not yet checked by a second person"
+
+
+MIN_APPS_FOR_VERDICT = 5                          # fewer applications in a primary category: no verdict on H3
+NO_WORD_SPACES = ("zh-CN", "ja")                  # written without spaces: a word error rate would be meaningless
 
 
 class NotRun(Exception):
@@ -91,6 +95,42 @@ def _rate(num: int, den: int) -> Optional[float]:
     return round(num / den, 4) if den else None
 
 
+def paired_rows(per_image: Sequence[Dict[str, object]], seed: int, reps: int) -> List[Dict[str, object]]:
+    """raw - adaptive error per image, for CER and WER, overall and per category; the CI resamples whole applications."""
+    by_backend = {name: {p["id"]: p for p in per_image if p["backend"] == name} for name in ("tesseract_raw", "tesseract")}
+    raw, adaptive = by_backend["tesseract_raw"], by_backend["tesseract"]
+    out: List[Dict[str, object]] = []
+    for metric in ("cer", "wer"):
+        for category in ["all"] + sorted({str(p["category"]) for p in raw.values()}):
+            ids = [i for i in sorted(raw, key=str) if category in ("all", raw[i]["category"])
+                   and raw[i][metric] is not None and adaptive[i][metric] is not None]
+            diffs = [float(str(raw[i][metric])) - float(str(adaptive[i][metric])) for i in ids]
+            apps = [st.app_key(raw[i]["app"]) for i in ids]
+            mean, lo, hi = stats.cluster_bootstrap_mean_ci(diffs, apps, seed, reps)
+            out.append({"metric": metric, "category": category, "n_images": len(ids), "n_apps": len(set(apps)),
+                        "mean_raw_minus_adaptive": None if mean is None else round(mean, 4),
+                        "ci95_lo": None if lo is None else round(lo, 4), "ci95_hi": None if hi is None else round(hi, 4),
+                        "ci_excludes_0": None if lo is None or hi is None else bool(lo > 0 or hi < 0),
+                        "note": "positive = the adaptive pipeline has the lower error; bootstrap over applications"})
+    return out
+
+
+def h3_verdict(paired: Sequence[Dict[str, object]]) -> str:
+    """The rule fixed in docs/research/QUESTIONS.md (RQ3) before any screenshot existed. CER only; WER is secondary."""
+    cer = {r["category"]: r for r in paired if r["metric"] == "cer"}
+    primary = [cer.get(c) for c in st.PRIMARY_CATEGORIES]
+    bounds: List[Tuple[float, float]] = []
+    for row in primary:
+        if row is None or int(str(row["n_apps"])) < MIN_APPS_FOR_VERDICT or row["ci95_lo"] is None:
+            return "insufficient data"
+        bounds.append((float(str(row["ci95_lo"])), float(str(row["ci95_hi"]))))
+    if all(lo > 0 for lo, _ in bounds):
+        return "supported"
+    if any(hi < 0 for _, hi in bounds):
+        return "refuted"
+    return "not shown"
+
+
 def evaluate(rows: Sequence[dict], images_root: Path, runners: Dict[str, Runner], seed: int, reps: int
              ) -> Tuple[Dict[str, object], Dict[str, list]]:
     from PIL import Image
@@ -106,6 +146,8 @@ def evaluate(rows: Sequence[dict], images_root: Path, runners: Dict[str, Runner]
                 out, error = [], exc.__class__.__name__
             ms = (time.perf_counter() - started) * 1000.0
             sc = score(r["lines"], out)
+            if r["lang"] in NO_WORD_SPACES:
+                sc["word_edits"] = sc["ref_words"] = 0            # leaves WER empty and out of the micro-average
             per_image.append({"id": r["id"], "backend": name, "category": r["category"], "lang": r["lang"], "app": r["app"],
                               "latency_ms": round(ms, 1), "error": error, **sc,
                               "cer": _rate(sc["char_edits"], sc["ref_chars"]), "wer": _rate(sc["word_edits"], sc["ref_words"])})
@@ -120,22 +162,10 @@ def evaluate(rows: Sequence[dict], images_root: Path, runners: Dict[str, Runner]
                             "cer_mean_per_image": round(statistics.mean(cers), 4) if cers else None,
                             "latency_ms_median": round(statistics.median(float(p["latency_ms"]) for p in sel), 1) if sel else None,
                             "n_errors": sum(1 for p in sel if p["error"])})
-    paired: List[Dict[str, object]] = []
-    if "tesseract_raw" in runners and "tesseract" in runners:
-        for category in ["all"] + sorted({str(r["category"]) for r in rows}):
-            raw = {p["id"]: p["cer"] for p in per_image if p["backend"] == "tesseract_raw"
-                   and (category == "all" or p["category"] == category)}
-            ada = {p["id"]: p["cer"] for p in per_image if p["backend"] == "tesseract"
-                   and (category == "all" or p["category"] == category)}
-            diffs = [float(raw[i]) - float(ada[i]) for i in sorted(raw) if raw[i] is not None and ada.get(i) is not None]
-            mean, lo, hi = stats.bootstrap_mean_ci(diffs, seed, reps)
-            paired.append({"category": category, "n_images": len(diffs),
-                           "mean_cer_raw_minus_adaptive": None if mean is None else round(mean, 4),
-                           "ci95_lo": None if lo is None else round(lo, 4), "ci95_hi": None if hi is None else round(hi, 4),
-                           "ci_excludes_0": None if lo is None else bool(lo > 0 or hi < 0),
-                           "note": "positive = the adaptive pipeline has the lower error; bootstrap over images (descriptive)"})
+    paired = paired_rows(per_image, seed, reps) if {"tesseract_raw", "tesseract"} <= set(runners) else []
     payload = {"design": {"metric": "CER / WER on whitespace-normalised text, micro-averaged per category",
-                          "paired_comparison": "tesseract_raw vs tesseract (adaptive)", "bootstrap_reps": reps, "seed": seed},
+                          "paired_comparison": "tesseract_raw vs tesseract (adaptive)", "bootstrap_unit": "application",
+                          "primary": {"metric": "cer", "categories": list(st.PRIMARY_CATEGORIES)}, "bootstrap_reps": reps, "seed": seed},
                "n_images": len(rows), "n_lines": sum(len(r["lines"]) for r in rows), "backends_run": sorted(runners)}
     return payload, {"summary": summary, "paired_raw_vs_adaptive": paired, "per_image": per_image}
 
@@ -168,6 +198,8 @@ def execute(split: str = "dev", seed: int = 1234, quick: bool = False, out_dir: 
         return None, "no OCR backend is available on this machine (install Tesseract, or run on Windows / install rapidocr)"
     banner = BANNER_DEV if split == "dev" else (BANNER_UNCHECKED if any(r["status"] != "checked" for r in chosen) else "")
     payload, tables = evaluate(chosen, st.paths(data_root)["root"], runners, seed, 500 if quick else 5000)
+    # The verdict belongs to the frozen test split; on dev it would invite tuning until it says "supported".
+    payload["h3_verdict"] = h3_verdict(tables["paired_raw_vs_adaptive"]) if split == "test" else "not evaluated on dev"
     payload.update({"split": split, "backend_availability": availability or {k: True for k in runners},
                     "frozen_test_sha256": (st.read_frozen(data_root) or {}).get("test_content_sha256")})
     meta = provenance({"annotations": st.paths(data_root)["annotations"]})

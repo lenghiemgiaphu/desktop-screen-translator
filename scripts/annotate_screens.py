@@ -37,7 +37,8 @@ def read_lines(text: str) -> List[str]:
 
 
 def add(image: Path, category: str, lang: str, app: str, annotator: str, lines: Sequence[str], root: Path = st.DATA,
-        confirm_no_personal_data: bool = False, today: Optional[str] = None) -> dict:
+        confirm_no_personal_data: bool = False, today: Optional[str] = None,
+        cap_height_px: Optional[int] = None) -> dict:
     if not confirm_no_personal_data:
         raise st.ScreensError("confirm that the screenshot shows no private content (--confirm-no-personal-data)")
     image = Path(image)
@@ -61,7 +62,10 @@ def add(image: Path, category: str, lang: str, app: str, annotator: str, lines: 
               "category": category, "lang": lang, "app": app.strip(), "lines": [x.strip() for x in lines],
               "annotator": annotator, "status": "annotated", "contains_personal_data": False,
               "added": today or date.today().isoformat()}
+    if cap_height_px is not None:
+        record["cap_height_px"] = cap_height_px
     problems = [p for p in st.check_rows([record], root, verify_files=False, check_frozen=False)]
+    problems += st.app_limit_problems(rows + [record])
     if problems:
         raise st.ScreensError("; ".join(problems))
     frozen = st.read_frozen(root)
@@ -101,6 +105,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     a.add_argument("--app", required=True, help="short label of the application, no personal data")
     a.add_argument("--annotator", required=True, help="a short id, not your name or e-mail")
     a.add_argument("--lines-file", type=Path, help="UTF-8 text file, one expected line per row (else type them)")
+    a.add_argument("--cap-height", type=int, help="small_font only: height of a capital letter in the PNG, in pixels "
+                                                  f"(at most {st.MAX_SMALL_CAP_HEIGHT_PX})")
     a.add_argument("--confirm-no-personal-data", action="store_true")
     sub.add_parser("list")
     r = sub.add_parser("remove")
@@ -130,7 +136,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                     break
                 lines.append(ln.strip())
         rec = add(args.image, args.category, args.lang, args.app, args.annotator, lines, args.data,
-                  confirm_no_personal_data=args.confirm_no_personal_data)
+                  confirm_no_personal_data=args.confirm_no_personal_data, cap_height_px=args.cap_height)
         print(f"added {rec['id']} ({len(rec['lines'])} lines, {st.split_of(rec['id'], st.read_config(args.data))} split)")
         return 0
     except st.ScreensError as exc:

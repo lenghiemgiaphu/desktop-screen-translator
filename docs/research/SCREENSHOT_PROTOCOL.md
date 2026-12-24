@@ -6,9 +6,16 @@ defended. Tooling: `scripts/annotate_screens.py`, `scripts/screens_tools.py`, `e
 ## 1. What to capture
 * **Your own screen, with the applications you really use**, at your real display scale. Do not resize, crop to a single word or
   re-compress: the OCR must see what the app sees. **PNG only** (the annotator refuses JPEG).
-* **Target: at least 12 images per category, 108 in total** (9 categories below). Fewer is allowed but the report must then say
-  "n = k images" next to every number; below about 5 images per category a per-category number is an anecdote.
-* Categories (`--category`): `light_ui`, `dark_mode`, `small_font` (UI text under about 11 px at 100 % scale), `menu`, `dialog`,
+* **Capture a region, as when using the app**: about 5-12 lines of text in one column, not a whole window. Keep the longest side under
+  900 px for most images: apart from very low strips, the app enlarges only smaller captures, so larger ones never test that step.
+* **Target: 108 images.** The two primary categories (hypothesis H3) get 24 each: 8 applications, 3 different screens per application.
+  The others are descriptive: 10 each for `light_ui`, `menu`, `dialog`, `code`, `web_page`; 5 each for `game_hud`, `cjk`.
+  Fewer is allowed but the report must then say "n = k images" next to every number; below about 5 images a per-category number is an anecdote.
+* **At most 3 images per application in a primary category** (enforced by the annotator and `check`). Always use the same `--app` label for the
+  same application: the label is the unit of the analysis.
+* Never retake or drop a screenshot because an OCR engine reads it badly.
+* Categories (`--category`): `light_ui`, `dark_mode`, `small_font` (a capital letter is at most 9 px high in
+  the PNG; zoom in to measure it and pass `--cap-height`), `menu`, `dialog`,
   `code` (editor / terminal), `web_page`, `game_hud`, `cjk` (Chinese / Japanese / Korean text).
 * Vary the application, the theme, the window size and the monitor scale inside each category. Several screenshots of the same
   window state are one image, not many.
@@ -32,7 +39,7 @@ a separate decision. `annotations.jsonl` (the expected text) is committed.
   images (SHA-256), duplicate screenshots and missing files.
 
 ## 4. Dev / test split and the freeze
-* The split is a function of the image id and the rule in `data/screens/split_config.json` (seed + 30 % test): adding images later never
+* The split is a function of the image id and the rule in `data/screens/split_config.json` (seed + 50 % test): adding images later never
   moves an existing one. Tune thresholds, preprocessing and backend choices **only on `dev`**.
 * When all annotation is finished run `python scripts/screens_tools.py freeze` and commit `FROZEN_TEST_SPLIT.json`: it records the test ids
   and a SHA-256 over their images and expected lines. After that `check` fails if a test annotation or image changes, if a new image
@@ -41,9 +48,10 @@ a separate decision. `annotations.jsonl` (the expected text) is committed.
 
 ## 5. What is measured and how to report it
 Per backend and category: CER and WER micro-averaged (total edits over total reference length), mean per-image CER, median latency, and for
-`tesseract_raw` vs the adaptive pipeline the paired bootstrap CI of the per-image CER difference. A backend that is not installed on the
+`tesseract_raw` vs the adaptive pipeline the paired difference per image (CER and WER) with a bootstrap CI that resamples applications.
+The verdict on H3 follows the rule in `QUESTIONS.md` (RQ3). No WER is computed for Chinese and Japanese, which have no spaces between words. A backend that is not installed on the
 machine is listed as not available; nothing is estimated. Report n (images) next to every figure and the machine, OCR languages and
-Tesseract version used. The images of one application are not independent: read the bootstrap interval as descriptive.
+Tesseract version used. With few applications the interval tends to be too narrow: give the number of applications too.
 
 ## 6. Threats to validity
 Own-screen sampling (not a random sample of Windows users); one annotator unless a second person checks; Tesseract / OS versions change the

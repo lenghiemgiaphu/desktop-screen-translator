@@ -6,6 +6,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - **X1 v4** (`experiments/x1_senses.py`, `results/x1_senses*`): the same comparison on about 100 terms with several meanings, detected in the languages other than the one scored.
   **No gain shown** for "same domain wins" (-1.4 and -2.2 points, both within the error). Lookup behaviour is unchanged. See `docs/research/QUESTIONS.md`, RQ1d.
 ### Tests and tooling
+- **X3 design fixed before the first screenshot** (still NOT RUN): half of the images are test images, the interval resamples applications, WER gets a paired comparison, and the
+  result states a verdict on H3. The annotator needs `--cap-height` for `small_font` and accepts at most 3 images per application in the two primary categories.
 - `ruff` now also reports unused names and likely bugs (rules `F` and `B`); 51 unused imports removed. `mypy` also checks `config.py`.
 ### Changed
 - `ui/result_card.py` holds the result card; it was moved out of `ui/overlay.py` (1681 to 1190 lines) without a change in behaviour or appearance.

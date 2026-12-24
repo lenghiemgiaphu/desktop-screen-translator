@@ -215,3 +215,31 @@ def bootstrap_mean_ci(values: Sequence[float], seed: int = 1234, reps: int = 500
     rng = random.Random(seed)
     means = sorted(sum(rng.choices(list(values), k=n)) / n for _ in range(reps))
     return mean, means[int((alpha / 2) * reps)], means[min(reps - 1, int((1 - alpha / 2) * reps))]
+
+
+def cluster_bootstrap_mean_ci(values: Sequence[float], clusters: Sequence[Hashable], seed: int = 1234, reps: int = 5000,
+                              alpha: float = 0.05) -> Tuple[Optional[float], Optional[float], Optional[float]]:
+    """(mean, lo, hi) of per-unit values, resampling whole clusters (e.g. all screenshots of one application).
+
+    With fewer than two clusters the variation between clusters is unknown, so the interval is (None, None).
+    With few clusters (under about 20) a percentile interval tends to be too narrow: say so next to the number."""
+    if len(values) != len(clusters):
+        raise ValueError("values and clusters must have the same length")
+    if not values:
+        return None, None, None
+    mean = sum(values) / len(values)
+    groups: Dict[Hashable, List[float]] = {}
+    for value, cluster in zip(values, clusters):
+        groups.setdefault(cluster, []).append(value)
+    if len(groups) < 2:
+        return mean, None, None
+    if len(set(values)) == 1:
+        return mean, mean, mean
+    table = [(len(g), sum(g)) for g in groups.values()]
+    rng = random.Random(seed)
+    means: List[float] = []
+    for _ in range(reps):
+        sample = rng.choices(table, k=len(table))
+        means.append(sum(total for _, total in sample) / sum(n for n, _ in sample))
+    means.sort()
+    return mean, means[int((alpha / 2) * reps)], means[min(reps - 1, int((1 - alpha / 2) * reps))]
