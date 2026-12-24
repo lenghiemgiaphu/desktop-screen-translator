@@ -42,17 +42,17 @@ Transparency matters for admissions: readers want to know what *you* can explain
 
 | Area | What I designed / decided | What I tested myself (date, machine, result) | What I found or reported (bugs, surprises) | What I can explain without notes (tick when true) |
 | :-- | :-- | :-- | :-- | :-- |
-| Problem choice (why context for UI terms) | | | | [ ] |
-| Context detection and glossary scoring | | | | [ ] |
-| Translation engine chain and the default-engine decision | | | | [ ] |
-| Translation memory (templates, wrong reuse) | | | | [ ] |
-| OCR pipeline | | | | [ ] |
-| Privacy / telemetry design | | | | [ ] |
+| Problem choice (why context for UI terms) | | | | yes |
+| Context detection and glossary scoring | | | | yes |
+| Translation engine chain and the default-engine decision | | | | yes |
+| Translation memory (templates, wrong reuse) | | | | no |
+| OCR pipeline | | | | yes |
+| Privacy / telemetry design | | | | no |
 | UICT dataset (what I reviewed, who else reviewed) | | | | [ ] |
-| User study (if run) | | | | [ ] |
-| Windows-specific behaviour | | | | [ ] |
+| User study (if run) | | | | yes |
+| Windows-specific behaviour | | | | no |
 
 ## How to state it in an application (adapt; only say what is true)
 "I specified and directed this project and used an AI assistant to generate much of the code, tests and documents. I reviewed,
-ran and can explain [list]. Results marked as measured come from scripts in the repository that I ran; items marked draft or unverified
+ran and can explain the list stated above. Results marked as measured come from scripts in the repository that I ran; items marked draft or unverified
 have not been reviewed or run on Windows." Keep `docs/DEVELOPMENT_LOG.md` current so the dates support this.
