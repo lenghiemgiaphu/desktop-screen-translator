@@ -33,7 +33,9 @@ Transparency matters for admissions: readers want to know what *you* can explain
 * The Google Cloud engine and the rewritten report template (2026-12-24) were designed, written and tested by the assistant. The engine has only talked to a local stub server.
   The text of the report outside the *author* passages is the assistant's draft and must be checked and reworded by the owner.
 * The on-screen guide (2026-12-24, RQ6): the owner raised the idea of a tutor on the screen and chose this direction among the assistant's proposals; the assistant wrote the design, code, tests,
-  hypotheses and refutation criteria. It was checked with invented screens only; RQ6 has not been run.
+  hypotheses and refutation criteria. It was checked with invented screens only.
+* X7, the experiment of RQ6 (2026-12-24): the owner approved the download of the translation files; the assistant chose the encoder, the baselines and the refusal procedure, wrote the code and tests, trained the
+  model and chose its settings on the development program. The test has not been run.
 * The owner's contribution that is *visible* in the repository: a Windows machine on which the offscreen Qt tests were run
   (`CHANGES_v2.md`, "v3.0.1 - first run of the offscreen Qt tests on a real Windows machine (12 failures fixed)"), and an `app.log`
   from real use that revealed the Ctrl+C / native-filter problem fixed here.

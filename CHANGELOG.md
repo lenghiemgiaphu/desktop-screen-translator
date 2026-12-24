@@ -5,7 +5,10 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 ### Added
 - **On-screen guide, first prototype** (tray menu; `core/guide.py`, `ui/guide.py`): paste the steps of a tutorial, choose the program's area, and the control that each step names is framed, also when the
   program is shown in another language. It points only at text read from the screen, says so when it finds nothing or several places, and translates only the pasted label. The limits are set by hand,
-  icons without text cannot be found, and steps do not advance by themselves. **Not yet tried on a real desktop.** The experiment on it (RQ6 in `docs/research/QUESTIONS.md`) is designed but NOT RUN.
+  icons without text cannot be found, and steps do not advance by themselves. **Not yet tried on a real desktop.**
+- **X7** (`experiments/x7_guide.py`, `experiments/x7_model.py`; RQ6 in `docs/research/QUESTIONS.md`): a small sentence encoder, trained on human translations of nine open-source programs, must find the label
+  that an English instruction names on a Vietnamese or Chinese screen, and must refuse when it is absent. Five baselines, two of them with offline translation models. **The test is NOT RUN**: settings are frozen
+  first, and only the development program has been scored. The models are not part of the application (one of them, NLLB-200, is licensed for non-commercial use only).
 - **Google Cloud engine** (`core/engines/google_cloud.py`): the official Cloud Translation API with your own key, off by default. The default *Google* engine is unchanged and needs no key.
   Hover translate and watch mode never use the paid engine. Setup and prices: `docs/ENGINES.md`. Tested against a local stub server only, **not yet with a real key**.
 - **Watch mode** (`Ctrl+Shift+F11` or the tray menu; `core/watch.py`, `ui/watch.py`): choose an area, and its translation appears next to it and is renewed when the text changes.

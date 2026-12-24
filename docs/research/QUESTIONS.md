@@ -289,7 +289,7 @@ Watch mode re-translates a chosen screen area whenever its text changes (`core/w
 
 ## RQ6 - Can a small local model find the control that an English instruction names on a screen in another language?
 
-Written on 2026-12-24, before any model was chosen by its result, before the experiment (X5) was coded, and before any pair was built from the files. **Status: NOT RUN.**
+Written on 2026-12-24, before any model was chosen by its result, before the experiment (X7) was coded, and before any pair was built from the files. **Status: test NOT RUN**; the model is trained and its settings are frozen.
 The guide in the app (`core/guide.py`) uses the text baseline `translate` described here. Its limits (80, 25, 5) were set by hand and are **not calibrated**.
 
 * **Setting.** A person follows an English tutorial ("click *Merge Down*") while the program is shown in Vietnamese or Chinese. The rule may only choose one of the labels on the screen, or answer
@@ -305,6 +305,34 @@ The guide in the app (`core/guide.py`) uses the text baseline `translate` descri
   Holm over the two languages. The program-level interval is reported next to it; if it includes 0, nothing is claimed for other programs.
 * **Hypothesis H6b (refusing).** The refusal limit is the lowest score for which the one-sided 95 % Clopper-Pearson bound of the share of wrong answers among given answers is at most 5 % on the calibration programs.
   *Supported* only if, on the test programs with both kinds of screens, that share is at most 5 % **and** at least 60 % of the present screens get the right answer. If no limit reaches 5 %, H6b is refuted.
+* **Details fixed on 2026-12-24 before any arm was scored** (tenth entry in the Amendments; only the number of labels per program had been counted).
+  * *Labels*: the terms and normalisation of `UICT_NATURAL_PILOT.md`, in file order. Untranslated labels are dropped; of equal terms or equal translations in one file the first is kept. Every run of 31 neighbours is one
+    block: each of its first 30 labels is the target once (present), and the 31st takes its place on the absent screen.
+  * *Development program*: gnumeric, the first training program in the hash order, is taken out of training. Learning rate (2e-5, 5e-5 or 1e-4) and number of epochs (1 to 3)
+    are chosen on it, by the mean rate of right answers on unseen terms in vi and zh-CN, and nowhere else.
+  * *Encoder*: `intfloat/multilingual-e5-small` (MIT). `tuned` is trained with three seeds; its rate is the mean of the three. Word embeddings stay frozen.
+  * *Machine translation*: two offline models, Opus-MT (`opus-mt-en-vi`, `opus-mt-en-zh`, the family behind the app's offline engine) and NLLB-200 (`nllb-200-distilled-600M`). NLLB was added because Opus-MT,
+    tried on ten invented English phrases, translated Vietnamese sentences well and single labels badly. Google, the default of the app, is NOT RUN, so a result says nothing about it.
+  * *One more baseline*, `translate_embed`: translate, then the untrained encoder compares the translation with the labels. In H6a `tuned` must beat **the best of five** on the test programs: `embed`, and `translate` and
+    `translate_embed` with each of the two translation models.
+  * *Refusal score*: logistic regression on the best similarity and its lead over the second, fitted on gnumeric, one per arm and language. The limit is searched from strict to lenient in steps of 1 % of the
+    calibration cases, starting at 200 answers, and the search stops at the first step whose bound exceeds 5 %. Calibration uses unseen terms and at most 50 blocks per program and language, because blender is far larger than the others.
+  * *H6b* is judged per language on unseen terms and must hold for each of the three seeds. All terms together are secondary.
+* **Settings chosen on gnumeric (2026-12-24): learning rate 1e-4, 3 epochs.** Right answers on present screens with unseen terms, seed 1. These are development numbers: the program was used to choose,
+  so they are too optimistic and answer nothing.
+
+  | Rate | Epoch | vi | zh-CN | mean |
+  | :-- | --: | --: | --: | --: |
+  | untrained | 0 | 60.2 % | 75.6 % | 67.9 % |
+  | 2e-5 | 1 / 2 / 3 | 80.9 / 82.5 / 82.8 % | 89.1 / 89.8 / 90.4 % | 85.0 / 86.2 / 86.6 % |
+  | 5e-5 | 1 / 2 / 3 | 83.1 / 84.0 / 84.6 % | 90.1 / 91.2 / 91.6 % | 86.6 / 87.6 / 88.1 % |
+  | 1e-4 | 1 / 2 / 3 | 83.1 / 84.3 / 84.3 % | 91.8 / 92.0 / 92.2 % | 87.5 / 88.2 / **88.3 %** |
+
+  The two highest rates differ by 0.2 points, too little to prefer one for any reason but the rule. The best value lies at the edge of the grid; the grid was not extended, because it was fixed first. The 5e-5 run is older than a change that computes
+  texts of similar length together; that changes rounding and dropout only.
+
+  The baselines on the same program, for orientation (vi / zh-CN): `embed` 60.1 / 75.6 %, `translate_opus` 14.8 / 83.7 %, `translate_embed_opus` 16.1 / 86.4 %, `translate_nllb` 61.6 / 74.5 %,
+  `translate_embed_nllb` 72.9 / 79.0 %; the three trained seeds 84.3, 84.4, 85.3 / 92.2, 92.8, 91.8 %. The SHA-256 of the trained weights is in `experiments/configs/x7_guide.json`.
 * **Secondary, fixed in advance:** `seen` terms; each arm with the same refusal procedure (answers given at 5 % wrong); 60 labels instead of 30; time per screen on a CPU.
 * **Threats.**
   1. The screens are lists of strings. Icons without text, OCR errors, position and steps that depend on each other are not tested. A result here is not evidence that the guide works on a desktop.
@@ -329,7 +357,9 @@ The guide in the app (`core/guide.py`) uses the text baseline `translate` descri
 | 2026-12-24, sixth entry (before any screenshot was captured) | RQ3 / H3 and the X3 protocol: test share 30 % to 50 %; 24 images in each of dark mode and small font (108 in total as before); CER is primary and both categories must pass, WER is secondary; the CI resamples applications instead of images; at most 3 images per application in a primary category; "small font" means capital letters at most 9 px high in the PNG; "not shown" is separated from "refuted". | With 12 images per category and 30 % test, a category had 3.6 test images on average. The old rule did not say which CI decides, treated screenshots of one application as independent, and did not say what the 11 px referred to. No screenshot or X3 result existed. |
 | 2026-12-24, seventh entry (before X4 was coded or run) | RQ4 / H4: hypothesis, streams, measures, seeds and verdict written down. | Watch mode is now being built, so RQ4 becomes testable. The earlier text named the gates and "recall" but gave no thresholds. |
 | 2026-12-24, eighth entry (after the X4 development seeds, before any test seed was run) | RQ4: the longest wait of the gate is 0.75 s instead of 1 s. | On the development streams a moving picture was read every 1.25 s, so captions of 1 s were missed (`video`: -2.1 points of recall). Now it is read once per second, which is also the shortest caption the streams contain. |
-| 2026-12-24, ninth entry (before X5 was coded or any pair was built) | RQ6 / H6a / H6b added: finding the control named in an English instruction on a screen in another language, and refusing when it is not there. | The owner chose on-screen guidance as the next direction. |
+| 2026-12-24, ninth entry (before X7 was coded or any pair was built) | RQ6 / H6a / H6b added: finding the control named in an English instruction on a screen in another language, and refusing when it is not there. | The owner chose on-screen guidance as the next direction. |
+| 2026-12-24, tenth entry (after the labels per program were counted, before any arm was scored or a model trained) | The experiment is now called X7: the first text said X5, a name already taken by the Windows profile. RQ6: details that the first text left open (labels, development program, encoder, translation model, refusal score, search for the limit). Two changes make the test harder: the extra baselines (`translate_embed`, a second translation model), and H6b judged on unseen terms with every seed. | A strong and obvious baseline was missing. Taking the lowest limit that passes among many would pick a lucky one; stopping at the first failure avoids that. |
+| 2026-12-24, eleventh entry (after the development program was scored; no calibration or test program had been scored) | RQ6: learning rate, epochs and the three trained models are frozen in `experiments/configs/x7_guide.json`. Hypotheses, margins and refutation criteria are unchanged. The code of the test run was checked from end to end on training programs only. | RQ6 asks for the settings to be fixed before the test. The gain over the best baseline on the development program was about 12 points (vi) and 6 points (zh-CN), so the 5-point margin may well refute H6a for Chinese; it stays. |
 
 ## Reproduction
 

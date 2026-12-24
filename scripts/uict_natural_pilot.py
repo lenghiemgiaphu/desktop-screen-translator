@@ -65,11 +65,16 @@ def parse_po(text: str) -> Iterator[Entry]:
             yield Entry(fields.get("msgctxt", ""), fields["msgid"], fields["msgstr"])
 
 
-def _clean(text: str) -> str:
+def strip_marks(text: str) -> str:
+    """The label as the user reads it: without mnemonic marks and trailing punctuation."""
     text = unicodedata.normalize("NFKC", text)
     text = re.sub(r"\s*\([_&]?[A-Za-z0-9]\)", "", text)                        # "文件(_F)"
     text = re.sub(r"[_&](?=\w)", "", text)
-    return re.sub(r"(?:\.{2,}|[:.。])\s*$", "", text.strip()).strip().casefold()
+    return re.sub(r"(?:\.{2,}|[:.。])\s*$", "", text.strip()).strip()
+
+
+def _clean(text: str) -> str:
+    return strip_marks(text).casefold()
 
 
 def normalise_term(msgid: str) -> Optional[str]:

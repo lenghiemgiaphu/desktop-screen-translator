@@ -5,7 +5,7 @@
 * CLUSTER-AWARE counterparts (4.0.1): UICT items are not independent (167 items, only 65 distinct terms), so the
   primary numbers resample / permute whole TERMS: ``cluster_bootstrap_*``, ``term_sign_test``,
   ``sign_flip_permutation_test``. The item-level numbers stay as a secondary, clearly labelled column;
-* Wilson interval for one proportion;
+* Wilson interval for one proportion, exact one-sided upper bound (Clopper-Pearson);
 * Holm-Bonferroni correction (family-wise error control) - we report ALL comparisons that were run;
 * effect sizes: Cohen's h (proportions), discordant-pair odds ratio (b+0.5)/(c+0.5).
 """
@@ -45,6 +45,23 @@ def wilson(k: int, n: int, z: float = 1.959964) -> Tuple[Optional[float], Option
     centre = (p + z * z / (2 * n)) / denom
     half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denom
     return max(0.0, centre - half), min(1.0, centre + half)
+
+
+def clopper_pearson_upper(k: int, n: int, alpha: float = 0.05) -> float:
+    """One-sided exact upper bound of a proportion: the largest p for which ``k`` or fewer of ``n`` still has probability ``alpha``."""
+    if not 0 <= k <= n:
+        raise ValueError("need 0 <= k <= n")
+    if n == 0 or k == n:
+        return 1.0
+    logs = [math.lgamma(n + 1) - math.lgamma(i + 1) - math.lgamma(n - i + 1) for i in range(k + 1)]
+    lo, hi = k / n, 1.0
+    for _ in range(50):
+        p = (lo + hi) / 2
+        if sum(math.exp(c + i * math.log(p) + (n - i) * math.log1p(-p)) for i, c in enumerate(logs)) > alpha:
+            lo = p
+        else:
+            hi = p
+    return hi
 
 
 def bootstrap_diff_ci(a: Sequence[bool], b: Sequence[bool], seed: int = 1234, reps: int = 5000,

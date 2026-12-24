@@ -1,0 +1,80 @@
+{
+ "note": "RQ6. Learning rate and epochs are chosen on the development program only (x7_model tune). Frozen before the test run.",
+ "seeds": [
+  1,
+  2,
+  3
+ ],
+ "temperature": 0.05,
+ "rate": 0.0001,
+ "planned_epochs": 3,
+ "stop_after": 3,
+ "tuned_sha256": {
+  "1": "ed230461b7482453f91fd59841b94b5509f17dc1fc1127af7ced524e63f7f794",
+  "2": "4206fe4dfdeb4fee5091560ae47879167e88898d8daec36235ab6d9326e9238c",
+  "3": "d400f04e867c1ba5823d57b4072e035e9846c8a230c339b582d33dfabe8569a9"
+ },
+ "downloads": {
+  "e5": {
+   "repository": "intfloat/multilingual-e5-small",
+   "revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+   "licence": "MIT",
+   "sha256": {
+    "config.json": "69137736cab8b8903a07fe8afaafdda25aac55415a12a55d1bffa9f581abf959",
+    "model.safetensors": "1a55775f53449dac10a2bcbc312469fac40b96d53198c407081a831f81c98477",
+    "sentencepiece.bpe.model": "cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865",
+    "special_tokens_map.json": "d05497f1da52c5e09554c0cd874037a083e1dc1b9cfd48034d1c717f1afc07a7",
+    "tokenizer.json": "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39",
+    "tokenizer_config.json": "a1d6bc8734a6f635dc158508bef000f8e2e5a759c7d92f984b2c86e5ff53425b"
+   }
+  },
+  "opus-mt-en-vi": {
+   "repository": "Helsinki-NLP/opus-mt-en-vi",
+   "revision": "989c9fb9ec63987901022baf0182dcec3e149be6",
+   "licence": "Apache-2.0",
+   "sha256": {
+    "config.json": "35c71b5df9d9500d557b90c7f6b86d5277ad8fdbff63a26a621ca1d23f4045fb",
+    "generation_config.json": "0891a4a4b224b5cf3cf119abb271969bbbfad657466702dba333646b1f41688b",
+    "source.spm": "fdd9ab486ca8ea060967105e30db7d8928729c78a67448711d2dd7c3153b37cd",
+    "target.spm": "fb8ad63c818f073c246952c91b2cb1f16aa30728bf51b5c179b8481bc0e20bb5",
+    "tokenizer_config.json": "980f614eaf68229ed1b38762d39c9ffaa1801524ad134b9e364248e2eca79f05",
+    "vocab.json": "fccff4e1ed80f65ebc9b13352b4267d735595480c86378534d46f9d4b3c13c7c",
+    "model.safetensors": "652c300995d3d074c558ed799dbc9afba223441102cafee1b20e1c52a825d3a6"
+   },
+   "weights_revision": "269d795701557cdd499cb99783085cf9c9a3cd50",
+   "weights_note": "model.safetensors comes from pull request 2 of the repository (Hugging Face conversion bot); every tensor was found byte for byte in the official pytorch_model.bin, which is an executable pickle and is not loaded"
+  },
+  "opus-mt-en-zh": {
+   "repository": "Helsinki-NLP/opus-mt-en-zh",
+   "revision": "408d9bc410a388e1d9aef112a2daba955b945255",
+   "licence": "Apache-2.0",
+   "sha256": {
+    "config.json": "bcae8ed74fed77fb51c58462b62397fee6b1a1a34aece79183a0dd02ad329e71",
+    "generation_config.json": "837839ed0534a27084f9b980fc33f47729052dd89cb26cca7ac830765ed30e49",
+    "source.spm": "5775ddc9e3ff2fae91554da56468ad35ff56edaba870fea74447bc7234bfdaa8",
+    "target.spm": "81dc94efa84e4025ef38d25d5d07429fe41e3eb29d44003f1db6fe98487b0052",
+    "tokenizer_config.json": "5df181fba586b7cb37d429c13c4f96cb43fb11de7bb6489733d9eded32418179",
+    "vocab.json": "f1832ca38f7aa158b9a944ff583e4901e6b37d9d4ad9241f03838e636e9cfb03",
+    "model.safetensors": "ff99aaf052d1db882cfbc1dc8dba7d0978a30b128409721a6f8b979532893034"
+   },
+   "weights_revision": "7ee7a019956debd160ebba9454a7064be0e5cf89",
+   "weights_note": "model.safetensors comes from pull request 6 of the repository (Hugging Face conversion bot); every tensor was found byte for byte in the official pytorch_model.bin, which is an executable pickle and is not loaded"
+  },
+  "nllb": {
+   "repository": "facebook/nllb-200-distilled-600M",
+   "revision": "f8d333a098d19b4fd9a8b18f94170487ad3f821d",
+   "licence": "CC-BY-NC-4.0 (used for this comparison only, never shipped)",
+   "sha256": {
+    "config.json": "f9b4081d3d108e9d06532ea8d92b932c04ed3a15ff2f87e6982f8e14db51fbc5",
+    "generation_config.json": "0bb604cdb8392649176935a447ce994128f170a6908c135a17d0e3dfb8113cb2",
+    "model.safetensors": "5e1b5a7011b5663bc5144ea66807a07cc56cc818cb7ac57ff1dd44fb4e2e2667",
+    "sentencepiece.bpe.model": "14bb8dfb35c0ffdea7bc01e56cea38b9e3d5efcdcb9c251d6b40538e1aab555a",
+    "special_tokens_map.json": "992bd4ed610d644d6823081937bcc91bb8878dd556cea4ae5327f2480361330e",
+    "tokenizer.json": "e316b82de11d0f951f370943b3c438311629547285129b0b81dadabd01bca665",
+    "tokenizer_config.json": "d1aa8c3697d3e35674f97b5b7e9c99d22b010f528e80140257d97316be90d044"
+   },
+   "weights_revision": "a3e77be725cf30383f1faeb8d2f0b0ea98ac554e",
+   "weights_note": "model.safetensors comes from pull request 45 of the repository (Hugging Face conversion bot); every tensor was found byte for byte in the official pytorch_model.bin, which is an executable pickle and is not loaded"
+  }
+ }
+}

@@ -46,7 +46,7 @@ WinRT OneCore TTS with speech-rate control, Japanese/Korean readings, quick note
 | X3 real-screenshot OCR | tooling built and tested on generated images (`scripts/annotate_screens.py`, `scripts/screens_tools.py`, `experiments/x3_ocr.py`); **not run**: no real screenshot has been annotated |
 | X4 watch gating | **ran once on synthetic streams only** (`experiments/x4_watch.py`): the gate avoids 75-99 % of the OCR calls and looks at as many captions, but on a moving background Tesseract reads only 2 % of them correctly; see RQ4 |
 | X5 Windows profile | **not run** (no Windows benchmark profile) |
-| On-screen guide (RQ6) | **not run**: hypotheses and refutation criteria are written down; the prototype uses limits set by hand |
+| X7 on-screen guide (RQ6) | **test NOT RUN** (`experiments/x7_guide.py`, `x7_model.py`): code, trained model and refutation criteria are frozen; only the development program has been scored, which is no result. The prototype uses limits set by hand |
 | User study (RQ5) | toolkit only; **no participants, no data** |
 | Technical report | template builds only from reportable results; currently refuses to build |
 | Automated CI (`main`, v4.0.2) | **passing** on GitHub Actions: Qt-free suite (Windows + Linux, Python 3.12 / 3.14), `ruff`, `mypy core`, import smoke, research harness, `bandit`, and `windows-latest` (Server 2025) offscreen Qt UI + 16 golden tests (`PyQt5 5.15.11`); desktop-only checks in `docs/MANUAL_QA.md` remain unverified |
