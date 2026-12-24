@@ -1,0 +1,38 @@
+{
+  "$schema": "https://repomix.com/schemas/latest/schema.json",
+  "include": [
+    "README.md",
+    "pyproject.toml",
+    "main.py",
+    "config.py",
+    "core/**/*.py",
+    "ui/**/*.py",
+    "docs/**/*.md",
+    "supabase/**/*.sql"
+  ],
+  "ignore": {
+    "useGitignore": true,
+    "useDefaultPatterns": true,
+    "customPatterns": [
+      "**/*.lock",
+      "experiments/**",
+      "scripts/**",
+      "tests/**",
+      "results/**",
+      "study/**",
+      "installer/**"
+    ]
+  },
+  "output": {
+    "filePath": "repomix-arch.xml",
+    "style": "xml",
+    "compress": false,
+    "removeComments": false,
+    "removeEmptyLines": false,
+    "showLineNumbers": true,
+    "includeFullDirectoryStructure": true,
+    "git": {
+      "sortByChanges": false
+    }
+  }
+}

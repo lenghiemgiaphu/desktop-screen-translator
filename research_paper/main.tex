@@ -1,0 +1,698 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.35cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{booktabs,array,multirow,tabularx,longtable}
+\usepackage{graphicx,xcolor}
+\usepackage{siunitx}
+\sisetup{detect-all=true}
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=1.4em}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric,fit,backgrounds}
+\usepackage{fancyhdr}
+\usepackage{setspace}
+\usepackage{tocloft}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black,linktoc=all]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+\setstretch{1.03}
+\setcounter{tocdepth}{2}
+
+% ---------- Table of Contents styling (single-page layout) ----------
+\colorlet{tocaccent}{blue!50!black}
+\renewcommand{\contentsname}{Contents}
+\renewcommand{\cfttoctitlefont}{\Large\bfseries\color{tocaccent}}
+\renewcommand{\cftaftertoctitle}{%
+  \par\nobreak\vspace{4pt}{\color{tocaccent!45}\hrule height 0.8pt}%
+}
+\setlength{\cftbeforetoctitleskip}{0pt}
+\setlength{\cftaftertoctitleskip}{7pt}
+
+\setlength{\cftbeforesecskip}{2pt}
+\setlength{\cftbeforesubsecskip}{0pt}
+\setlength{\cftsecindent}{0pt}
+\setlength{\cftsubsecindent}{1.6em}
+\setlength{\cftsecnumwidth}{1.6em}
+\setlength{\cftsubsecnumwidth}{2.3em}
+
+\renewcommand{\cftsecfont}{\small\bfseries\color{tocaccent}}
+\renewcommand{\cftsecpagefont}{\small\bfseries\color{tocaccent}}
+\renewcommand{\cftsecleader}{\color{tocaccent!35}\cftdotfill{\cftdotsep}}
+
+\renewcommand{\cftsubsecfont}{\footnotesize\color{black!80}}
+\renewcommand{\cftsubsecpagefont}{\footnotesize\color{black!65}}
+\renewcommand{\cftsecleader}{\color{tocaccent!35}\cftdotfill{\cftdotsep}}
+\renewcommand{\cftsubsecleader}{\color{black!25}\cftdotfill{\cftdotsep}}
+\renewcommand{\cftdotsep}{1.8}
+
+\newcommand{\tocdivider}{%
+  \vspace{4pt}\noindent{\color{tocaccent!25}\rule{\linewidth}{0.6pt}}\vspace{1pt}\par
+  \noindent{\scriptsize\scshape\color{black!55}Appendices}\vspace{1pt}\par
+}
+
+% ---------- Header, Footer & Paragraph Spacing ----------
+\setlength{\parskip}{3pt}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small Le Nghiem Gia Phu | Independent Research Project}
+\fancyhead[R]{\small Context-Aware UI Translation}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\graphicspath{{figs/}}
+
+% ---------- Verification / Confirmation Switch ----------
+% Use \confirm{...} anywhere the author needs to double-check citations, data, or links.
+\newif\ifshowconfirm \showconfirmtrue   % set \showconfirmfalse to hide confirmation boxes
+\newcommand{\confirm}[1]{\ifshowconfirm{\par\noindent\fcolorbox{orange!70!black}{orange!8}{\parbox{0.95\linewidth}{\small\textbf{[Author to confirm]} #1}}\par}\fi}
+
+% ---------- Custom Notation Macros (Replace with new project symbols) ----------
+% Example: \newcommand{\VarA}{X_{\mathrm{example}}}
+\crefname{table}{Table}{Tables}\crefname{figure}{Fig.}{Figs.}\crefname{section}{Section}{Sections}\crefname{equation}{Eq.}{Eqs.}
+\Crefname{table}{Table}{Tables}\Crefname{figure}{Fig.}{Figs.}\Crefname{section}{Section}{Sections}
+\newcommand{\tabfont}{\footnotesize}
+
+% ---------- Author Block ----------
+\newcommand{\authorblock}{\textbf{Le Nghiem Gia Phu}\\[2pt]\small VNU-HCM High School for the Gifted\\[1pt]\small Independent Research Project}
+% Optional contributions note: uncomment and edit.
+% \newcommand{\contribnote}{Author contributions: \ldots}
+
+\title{\vspace{-1.2cm}\textbf{Context-Aware Translation of User-Interface Text:\\ An Integrated Framework for Adaptive OCR, Terminology Selection, and Template-Based Translation Memory}}
+\author{\authorblock}
+\date{December 2026 \\ \small Independent Research Report -- Version 1.0}
+
+\begin{document}
+\maketitle
+\thispagestyle{fancy}
+
+%=====================================================================
+\begin{abstract}\noindent
+Short user-interface (UI) strings are difficult to translate reliably because they are frequently presented without sentence-level context, contain domain-specific terminology, and are embedded in visual layouts that challenge conventional optical character recognition (OCR). This report presents the design and preliminary evaluation of an open-source desktop system that combines application-context detection, glossary-based terminology selection, adaptive OCR, and a placeholder-based translation memory. The system derives context from the foreground process, window title, and browser host; adjusts glossary ranking using domain compatibility; reconstructs UI text from multi-pass OCR outputs; and stores reusable source--target templates when placeholder alignment is considered unambiguous. Three evidence streams are examined. First, an OCR benchmark on synthetic anti-aliased UI images (20 generated samples per case, seven cases, seed 7) reports mean character error rate (CER) of 1.7\% and word error rate (WER) of 6.7\% for the adaptive pipeline, compared with 11.1\% and 22.4\% for raw Tesseract. Second, a synthetic translation-memory replay (2,000 lines per stream, three languages) reports reductions of 98.08\%, 94.23\%, and 30.07\% in engine calls relative to cache-only processing on templated Vietnamese, Russian, and Japanese streams, respectively, with 100\% agreement and zero observed wrong reuse in the tested streams. These are mechanism-level results: the OCR data are synthetic and the translation engine is deterministic and simulated. Third, context-disambiguation and user-study experiments are specified but have not produced reportable results because the terminology dataset remains AI-drafted and unreviewed, and no participants have been enrolled. The contribution is therefore an integrated, reproducible system design and a transparent preliminary evaluation, not a claim of state-of-the-art translation quality or validated real-world effectiveness.
+\par\medskip\noindent\textbf{Keywords:} context-aware translation; user-interface localization; optical character recognition; translation memory; terminology disambiguation; reproducible evaluation.
+\end{abstract}
+
+\clearpage
+\begingroup
+  \hypersetup{linkcolor=.}
+  \small
+  \setstretch{0.84}
+  \tableofcontents
+\endgroup
+\clearpage
+
+%=====================================================================
+\section{Introduction}\label{sec:intro}
+
+Desktop applications expose users to large numbers of short labels, menu commands, status messages, tooltips, and notifications. Unlike ordinary prose, these strings often appear without the surrounding sentence that would normally constrain their meaning. A term such as \emph{branch} may refer to a source-control branch in a development environment or a physical/business branch in another application; \emph{layer}, \emph{cell}, \emph{frame}, and \emph{merge} exhibit similar domain dependence. When the string is extracted from a screenshot, the translation system must also cope with small fonts, dark themes, non-prose layout, keyboard shortcuts, code fragments, and line grouping.
+
+Context-aware machine translation has studied information beyond an isolated sentence, including document context, terminology, and external information. The literature emphasizes that the presence of context in a model does not guarantee that the system uses the relevant context appropriately, and that context-sensitive evaluation remains challenging \cite{maruf2021,castilho2025,fernandes2021}. The present project adopts a narrower systems perspective: rather than training a new neural translation model, it uses the identity of the foreground application and website as an explicit signal for selecting entries from a user-facing glossary. It combines this with OCR and a local translation-memory mechanism so that the complete interaction—from pixels to translated overlay—can be evaluated as a system.
+
+The project is motivated by three engineering and research questions. First, can the active application provide a useful domain prior for resolving ambiguous UI terminology? Second, can repeated UI strings be generalized into parameterized templates so that later instances can be answered without another translation-engine request? Third, can preprocessing and multi-pass OCR reduce recognition errors on UI-like visual material compared with an unmodified OCR call? These questions are related but experimentally distinct. A positive result for one component does not establish the effectiveness of the complete application.
+
+\subsection{Problem formulation and motivation}
+
+Let an image region captured from the desktop be denoted by $I$. An OCR subsystem maps the image to a sequence of text blocks $X=\{x_1,\ldots,x_n\}$ together with geometric and confidence information. For each block $x_i$, the application context detector produces a context descriptor $c_i$ based on the active process, window title, and (where applicable) browser host. A terminology module retrieves candidate glossary entries $G_i$ and ranks them using lexical similarity and context compatibility. The translation subsystem then produces a target string $y_i$, either through a translation engine or by retrieving a prior translation-memory entry.
+
+The project does not claim that the application identifier is sufficient to determine meaning in every case. A single application may support multiple workflows, and a browser window may contain unrelated sites or embedded applications. Application context is therefore treated as a weak prior, not as ground truth. Similarly, OCR confidence is not treated as a calibrated probability of correctness; it is used to rank candidate OCR passes and preserve geometric information.
+
+\begin{description}[style=nextline,leftmargin=0pt,font=\bfseries]
+\item[R1 -- Contextual ambiguity.] A short UI term may have multiple valid translations, and the surrounding application can provide a useful but imperfect domain clue.
+\item[R2 -- Visual extraction.] UI text differs from document text through compact layout, small type, dark themes, shortcuts, and code-like strings.
+\item[R3 -- Repeated strings.] UI messages frequently contain stable lexical templates with changing values, such as counts, filenames, page numbers, and line/column positions.
+\item[R4 -- Evidence integrity.] Component-level improvements must be evaluated on data that are independent of tuning and annotation, with synthetic and unreviewed data clearly labelled.
+\end{description}
+
+\subsection{Research questions and contributions}
+
+The work is organized around the following research questions:
+\begin{itemize}
+\item \textbf{RQ1:} Does foreground-application context improve terminology selection for ambiguous UI terms when the glossary is held constant?
+\item \textbf{RQ2:} Does placeholder-based translation memory reduce translation-engine calls on templated UI streams while preserving agreement with an always-call reference output?
+\item \textbf{RQ3:} Does the adaptive OCR pipeline reduce CER and WER on UI screenshots relative to raw Tesseract? The currently available OCR benchmark is synthetic and is treated only as a preliminary mechanism test.
+\item \textbf{RQ4:} Do users complete UI-terminology tasks faster or more accurately with the system than with manual lookup, and how do they rate usability? This question is specified as a future controlled study; it has not yet been tested.
+\end{itemize}
+
+The contributions of this report are deliberately bounded. (i) It documents an integrated desktop architecture connecting screenshot capture, adaptive OCR, application-context detection, glossary ranking, translation orchestration, translation memory, and an overlay. (ii) It describes a context-weighted glossary mechanism and its planned ablation design without presenting unreviewed terminology data as empirical evidence. (iii) It evaluates OCR and translation-memory mechanisms using the synthetic experiments already contained in the repository, preserving their limitations. (iv) It provides a reproducibility and human-study protocol intended to support independent validation. The report does not claim a new machine-translation model, a state-of-the-art result, or a validated improvement in end-user comprehension.
+
+\subsection{Positioning relative to prior work}
+
+Context in machine translation includes more than preceding sentences. Terminology resources, translation memories, and external knowledge can also act as context for selecting a translation. Recent surveys distinguish these forms and stress the need to evaluate whether the supplied context is actually relevant to the translation decision \cite{castilho2025}. The present system uses application and website identity as non-textual context. This differs from document-level neural MT: the project does not change the neural model's encoder or decoder, but supplies a domain prior to a glossary-based decision layer.
+
+OCR is a mature field with systems such as Tesseract providing general-purpose text recognition. Smith's overview describes the engine's architecture and recognition pipeline \cite{smith2007}. The project does not propose a new OCR recognizer; it investigates UI-oriented preprocessing, page-segmentation alternatives, confidence-based pass selection, and geometric reconstruction around an existing recognizer. This distinction is important: the observed improvements are attributable to the tested pipeline configuration, not to a newly trained OCR model.
+
+Translation memory is a long-established computer-assisted translation mechanism in which previously translated segments are reused when new source segments match stored entries. The system here adds parameterized placeholders to generalize across UI strings with variable values. The key safety concern is not merely retrieval rate: an incorrect generalized template can silently propagate a wrong translation. The implementation therefore attempts to store a templated translation only when the source and target values can be aligned unambiguously.
+
+\subsection{Paper roadmap}
+
+\Cref{sec:assump} defines assumptions, notation, dataset status, and the experimental environment. \Cref{sec:method} details the system architecture and the three mechanisms. \Cref{sec:design} specifies the evaluation designs and metrics. \Cref{sec:results} reports the results that are available in the repository. \Cref{sec:unc} discusses uncertainty, validity, and verification. \Cref{sec:disc} summarizes implications, limitations, and the next validation steps.
+
+%=====================================================================
+\section{Assumptions, Notation and Data}\label{sec:assump}
+
+\subsection{Assumptions and scope}
+
+\Cref{tab:assump} separates implementation assumptions from claims that require further validation. These assumptions are operational boundaries, not statements that the system has been proven to work in all desktop environments.
+\begin{table}[t]\centering\tabfont
+\caption{Operational assumptions and validation status.}\label{tab:assump}
+\begin{tabular}{@{}l p{5.0cm} p{8.5cm}@{}}\toprule
+ & Assumption & Justification and validation status\\\midrule
+A1 & Foreground application identity is a useful domain prior. & Used by the context detector; its accuracy and causal benefit remain unmeasured on independently reviewed UICT items.\\
+A2 & OCR output can be improved by UI-oriented preprocessing and pass selection. & Preliminary synthetic benchmark supports this only for the generated cases; real screenshot evaluation is pending.\\
+A3 & Some UI strings can be represented as source/target templates. & Demonstrated on synthetic templated streams using a deterministic fake engine; real-engine safety is not established.\\
+A4 & Translation-memory reuse must preserve variable values. & The implementation checks placeholder alignment and restoration; adversarial and real-world validation remain necessary.\\
+A5 & The system can be evaluated without retaining screen content. & The study protocol specifies anonymous IDs and no screen recording/storage; implementation and participant-facing wording require owner verification.\\
+A6 & Component-level results do not imply end-to-end user benefit. & A controlled within-subject user study is planned but has not been run.\\\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Notation}
+
+\begin{table}[t]\centering\tabfont
+\caption{Principal notation used in the system description.}\label{tab:symbols}
+\begin{tabular}{@{}p{2.2cm}p{5.1cm}p{2.2cm}p{5.0cm}@{}}\toprule
+Symbol & Definition & Symbol & Definition\\\midrule
+$I$ & Captured screen image or selected region & $X$ & OCR text blocks extracted from $I$\\
+$x_i$ & The $i$-th source text block & $c_i$ & Context descriptor for $x_i$\\
+$G$ & Glossary entry set & $g$ & Candidate glossary entry\\
+$s_{lex}$ & Lexical/fuzzy similarity score & $s_{ctx}$ & Context compatibility adjustment\\
+$T_s,T_t$ & Source and target templates & $v$ & Extracted placeholder values\\
+$M$ & Translation-memory store & $y_i$ & Target-language output for $x_i$\\
+$N$ & Number of evaluated lines/items & $CER,WER$ & Character and word error rates\\\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Repository and data inventory}
+
+The evaluated artifact is the repository snapshot supplied with this report. The project is an open-source desktop screen-translation application. Its code is organized into core processing modules, UI modules, experiment scripts, test suites, study materials, and result artifacts. The principal implementation files include \texttt{core/context\_detector.py}, \texttt{core/web\_context.py}, \texttt{core/glossary.py}, \texttt{core/ocr\_engine.py}, \texttt{core/tm.py}, and \texttt{core/placeholders.py}. The repository also contains experiment drivers for context and OCR, a translation-memory replay experiment, and a user-study toolkit.
+
+The terminology resource is referred to as UICT in the experiment documentation. At the supplied snapshot, it contains 375 items representing 168 distinct terms. The repository records 61 items (25 terms) as overlapping with shipped glossary resources and 314 items (143 terms) as unseen relative to those resources. Crucially, all 375 items are marked as AI-drafted/unreviewed. There is no human-reviewed gold set and no reported inter-annotator agreement. Accordingly, these items are useful for developing the evaluation harness but cannot support headline accuracy claims.
+
+\begin{table}[t]\centering\tabfont
+\caption{Evidence inventory at the supplied repository snapshot.}\label{tab:data_inventory}
+\begin{tabularx}{\textwidth}{@{}>{\RaggedRight\arraybackslash}p{2.4cm} >{\RaggedRight\arraybackslash}p{2.6cm} >{\RaggedRight\arraybackslash}p{2.4cm} >{\RaggedRight\arraybackslash}X@{}}\toprule
+Artifact & Size & Status & Permitted interpretation\\\midrule
+UICT terminology items & 375 items; 168 terms & AI-drafted, unreviewed & Harness and protocol development only; not reportable gold-standard evaluation.\\
+OCR synthetic benchmark & 7 cases; 20 samples/case & Executed, seed 7 & Preliminary comparison on generated UI-like images; not real-screen generalization.\\
+Translation-memory replay & 2,000 lines per stream; 3 languages & Executed, synthetic streams/fake engine & Mechanism-level replay under explicitly coded translation rules.\\
+Real screenshot set & 0 owner-captured annotated images & Not run & No real-screenshot OCR result is available.\\
+User study & 0 participants in repository & Not run & Protocol only; no usability or user-performance result.\\
+Windows performance profile & Not run as a complete end-to-end profile & Partial measurements only & No claim about GUI latency, idle CPU, memory growth, or startup budget.\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Experimental environments}
+
+The OCR benchmark document records Linux 6.18.44-fc-v880, Python 3.12.3, Pillow 13.0.0, Tesseract 5.3.4, and English OCR language data. The images are synthetic anti-aliased renders rather than screenshots captured from live applications. The Chinese-language case was skipped because the required Tesseract language pack and a suitable CJK font were unavailable.
+
+The translation-memory result metadata records Windows 11, Python 3.14.6, 12 logical CPUs, application version 4.0.0, seed 1234, and 2,000 lines per stream. The experiment uses generated Zipf-weighted streams and a deterministic fake translation engine with language-specific rules for Vietnamese, Russian, and Japanese. The result metadata has an unknown commit identifier and empty input hashes; exact source-snapshot reconstruction is therefore not fully established by the result file alone.
+
+A separate performance note reports selected Linux sandbox microbenchmarks for Qt-free code paths. It explicitly marks desktop GUI budgets, Windows OCR, RapidOCR, and Windows OCR backend timings as not measured. These measurements are not used as end-to-end application performance claims in this report.
+
+\subsection{Data governance and annotation requirements}
+
+Before UICT can be used for a confirmatory context experiment, each item must be reviewed by a qualified human annotator who can judge the intended application domain and target-language rendering. A second independent reviewer should adjudicate ambiguous cases. The annotation record should preserve the original draft, reviewer decisions, rationale for the intended sense, and a stable item identifier. Disagreements should be resolved using a documented procedure rather than silently overwritten. The final dataset card should describe the collection process, intended use, exclusions, language coverage, and known limitations, following established dataset documentation principles \cite{gebru2021}.
+
+\confirm{Confirm the exact UICT file version, review workflow, annotator qualifications, language coverage, and final dataset-card contents before using any reviewed dataset in a submission.}
+
+%=====================================================================
+\section{Methodology and System Architecture}\label{sec:method}
+
+\subsection{End-to-end architecture}
+
+The system is designed as a desktop pipeline. A user selects or captures a screen region; the OCR subsystem returns text blocks and geometry; the context subsystem identifies the foreground application and, when available, the browser host; the glossary and translation-memory layers are consulted; unresolved text is passed to a translation engine chain; and the result is displayed in an overlay. User corrections can be retained as higher-priority translation-memory entries, depending on the persistence settings.
+
+\begin{figure}[t]\centering
+\begin{tikzpicture}[font=\footnotesize,>=Stealth,node distance=7mm,
+ box/.style={draw,rounded corners=2pt,minimum height=9mm,align=center,fill=blue!6,text width=25mm},
+ aux/.style={draw,rounded corners=2pt,minimum height=8mm,align=center,fill=orange!12,text width=25mm},
+ line/.style={draw,rounded corners=2pt,minimum height=8mm,align=center,fill=green!8,text width=25mm}]
+\node[box] (screen) {Screen capture\\or selected region};
+\node[box,right=7mm of screen] (ocr) {Adaptive OCR\\and layout recovery};
+\node[box,right=7mm of ocr] (ctx) {Application\\context};
+\node[box,right=7mm of ctx] (gloss) {Glossary\\ranking};
+\node[box,below=12mm of gloss] (tm) {Translation\\memory};
+\node[aux,left=7mm of tm] (engine) {Engine chain\\and fallback};
+\node[line,left=7mm of engine] (overlay) {Translated\\overlay};
+\draw[->] (screen)--(ocr); \draw[->] (ocr)--(ctx); \draw[->] (ctx)--(gloss);
+\draw[->] (gloss)--(tm); \draw[->] (tm)--(engine); \draw[->] (engine)--(overlay);
+\draw[->,dashed] (ctx.south) |- (tm.east);
+\draw[->,dashed] (gloss.west) |- (engine.north);
+\node[aux,below=10mm of engine] (feedback) {User correction\\and verification};
+\draw[->] (overlay.south) |- (feedback.west);
+\draw[->] (feedback.east) -| (tm.south);
+\end{tikzpicture}
+\caption{Conceptual architecture of the desktop screen-translation pipeline. Solid arrows represent the primary processing path; dashed arrows represent contextual or glossary information supplied to downstream components.}\label{fig:architecture}
+\end{figure}
+
+The diagram is a functional abstraction rather than a timing diagram. In particular, context acquisition may be performed in parallel with OCR in the application, and the exact order of cache, glossary, and engine calls depends on the code path. The diagram should not be interpreted as evidence of measured end-to-end latency.
+
+\subsection{Adaptive OCR pipeline}
+
+The OCR subsystem uses Tesseract as the recognizer and applies UI-oriented preprocessing and layout reconstruction. The implementation first converts the input to grayscale and estimates mean luminance. If the mean falls below a configured threshold of 110, the image is treated as a dark-background capture and inverted for recognition. Small images may be enlarged: images shorter than 48 pixels are scaled by a factor of 3; other images whose maximum dimension is below 900 pixels are scaled by a factor of 2; captures with a maximum dimension of at least 1,600 pixels are not enlarged. A width constraint reduces scaling when the enlarged image would exceed 3,600 pixels.
+
+Contrast is estimated using robust intensity spread. When the 99.8th-to-0.2nd percentile spread is below 90, contrast normalization and Otsu thresholding are applied. Padding is matched to the estimated background. The pipeline then evaluates page-segmentation modes (PSM) 6, 7, and 11, selecting a subset according to image characteristics. The pass with the greatest confidence-weighted character mass is selected rather than accepting the first non-empty output. A high-confidence fast path can avoid additional passes when the first pass reaches the configured threshold of 88.
+
+For each recognized token, the OCR engine returns text, bounding box, and confidence. Tokens are mapped back to the original image coordinate system. The reconstruction stage groups tokens into lines, inserts spaces based on horizontal gaps, separates UI items when gaps are large relative to line height, and groups wrapped prose using vertical spacing and alignment. It also includes code-aware handling: fixed-pitch text is detected using per-character width variation and word-gap evidence; identifiers split by OCR are rejoined; indentation jumps are preserved as structural boundaries; and selected short code or STEM tokens are protected from noise filtering. The relevant implementation constants include a 3.0 line-height gap split factor, 0.55 tight paragraph gap factor, and 0.90 loose continuation gap factor.
+
+Let OCR pass $p$ produce tokens $W_p$. The implementation's selection score can be represented abstractly as
+\begin{equation}
+S(p)=\sum_{w\in W_p} \ell(w)\,\phi(q_w),
+\label{eq:ocrscore}
+\end{equation}
+where $\ell(w)$ is the number of recognized characters and $q_w$ is the recognizer confidence. The exact weighting function $\phi$ is implementation-specific; this expression is a conceptual representation of confidence-weighted character mass, not a claim that confidence is a calibrated probability. The final output also depends on geometric reconstruction, which is evaluated separately through expected-block agreement in the synthetic benchmark.
+
+\begin{figure}[t]\centering
+\begin{tikzpicture}[font=\footnotesize,>=Stealth,node distance=6mm,
+ box/.style={draw,rounded corners=2pt,minimum height=8mm,align=center,fill=blue!6,text width=31mm},
+ pick/.style={draw,diamond,aspect=2.1,align=center,fill=orange!12,text width=25mm,inner sep=1pt}]
+\node[box] (input) {Input image};
+\node[box,below=of input] (prep) {Grayscale, luminance, inversion, scaling, contrast};
+\node[box,below=of prep] (passes) {Tesseract PSM 6 / 7 / 11};
+\node[pick,below=of passes] (score) {Confidence-weighted pass selection};
+\node[box,below left=8mm and 4mm of score] (geom) {Coordinate mapping and geometric grouping};
+\node[box,below right=8mm and 4mm of score] (code) {Code-aware reconstruction};
+\node[box,below=19mm of score] (out) {Text blocks + geometry + confidence};
+\draw[->] (input)--(prep); \draw[->] (prep)--(passes); \draw[->] (passes)--(score);
+\draw[->] (score)--(geom); \draw[->] (score)--(code);
+\draw[->] (geom)|-(out); \draw[->] (code)|-(out);
+\end{tikzpicture}
+\caption{Adaptive OCR and UI-layout reconstruction stages.}\label{fig:ocr_pipeline}
+\end{figure}
+
+\subsection{Application-context detection}
+
+The context detector collects available signals from the foreground environment. These include process executable, window title, and browser host. The web-context component maps recognized hosts or site patterns to a domain category. The resulting descriptor is used to select or rank glossary entries. The precedence of signals is designed to avoid treating every browser window as the same context: the host can refine the broad browser-process identity. Nevertheless, process and title strings are imperfect proxies for the user's actual task. A code editor can display a README, a browser can host a development IDE, and a single application can support several domains.
+
+The context descriptor can be represented as $c=(p,t,h,d)$, where $p$ denotes process identity, $t$ denotes window-title evidence, $h$ denotes host evidence, and $d$ denotes the resulting domain class. Missing signals are allowed. The detector is a heuristic context provider, not a learned classifier with a measured confusion matrix. Its accuracy under unusual window titles, localization, embedded browsers, and multi-window workflows remains to be established.
+
+\subsection{Context-weighted glossary ranking}
+
+The glossary module retrieves candidate entries using lexical similarity and then applies a context adjustment. The repository documents a positive adjustment of +10 for a context match and a negative adjustment of -10 for a context conflict, with a default fuzzy-matching threshold of 80. The implementation also contains a digit guard intended to avoid unsafe matches when numeric content differs. A simplified ranking expression is
+\begin{equation}
+R(g\mid x,c)=s_{lex}(g,x)+\delta(g,c),
+\qquad
+\delta(g,c)=
+\begin{cases}
++10,&\text{if the glossary context matches }c,\\
+-10,&\text{if the glossary context conflicts with }c,\\
+0,&\text{otherwise.}
+\end{cases}
+\label{eq:glossary}
+\end{equation}
+A candidate is considered only if the underlying lexical matching rule accepts it; the context boost does not independently create a match. The expression above summarizes the documented scoring behavior and should be checked against the exact implementation revision before publication.
+
+The mechanism is intentionally interpretable. It does not infer a latent semantic representation, and it does not prove that the top-ranked entry is correct. It simply uses application context to prefer one candidate among glossary alternatives. A confirmatory evaluation must compare the same glossary under context-disabled and context-enabled conditions, with the intended sense independently annotated and with seen and unseen terms reported separately.
+
+\subsection{Placeholder-based translation memory}
+
+The translation-memory subsystem stores source and target templates rather than concrete values when a line can be safely parameterized. A source string such as \texttt{3 files changed} may be parsed into a template such as \texttt{\{0\} files changed}. The corresponding target template is learned only if the placeholder values can be aligned unambiguously in the translated output. On lookup, the source is parsed again, a key is generated from the source template, placeholder kinds, plural category, target language, and domain, and stored target placeholders are restored using the current values.
+
+The memory uses SQLite. The implementation supports in-memory operation when persistence is disabled and SQLite write-ahead logging when a file path is supplied. It has a configured maximum of 50,000 rows, evicts a fraction of least-used entries when the cap is reached, buffers usage counters, and protects connection operations with a re-entrant lock. Entries have statuses such as machine-generated, verified, and user-corrected, with higher-trust entries taking precedence over machine entries. A corrupt database is moved aside where possible and replaced with a fresh store rather than being silently treated as valid.
+
+Let $P(x)=(T_s,v,k)$ be the parsing of source string $x$, where $T_s$ is its normalized source template, $v$ is the vector of extracted values, and $k$ is the vector of placeholder kinds. The memory key is conceptually
+\begin{equation}
+K=H\big(T_s\,\Vert\,k\,\Vert\,\pi_L(P(x))\,\Vert\,L\,\Vert\,D\big),
+\label{eq:tmkey}
+\end{equation}
+where $H$ is a cryptographic hash, $\pi_L$ is the language-dependent plural signature, $L$ is the target language, and $D$ is the domain class. The implementation uses SHA-1 as a deterministic lookup key; it is not used as a security boundary. A hit is returned only if the target template can be restored with the current parsed values. If template alignment is ambiguous, the system declines to learn the templated pair.
+
+This design trades coverage for conservative reuse. It may fail to generalize a valid pattern when the translation changes word order or morphology in a way that the alignment routine cannot safely represent. Such misses increase engine calls but avoid some classes of incorrect reuse. The current experiment does not establish a formal upper bound on wrong reuse in real usage; observing zero errors in a finite synthetic replay is not equivalent to proving zero risk.
+
+\subsection{Translation orchestration, caching, and overlay}
+
+The application also contains an engine-chain abstraction with fallback and circuit-breaker behavior. A translation request can be resolved by an exact cache, a translation-memory hit, a glossary hint, or an external engine, depending on the active configuration and code path. Engine integration and availability are operational concerns distinct from translation quality. The repository notes that the default Google translation integration is unofficial; this should be clearly disclosed and checked against current provider terms before public distribution.
+
+The UI layer displays results in an overlay and includes user interaction for correction and settings. The system is designed to avoid storing concrete placeholder values in translation-memory templates. However, the broader privacy properties of screen capture, logging, engine requests, and operating-system integration require a separate threat model and platform-specific audit. The existence of privacy-related code is not itself evidence that all data paths are private or secure.
+
+%=====================================================================
+\section{Experimental Design}\label{sec:design}
+
+\subsection{Overview and evidence tiers}
+
+The repository defines several research questions and corresponding experiments. The present report distinguishes three evidence tiers: (1) executed and reportable mechanism experiments on synthetic inputs; (2) planned experiments for which the harness or protocol exists but no reportable result exists; and (3) implementation features for which the repository records no validation. This separation prevents an experiment plan from being mistaken for a result.
+
+\begin{table}[t]\centering\tabfont
+\caption{Research questions, experimental status, and current evidence.}\label{tab:rq_status}
+\begin{tabular}{@{}p{1.2cm}p{5.2cm}p{3.0cm}p{5.4cm}@{}}\toprule
+RQ & Question & Status & Current evidence\\\midrule
+RQ1 & Context improves ambiguous-term selection & Not run for reporting & UICT items remain AI-drafted/unreviewed; no human-reviewed gold set.\\
+RQ2 & Template memory reduces calls without unsafe reuse & Executed, synthetic & 2,000-line generated streams per language and stream type; deterministic fake engine.\\
+RQ3 & Adaptive OCR improves real screenshot recognition & Real-screen experiment not run & Existing OCR benchmark uses synthetic images only.\\
+RQ4 & Users benefit in task time, accuracy, and usability & Protocol only & No participants or participant data in the repository.\\
+RQ5* & Watch-mode gating reduces redundant processing & Not testable & Watch mode is not implemented in the supplied release.\\\bottomrule
+\end{tabular}
+\end{table}
+\noindent\small *The repository also tracks watch-mode gating as an engineering research direction; it is not part of the three primary empirical claims in this report.\normalsize
+
+\subsection{X1: Context and terminology experiment}
+
+The planned X1 experiment compares knowledge bases (shipped database, shipped database plus starter packs, and an oracle knowledge base) under context modes ranging from no context to process-only, process-plus-title, and full context. The primary inference unit is the distinct term, not the individual item, because several items share the same ambiguous term and are therefore statistically dependent. The planned primary analysis uses a cluster bootstrap over terms, an exact term-level sign test, and Holm correction across the family of comparisons. Item-level McNemar and bootstrap analyses are secondary and must be labelled as such.
+
+The oracle knowledge base has perfect coverage by construction and is intended to isolate the sense-selection mechanism. It is not a realistic estimate of deployed glossary coverage. The shipped glossary and the draft UICT items were authored with shared AI assistance, creating overlap contamination. The protocol therefore separates seen from unseen terms and forbids headline claims based on seen-term performance. The unseen subset is the more informative test of independent coverage, but the shipped knowledge base currently has very low coverage there. As the UICT items have not been reviewed by humans, X1 has not been run for reporting and no context-accuracy effect is stated in this paper.
+
+\subsection{X2: Translation-memory replay}
+
+X2 compares three conditions: always call the translation engine, use an exact cache only, and use exact cache plus template-based translation memory. Each stream contains 2,000 generated lines. The stream families are static, templated, and mixed. Each family is evaluated in Vietnamese (vi), Russian (ru), and Japanese (ja). The experiment uses a deterministic fake engine whose rules were written for the experiment. The main measures are engine calls, agreement with the always-call output, number of memory answers, wrong-reuse rate, and local overhead.
+
+The primary comparison for the stated hypothesis is the reduction in engine calls relative to cache-only processing on templated streams. Agreement with the always-call reference output is reported as a consistency measure under the same fake engine, not as translation accuracy against human references. The wrong-reuse confidence interval is reported because a zero observed count does not imply a zero population rate.
+
+\subsection{X3: OCR benchmark}
+
+The existing benchmark compares raw Tesseract, a prototype pipeline, and the adaptive pipeline across seven generated UI-like cases. Twenty generated samples are used per case with seed 7. Cases cover light-mode menus with shortcuts, dark-mode menus, dark-mode IDE labels and code, nested source code, ASCII STEM expressions, small paragraphs, and wrapped paragraphs in light and dark themes. The benchmark uses English OCR only; the CJK case was skipped. The generated sample set was used during development and is not a held-out real-world test set.
+
+The benchmark reports character error rate, word error rate, median latency, and output-block agreement. CER and WER are defined as
+\begin{equation}
+CER=\frac{S_c+D_c+I_c}{N_c},\qquad
+WER=\frac{S_w+D_w+I_w}{N_w},
+\label{eq:cerwer}
+\end{equation}
+where $S,D,I$ denote substitutions, deletions, and insertions at character or word level, and $N$ is the number of reference units. Lower values indicate fewer recognition errors. The repository's summary table reports the arithmetic mean across cases; the case-level table is also preserved because average performance can hide category-specific failures.
+
+\subsection{Planned X3 extension: real screenshots}
+
+The real-screenshot experiment requires owner-captured screenshots with corresponding ground-truth transcription and block annotations. The screenshot protocol should define application, version, language, theme, display scaling, capture dimensions, and inclusion/exclusion criteria. Images should be split by application or screen source rather than randomly splitting near-duplicate crops, to reduce leakage. The test split must be frozen before tuning, and its hash should be recorded. Raw Tesseract and adaptive OCR should be run on exactly the same images. Any tuning on the test split invalidates the confirmatory interpretation.
+
+\subsection{X4: Controlled user study protocol}
+
+The repository's user-study protocol specifies a within-subject, counterbalanced comparison between the screen-translation tool and manual lookup. The target participants are adults who can read English UI text and Vietnamese. The protocol proposes an initial pilot of at least three participants, followed by a target study of at least twelve. Each participant completes terminology tasks under both conditions; the task-to-condition assignment and condition order are counterbalanced. A facilitator records task completion time and a blinded second scorer evaluates answers using a 0/1/2 rubric. The System Usability Scale (SUS) is administered after the tool condition \cite{brooke1996}.
+
+The protocol recommends anonymous participant IDs, no screen recording, no storage of screen content, separation of consent records from analysis files, and a withdrawal window before analysis. It also notes that the Vietnamese SUS wording is an unvalidated draft and must be reviewed before administration. Participants under 18 are excluded unless appropriate guardian and school consent procedures are established. Because the project owner is also the facilitator and developer, the study should use a scripted procedure, avoid hints, and report experimenter-bias risks. The study has not been conducted; no SUS score, task-time difference, or success-rate comparison is reported.
+
+\subsection{Statistical analysis plan}
+
+The X1 analysis treats terms as clusters because repeated items for a term are not independent. The planned cluster bootstrap resamples terms, while the exact sign test evaluates the direction of per-term differences. Holm's sequentially rejective procedure controls family-wise error across the prespecified comparison family \cite{holm1979}. The experiment documentation also specifies effect-size reporting and distinguishes primary term-level inference from secondary item-level tests.
+
+For X2, the replay is deterministic under the fixed seed and fake engine. The observed wrong-reuse count and a Wilson interval are reported. With zero errors in a finite number of memory answers, the upper confidence bound remains positive; the result should not be described as a proven zero-error guarantee. For the user study, the planned analysis is paired at the participant level, with exact Wilcoxon signed-rank tests and bootstrap confidence intervals. The protocol explicitly cautions that a sample of twelve is suited mainly to detecting large effects and that pooled task rows are not independent observations.
+
+%=====================================================================
+\section{Results and Analysis}\label{sec:results}
+
+\subsection{OCR accuracy on synthetic UI-like images}
+
+\Cref{tab:ocr_summary} presents the mean OCR results across the seven generated cases. Raw Tesseract obtains mean CER of 11.1\% and mean WER of 22.4\%. The prototype pipeline reduces these to 2.0\% and 10.1\%, while the adaptive pipeline obtains 1.7\% CER and 6.7\% WER. Relative to raw Tesseract, the reported reductions are 85\% for CER and 70\% for WER. Relative to the prototype, the adaptive pipeline reduces CER by 19\% and WER by 34\%. Median latency averaged across cases is 155 ms for raw Tesseract, 225 ms for the prototype, and 224 ms for the adaptive pipeline.
+
+\begin{table}[t]\centering\tabfont
+\caption{Mean OCR metrics across seven synthetic UI-like cases.}\label{tab:ocr_summary}
+\begin{tabular}{@{}lrrr@{}}\toprule
+Method & CER (\%) & WER (\%) & Median latency (ms)\\\midrule
+Raw Tesseract & 11.1 & 22.4 & 155\\
+Prototype pipeline & 2.0 & 10.1 & 225\\
+Adaptive pipeline & \textbf{1.7} & \textbf{6.7} & 224\\\bottomrule
+\end{tabular}
+\end{table}
+
+The largest improvements occur in dark-mode cases. Across the dark-mode subset, raw Tesseract has mean CER 11.2\% and WER 19.5\%; the adaptive pipeline reports 0.1\% CER and 0.7\% WER. The corresponding relative error reductions are 99\% and 96\% compared with raw Tesseract. Compared with the prototype, the reported reductions are 88\% for CER and 90\% for WER. These results are consistent with the design emphasis on luminance estimation, inversion, contrast handling, and layout reconstruction. However, because the images are synthetic and were used during development, the results are evidence of performance on the tested generated cases, not a generalization estimate for arbitrary applications.
+
+\begin{table}[t]\centering\tabfont
+\caption{OCR performance by generated case. Values are CER / WER / median latency in milliseconds.}\label{tab:ocr_cases}
+\resizebox{\linewidth}{!}{\begin{tabular}{@{}p{5.7cm}rrr@{}}\toprule
+Case & Raw Tesseract & Prototype & Adaptive\\\midrule
+Light-mode menu and shortcuts & 23.9 / 24.7 / 125 & 1.1 / 6.4 / 171 & 0.0 / 0.4 / 227\\
+Dark-mode menu and shortcuts & 28.4 / 33.7 / 187 & 1.4 / 8.8 / 267 & 0.1 / 0.6 / 263\\
+Dark-mode IDE labels/code & 1.7 / 14.4 / 195 & 0.8 / 10.5 / 284 & 0.1 / 0.9 / 216\\
+Dark-mode nested source code & 3.6 / 10.5 / 203 & 0.2 / 2.4 / 323 & 0.1 / 0.6 / 188\\
+ASCII STEM expressions & 18.7 / 66.1 / 126 & 10.9 / 43.0 / 175 & 11.3 / 44.6 / 325\\
+Small 10 px paragraph & 1.2 / 7.0 / 118 & 0.0 / 0.0 / 172 & 0.0 / 0.0 / 178\\
+Wrapped paragraph, light/dark & 0.2 / 0.8 / 134 & 0.0 / 0.0 / 184 & 0.0 / 0.0 / 173\\\bottomrule
+\end{tabular}}
+\end{table}
+
+The STEM case is a notable exception. The adaptive pipeline reports CER 11.3\% and WER 44.6\%, slightly worse than the prototype's 10.9\% and 43.0\%, although both are substantially better than raw Tesseract. Its latency is also higher at 325 ms. This suggests that preprocessing and multi-pass selection are not uniformly beneficial: mathematical symbols and compact ASCII expressions may require specialized recognition or preservation rules. A credible follow-up should report category-specific outcomes rather than relying only on the aggregate mean.
+
+The output-block agreement metric evaluates whether the number and grouping of recognized blocks match the expected structure. The adaptive pipeline achieves 100\% agreement in all seven cases. Raw Tesseract performs poorly on menu and paragraph grouping, while the prototype improves several menu/code cases but not the two paragraph cases. These are generated examples and the metric is exact block-count agreement; it does not assess semantic grouping quality for complex real interfaces.
+
+\begin{table}[t]\centering\tabfont
+\caption{Expected output-block agreement on synthetic cases.}\label{tab:block_agreement}
+\begin{tabular}{@{}p{6.7cm}rrr@{}}\toprule
+Case & Raw & Prototype & Adaptive\\\midrule
+Light-mode menu and shortcuts & 45\% & 100\% & 100\%\\
+Dark-mode menu and shortcuts & 40\% & 100\% & 100\%\\
+Dark-mode IDE labels/code & 100\% & 100\% & 100\%\\
+Dark-mode nested source code & 60\% & 100\% & 100\%\\
+ASCII STEM expressions & 85\% & 100\% & 100\%\\
+Small 10 px paragraph & 0\% & 0\% & 100\%\\
+Wrapped paragraph, light/dark & 0\% & 0\% & 100\%\\\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Translation-memory replay}
+
+The translation-memory replay contains nine stream-language combinations: three stream families and three target languages, with 2,000 lines in each combination. On the static stream, the exact cache already reduces engine calls from 2,000 to 12; template memory provides no additional reduction because the repeated strings are exact repeats. The value of the template memory is therefore most visible in templated and mixed streams.
+
+\Cref{tab:tm_templated} reports the templated-stream results. The cache-only condition requires 572 engine calls in each language. Adding translation memory reduces this to 11 calls for Vietnamese, 33 for Russian, and 400 for Japanese. Relative to cache-only processing, these correspond to reductions of 98.08\%, 94.23\%, and 30.07\%. Agreement with the always-call output is 100\% for all three languages in the generated replay, and no wrong reuse is observed. The Japanese result is substantially weaker because the implemented placeholder/plural behavior generalizes fewer of the generated Japanese templates under the experiment's rules.
+
+\begin{table}[t]\centering\tabfont
+\caption{Translation-memory results on templated streams (2,000 lines per language).}\label{tab:tm_templated}
+\begin{tabular}{@{}lrrrrr@{}}\toprule
+Language & Cache calls & Cache+TM calls & Call reduction & Agreement & Wrong reuse\\\midrule
+Vietnamese & 572 & 11 & 98.08\% & 100\% & 0\\
+Russian & 572 & 33 & 94.23\% & 100\% & 0\\
+Japanese & 572 & 400 & 30.07\% & 100\% & 0\\\bottomrule
+\end{tabular}
+\end{table}
+
+On mixed streams, which combine static and templated content, cache-only processing requires 375 calls per language. Cache plus memory reduces calls to 23 for Vietnamese, 45 for Russian, and 252 for Japanese. The relative reductions are 93.87\%, 88.00\%, and 32.80\%, respectively. Agreement remains 100\% and wrong reuse remains zero in the tested generated streams. On static streams, the memory does not reduce calls beyond the exact cache. These results show that the mechanism's benefit depends on the proportion and morphology of templated strings; it should not be summarized as a language-independent 98\% improvement.
+
+\begin{table}[t]\centering\tabfont
+\caption{Translation-memory results on mixed streams (2,000 lines per language).}\label{tab:tm_mixed}
+\begin{tabular}{@{}lrrrrr@{}}\toprule
+Language & Cache calls & Cache+TM calls & Call reduction & Agreement & Wrong reuse\\\midrule
+Vietnamese & 375 & 23 & 93.87\% & 100\% & 0\\
+Russian & 375 & 45 & 88.00\% & 100\% & 0\\
+Japanese & 375 & 252 & 32.80\% & 100\% & 0\\\bottomrule
+\end{tabular}
+\end{table}
+
+The result file reports zero wrong reuse, but the 95\% Wilson upper bound is not zero. For the templated streams, the reported upper bounds are approximately 0.20\% for Vietnamese, 0.20\% for Russian, and 0.24\% for Japanese; mixed-stream upper bounds are approximately 0.20\%--0.22\%. Thus, the finite experiment is compatible with a small nonzero error rate. More importantly, the fake engine defines the expected output using the same experimenter's rules that generate and evaluate the stream. The 100\% agreement is an internal consistency result, not independent evidence of translation quality.
+
+Local overhead increases when template parsing and lookup are added. For templated Vietnamese, the reported median overhead is 93.0 microseconds per line for cache plus memory, compared with 29.5 microseconds for cache-only processing. The corresponding Russian and Japanese medians are 206.7 and 373.9 microseconds. These are local replay overheads and exclude network or external engine latency. They do not establish a user-perceived speedup in a live application.
+
+\subsection{Contextual terminology selection}
+
+No reportable X1 result is available. The result-status file states that the experiment was not run because there are no human-reviewed UICT items. The 375 draft items cannot be treated as gold labels. The experiment design is nevertheless sufficiently specified to guide the next data-collection phase: use an independently reviewed ambiguous-term set, separate seen and unseen items, compare the same glossary with and without context, and use term-level cluster inference. The oracle glossary should remain labelled as a mechanism test because it has perfect coverage by construction.
+
+\subsection{User performance and usability}
+
+No user-study results are available. The repository contains consent forms, task cards, a scoring rubric, SUS questionnaires, and an analysis script, but the protocol explicitly states that no study has been run and no participant data exist. Therefore, this report makes no claim that the tool improves task completion time, terminology correctness, or perceived usability. A user study should proceed only after the task materials and Vietnamese questionnaire wording have been reviewed, consent procedures have been approved as appropriate for the recruitment context, and the pilot has confirmed that the procedure is understandable and safe.
+
+\subsection{Summary of empirical findings}
+
+The currently available results support two limited conclusions. First, on the seven synthetic OCR cases, the adaptive pipeline substantially reduces mean CER and WER relative to raw Tesseract, while increasing median processing time compared with the raw recognizer. The improvement is not uniform across categories, with STEM expressions remaining difficult. Second, on generated templated and mixed streams processed by a deterministic fake engine, placeholder-based translation memory substantially reduces engine calls in Vietnamese and Russian and more modestly in Japanese, with perfect agreement under the synthetic reference rules and no observed wrong reuse. Neither result establishes real-world effectiveness. Context disambiguation, real-screen OCR, and human user benefit remain open empirical questions.
+
+%=====================================================================
+\section{Sensitivity, Uncertainty and Verification}\label{sec:unc}
+
+\subsection{Synthetic-data dependence and tuning leakage}
+
+The OCR benchmark uses generated anti-aliased renders and a fixed seed. The project documentation indicates that this benchmark was used during development. Consequently, the reported numbers are not an unbiased estimate of performance on a held-out population of desktop screenshots. The synthetic generator may underrepresent anti-aliasing differences, font rendering, scaling, compression, transparency, visual clutter, overlays, and application-specific drawing behavior. The benchmark also excludes a CJK case because the required language model and font were unavailable. A real-screen benchmark with a frozen test split is required before making broad OCR claims.
+
+The translation-memory replay is also synthetic. Its fake engine implements deterministic language rules authored for the experiment, and the stream generator creates Zipf-weighted templates. This makes the test useful for checking whether the code reuses templates and restores placeholders consistently under known transformations. It does not test whether an external translation engine produces correct, stable, or consistently formatted translations. Nor does it test whether real UI text follows the same template distribution.
+
+\subsection{Annotation contamination and non-independence}
+
+The UICT items and shipped glossary resources share AI-assisted authorship. A term present in both may be easier to match because the same drafting process generated both the prompt item and the glossary content. The experiment documentation records 61 seen items among 375, representing 25 terms. These items must not be used as independent evidence of generalization. The unseen subset contains 314 items and 143 terms, but the shipped glossary has insufficient coverage to estimate a useful context effect on much of this subset. Human review and an independently sourced glossary are required.
+
+The dataset also contains multiple items per distinct term. Treating all 375 items as independent observations would overstate the effective sample size. The planned cluster bootstrap and term-level sign test address this issue more appropriately than item-level tests. Item-level analyses may be shown as secondary descriptive checks but should not determine the main conclusion.
+
+\subsection{Multiple comparisons and inferential discipline}
+
+The X1 design includes several knowledge bases, languages, subsets, and context modes. The experiment documentation specifies a family-wise Holm correction over the comparisons run. This is conservative, especially where subsets overlap, but it is preferable to selecting only favorable comparisons after observing results. The hypothesis and refutation criteria were documented before any reportable X1 run. Future amendments should be dated and justified, with the original plan preserved.
+
+For X2, the deterministic nature of the replay reduces run-to-run variability under a fixed seed but does not eliminate model uncertainty or external validity concerns. The confidence interval around wrong reuse should be interpreted as a sampling summary for the generated replay, not as a deployment guarantee. A real-world evaluation should include adversarial cases: reordered values, plural changes, date and number formats, punctuation changes, filenames with spaces, localized digits, missing placeholders, and target-language morphology.
+
+\subsection{Implementation and platform verification}
+
+The repository contains extensive unit and UI tests, but the supplied performance documentation marks several important Windows GUI budgets as unmeasured: popup first paint, animation frame rate, idle CPU, idle RAM growth, and end-to-end startup time. It also records that Windows OCR and RapidOCR backends were not installed in the Linux sandbox used for the backend comparison. A Qt-free microbenchmark is not equivalent to an end-to-end desktop benchmark.
+
+The AI-assistance disclosure in the repository also states that many code, test, and documentation artifacts were generated through AI-assisted iterations and that Windows-only and Qt-dependent paths were not all exercised by the assistant's environment. The project owner reports that they supplied the research ideas, ran benchmarks, inspected outputs, corrected defects, and evaluated results, while AI assistance was used primarily for code generation. This division of work should be disclosed accurately and supported by the author's ability to explain and defend the architecture, algorithms, and experimental decisions.
+
+\subsection{Threats to validity}
+
+\paragraph{Internal validity.} OCR tuning on synthetic data may favor the benchmark cases. X2 uses a fake engine whose rules are aligned with the generated stream. X1 has no human-reviewed data. The user study, when run, will have experimenter effects because the developer is also the facilitator.
+
+\paragraph{External validity.} The OCR benchmark uses English synthetic images; real applications, languages, fonts, display scaling, and accessibility settings may behave differently. X2 covers three languages but only a small set of generated template families. The planned user study is a convenience sample and initially focuses on three free applications and Vietnamese target output.
+
+\paragraph{Construct validity.} CER and WER quantify transcription similarity, not semantic correctness of a translated screen. Exact agreement with a fake engine is not translation quality. A 0/1/2 terminology rubric measures task-specific term understanding, not comprehension of an entire interface. SUS is a perceived-usability instrument and does not by itself demonstrate productivity improvement.
+
+\paragraph{Conclusion validity.} Zero observed wrong reuse in finite synthetic data does not prove zero risk. Small user-study samples may detect only large effects. Multiple comparisons and clustered items require careful inference. Results should include effect sizes and confidence intervals, not only p-values.
+
+\subsection{Verification checklist before public submission}
+
+\begin{enumerate}
+\item Freeze a repository commit and record its full hash; rerun all reportable experiments from that exact commit.
+\item Review and annotate UICT independently; preserve provenance, reviewer decisions, and adjudication records.
+\item Add an independent glossary or vocabulary source to reduce shared-author contamination.
+\item Capture real screenshots and freeze an application-separated test split before tuning OCR.
+\item Test translation memory with at least one real translation provider and human-reviewed references; report provider, date, configuration, and terms of service.
+\item Conduct the pilot and full user study using validated participant materials and a documented consent process.
+\item Measure Windows end-to-end latency, resource use, and platform-specific OCR behavior on declared hardware.
+\item Audit privacy, network requests, screen-capture retention, telemetry, and external provider behavior.
+\end{enumerate}
+
+%=====================================================================
+\section{Discussion: Strengths, Limitations and Future Work}\label{sec:disc}
+
+\subsection{Strengths}
+
+The project's primary strength is its system-level framing. UI translation is treated as a chain of interdependent tasks rather than as a single call to a translation API. The design recognizes that a translation can be wrong because the source text was misrecognized, because its domain was misidentified, because a glossary entry was selected incorrectly, or because a reused template was unsafe. This decomposition supports targeted debugging and component-level experiments.
+
+A second strength is interpretability. The context adjustment is a small, inspectable score rather than an opaque learned model. The translation-memory key explicitly incorporates source template, placeholder kinds, plural signature, target language, and domain. The OCR pipeline exposes preprocessing and reconstruction decisions. Such mechanisms are easier to audit than a monolithic black-box pipeline, although interpretability does not substitute for evaluation.
+
+A third strength is the repository's explicit treatment of evidence quality. It distinguishes draft data from reviewed data, synthetic fixtures from reportable results, and planned experiments from completed ones. The project documentation records refutation criteria and known threats to validity. This is an important foundation for a credible independent research portfolio.
+
+\subsection{Limitations}
+
+\begin{enumerate}
+\item \emph{No validated context-disambiguation result.} The UICT dataset is AI-drafted and unreviewed, and the X1 experiment is marked not run for reporting. The central context-aware terminology hypothesis remains untested.
+\item \emph{Synthetic OCR benchmark.} The OCR results are promising on seven generated cases, but the benchmark is small, English-only, and used during development. No real screenshot result is available.
+\item \emph{Simulated translation engine.} X2 demonstrates template-memory behavior under deterministic rules, not the quality or stability of a production translation engine. Real provider latency and output variation are not modeled.
+\item \emph{No user study.} The protocol exists, but no participants have completed tasks. There is no empirical evidence yet for improved task speed, accuracy, or usability.
+\item \emph{Incomplete platform performance profile.} Important Windows GUI metrics remain unmeasured. The reported Linux microbenchmarks should not be generalized to desktop end-to-end performance.
+\item \emph{AI-assisted implementation.} AI tools contributed substantially to code generation. The research contribution must be described in terms of the author's verified decisions, testing, analysis, and understanding, with assistance disclosed rather than obscured.
+\end{enumerate}
+
+\subsection{Research and engineering implications}
+
+The results suggest that adaptive OCR preprocessing and template memory are worth validating further, but they do not yet establish that the integrated tool improves translation quality. For OCR, the contrast between strong menu/dark-mode results and weaker STEM performance suggests a category-aware evaluation and potentially category-specific processing. A single aggregate score is insufficient to guide deployment decisions.
+
+For translation memory, the language-dependent differences indicate that placeholder generalization is sensitive to morphology and word order. A practical system should prefer a conservative miss over an unsafe hit, but the cost of this policy must be measured on real streams. Future tests should distinguish exact cache hits, template hits, engine calls, rejected learning candidates, and user corrections. They should also measure the rate at which a user must repair a reused translation.
+
+For context-aware terminology, the main challenge is not only scoring but coverage and annotation. Context can only select among available candidates. If the glossary lacks a valid translation, context weighting cannot create one. The next study should therefore measure coverage, accuracy among answered items, and accuracy with unanswered items counted as incorrect. Seen and unseen terms should be reported separately, and the primary inference should be clustered by term.
+
+\subsection{Future work and staged validation plan}
+
+\paragraph{Stage 1: Dataset validation.} Human-review the 375 UICT items, correct the target-language glosses, identify ambiguous cases, and recruit a second reviewer for independent annotation. Record agreement and adjudication. Expand the set with terms gathered independently from real software interfaces. Build a separate glossary rather than relying only on starter packs authored in the same development process.
+
+\paragraph{Stage 2: Confirmatory context experiment.} Freeze the dataset and glossary. Run X1 with the prespecified knowledge bases and context modes. Report coverage and accuracy for Vietnamese and Chinese separately, with primary term-level cluster bootstrap intervals and Holm-adjusted tests. Include a no-context baseline and an oracle mechanism test, clearly distinguished from deployable glossary coverage.
+
+\paragraph{Stage 3: Real screenshot OCR evaluation.} Capture screens from VS Code, LibreOffice, Krita, and additional applications. Include light and dark themes, small and large fonts, menus, dialogs, code, paragraphs, and non-Latin scripts where language packs are available. Have annotators transcribe both text and block structure. Freeze a test set by application and compare raw Tesseract with the adaptive pipeline. Report latency distributions and failure categories.
+
+\paragraph{Stage 4: Real-engine translation-memory evaluation.} Record source strings from real UI usage without collecting sensitive screen content. Use a real translation provider under its terms of service and create a human-reviewed reference set. Evaluate the memory in shadow mode first: compare each proposed hit with a fresh engine result and human review without allowing the hit to silently replace the reference. Measure wrong reuse, coverage, engine-call reduction, latency, and correction burden by language and template family.
+
+\paragraph{Stage 5: User study.} Validate consent and questionnaire wording, conduct a small pilot, revise unclear tasks, and then recruit a larger convenience sample. Use anonymous identifiers and counterbalanced conditions. Analyze paired participant-level differences, report confidence intervals and effect sizes, and clearly state that the sample is not representative. Avoid recruiting anyone over whom the researcher has grading or supervisory authority.
+
+\paragraph{Stage 6: Systems and privacy audit.} Run the full application on declared Windows hardware. Measure startup, idle CPU and memory, overlay latency, OCR throughput, and frame behavior. Audit the data lifecycle for screen images, OCR text, logs, telemetry, local databases, and provider requests. Document any data leaving the device and provide controls for disabling persistence.
+
+\subsection{Conclusion}
+
+This report documents an integrated desktop framework for translating user-interface text through adaptive OCR, application-aware glossary ranking, and placeholder-based translation memory. The currently available experiments provide preliminary evidence that the OCR pipeline can reduce recognition errors on a small set of synthetic UI-like images and that template memory can reduce calls to a deterministic fake engine on generated streams. The results are limited to those experimental conditions. The project has not yet demonstrated a validated context-disambiguation benefit, real-screen OCR generalization, real-engine translation quality, or user-level productivity improvement. The next decisive step is therefore not to expand claims, but to strengthen the evidence: independently review the terminology dataset, evaluate on frozen real screenshots, test memory against real translation outputs, and conduct the planned controlled user study. This evidence-first path offers a defensible basis for future research dissemination and an academic portfolio.
+
+%=====================================================================
+\section*{Acknowledgements and Data Availability}
+\phantomsection
+\addcontentsline{toc}{section}{Acknowledgements and Data Availability}
+
+This is an individual independent research project by Le Nghiem Gia Phu, affiliated for identification purposes with VNU-HCM High School for the Gifted. The author reports originating the research idea and project direction, conducting benchmark runs, inspecting and correcting implementation defects, and evaluating the reported outputs. AI tools were used substantially to assist with source-code generation and related development tasks. The author remains responsible for the research questions, decisions, verification, interpretation, and final claims. A detailed disclosure is provided in \Cref{app:ai}.
+
+The source repository is intended to be public at \url{https://github.com/lenghiemgiaphu/desktop-screen-translator}. The repository contains application source code, experiment harnesses, synthetic benchmark artifacts, and study materials. The public release and completeness of the data package should be checked at the exact commit used for publication. Participant-level study data, if collected, should not be placed in the public repository unless consent and applicable review explicitly permit it. The current repository contains no participant data.
+
+
+\appendix
+\addtocontents{toc}{\protect\tocdivider}
+%=====================================================================
+\section{Additional Parameters and Reproducibility}\label{app:repro}
+
+\subsection{OCR parameters recorded in the implementation}
+
+\begin{table}[t]\centering\tabfont
+\caption{Selected OCR pipeline parameters visible in the supplied implementation.}\label{tab:ocr_params}
+\begin{tabular}{@{}p{5.0cm}p{3.0cm}p{6.8cm}@{}}\toprule
+Parameter & Value & Role\\\midrule
+Dark-background threshold & 110 mean luminance & Selects dark-mode inversion heuristic.\\
+Low-contrast spread & 90 & Triggers contrast normalization and Otsu binarization.\\
+Default PSM set & 6, 7, 11 & Candidate Tesseract segmentation modes.\\
+Fast-path confidence & 88 & Allows additional passes to be skipped when first pass is sufficiently confident.\\
+Minimum scoring confidence & 35 & Confidence floor used in pass scoring.\\
+OCR timeout & 30 s & Prevents a stalled Tesseract process from blocking indefinitely.\\
+Gap split factor & 3.0 line heights & Separates adjacent UI items on a row.\\
+Tight paragraph gap & 0.55 line heights & Vertical grouping threshold for wrapped lines.\\
+Loose continuation gap & 0.90 line heights & Allows a wider gap when a line appears to continue a sentence.\\
+Fixed-pitch CV threshold & 0.05 & Supports monospace detection using glyph-width variation.\\\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Translation-memory parameters}
+
+\begin{table}[t]\centering\tabfont
+\caption{Selected translation-memory implementation parameters.}\label{tab:tm_params}
+\begin{tabular}{@{}p{5.0cm}p{3.0cm}p{6.8cm}@{}}\toprule
+Parameter & Value & Role\\\midrule
+Maximum rows & 50,000 & Upper bound for stored templates.\\
+Eviction fraction & 5\% & Fraction of least-used rows removed when the cap is reached.\\
+Usage flush interval & 25 hits & Batches usage-counter writes.\\
+Storage & SQLite & Persistent store; WAL mode when file-backed.\\
+Key digest & SHA-1 & Deterministic key generation, not a security boundary.\\
+Entry status precedence & machine < verified < user & Prevents lower-trust machine output from replacing reviewed/user entries.\\\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Reproduction commands and environment}
+
+The repository documentation describes the experiment runner as:
+\begin{verbatim}
+python -m experiments.run_all --seed 1234
+python scripts/build_report.py
+\end{verbatim}
+The report builder is designed to fail when required results are missing, stale, synthetic, or draft. The OCR benchmark and X2 replay artifacts should be regenerated from a frozen commit before external submission. The exact commands and environment must be checked against the public repository revision because the result metadata currently records an unknown commit hash and empty input hashes.
+
+\confirm{Record the full Git commit SHA, operating-system build, Python version, dependency lock or exact package versions, OCR engine version and language packs, CPU/GPU if relevant, display scaling, and command-line arguments for the final rerun.}
+
+\subsection{Supplementary figures}
+
+The repository's generated plots should be inserted here after checking that they are derived from the exact reportable result files. The template's graphics path is \texttt{figs/}. The following placeholders are intentionally explicit so that no non-existent plot is implied to be present:
+\begin{figure}[t]\centering
+\fbox{\parbox{0.9\linewidth}{\centering\vspace{1.0cm}\small [Insert verified OCR CER/WER plot from the frozen benchmark run.]\vspace{1.0cm}}}
+\caption{Placeholder for the OCR category-wise comparison plot.}\label{fig:ocr_plot_placeholder}
+\end{figure}
+\begin{figure}[t]\centering
+\fbox{\parbox{0.9\linewidth}{\centering\vspace{1.0cm}\small [Insert verified translation-memory engine-call reduction plot.]\vspace{1.0cm}}}
+\caption{Placeholder for the translation-memory call-reduction plot.}\label{fig:tm_plot_placeholder}
+\end{figure}
+
+\section{Statement on the Use of AI Tools}\label{app:ai}
+
+AI tools were used as development assistants, primarily for generating and revising source code and supporting technical artifacts. The author reports responsibility for proposing the research direction and project requirements, running benchmarks, inspecting outputs, identifying defects, making corrections, and evaluating the results. The supplied repository's AI-assistance note also records that substantial portions of the implementation, tests, and documentation were produced through AI-assisted iterations. This report does not describe AI-generated code as wholly human-written.
+
+The author is responsible for checking the correctness of all code, data, citations, equations, and reported values; for ensuring that the implementation corresponds to the described methods; and for complying with the disclosure requirements of any school, university, preprint server, conference, or journal. AI tools were not participants, authors, or sources of empirical observations. No AI-generated draft annotations are treated as human-verified ground truth in the reported results.
+
+\confirm{Author to review this disclosure against the actual tools and extent of assistance used, including model names if required by the target venue, and to confirm that every statement accurately describes the development process.}
+
+%=====================================================================
+\phantomsection
+\addcontentsline{toc}{section}{References}
+\begin{thebibliography}{99}\small\setlength{\itemsep}{1pt}
+
+\bibitem{smith2007}
+R. Smith, ``An overview of the Tesseract OCR engine,'' in \emph{Proceedings of the Ninth International Conference on Document Analysis and Recognition (ICDAR)}, vol. 2, pp. 629--633, 2007. doi:10.1109/ICDAR.2007.4376991.\confirm{Verify final bibliographic metadata and confirm that this source is the appropriate citation for the OCR implementation.}
+
+\bibitem{maruf2021}
+S. Maruf, F. Saleh, and G. Haffari, ``A survey on document-level neural machine translation: methods and evaluation,'' \emph{ACM Computing Surveys}, vol. 54, no. 2, Article 45, 2021. doi:10.1145/3441691.\confirm{Verify bibliographic metadata and relevance before submission.}
+
+\bibitem{castilho2025}
+S. Castilho and R. Knowles, ``A survey of context in neural machine translation and its evaluation,'' \emph{Natural Language Processing}, vol. 31, pp. 986--1016, 2025. doi:10.1017/nlp.2024.7.\confirm{Verify final issue, volume, and page metadata before submission.}
+
+\bibitem{fernandes2021}
+P. Fernandes, K. Yin, G. Neubig, and A. F. T. Martins, ``Measuring and increasing context usage in context-aware machine translation,'' in \emph{Proceedings of the 59th Annual Meeting of the Association for Computational Linguistics and the 11th International Joint Conference on Natural Language Processing}, pp. 6467--6478, 2021. doi:10.18653/v1/2021.acl-long.505.\confirm{Verify bibliographic metadata and relevance before submission.}
+
+\bibitem{banchs2014}
+R. E. Banchs, ``A principled approach to context-aware machine translation,'' in \emph{Proceedings of the 3rd Workshop on Hybrid Approaches to Machine Translation}, pp. 70--74, 2014. doi:10.3115/v1/W14-1013.\confirm{Verify bibliographic metadata and relevance before submission.}
+
+\bibitem{gebru2021}
+T. Gebru et al., ``Datasheets for datasets,'' \emph{Communications of the ACM}, vol. 64, no. 12, pp. 86--92, 2021. doi:10.1145/3458723.\confirm{Verify final issue and page metadata before submission.}
+
+\bibitem{brooke1996}
+J. Brooke, ``SUS: A quick and dirty usability scale,'' in P. W. Jordan, B. Thomas, B. A. Weerdmeester, and I. L. McClelland, eds., \emph{Usability Evaluation in Industry}, London: Taylor \& Francis, 1996, pp. 189--194.
+
+\bibitem{holm1979}
+S. Holm, ``A simple sequentially rejective multiple test procedure,'' \emph{Scandinavian Journal of Statistics}, vol. 6, no. 2, pp. 65--70, 1979.\confirm{Verify page range and issue metadata before submission.}
+
+\bibitem{efron1979}
+B. Efron, ``Bootstrap methods: Another look at the jackknife,'' \emph{The Annals of Statistics}, vol. 7, no. 1, pp. 1--26, 1979. doi:10.1214/aos/1176344552.\confirm{Verify DOI and bibliographic metadata before submission.}
+
+\bibitem{wilson1927}
+E. B. Wilson, ``Probable inference, the law of succession, and statistical inference,'' \emph{Journal of the American Statistical Association}, vol. 22, no. 158, pp. 209--212, 1927. doi:10.1080/01621459.1927.10502953.\confirm{Verify DOI and bibliographic metadata before submission.}
+
+\end{thebibliography}
+\end{document}

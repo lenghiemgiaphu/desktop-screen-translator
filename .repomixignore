@@ -1,0 +1,33 @@
+# Lockfiles & dependency dumps
+*.lock
+requirements.lock
+requirements-dev.lock
+
+# Chính các file output của Repomix (tránh tự pack lại chính mình)
+repomix-*.xml
+repomix-*.md
+repomix-*.txt
+repomix-*.json
+
+# Thư mục thí nghiệm, kết quả chạy, tài liệu học, bộ cài
+results/
+study/
+installer/
+
+# Cache, build, môi trường ảo, file nhị phân
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+dist/
+build/
+*.db
+*.sqlite
+*.sqlite3
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.pdf
+*.zip

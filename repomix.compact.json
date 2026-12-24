@@ -1,0 +1,47 @@
+{
+  "$schema": "https://repomix.com/schemas/latest/schema.json",
+  "include": [
+    "README.md",
+    "pyproject.toml",
+    "main.py",
+    "config.py",
+    "core/**/*.py",
+    "ui/**/*.py",
+    "docs/**/*.md",
+    "supabase/**/*.sql",
+    "scripts/**/*.py",
+    "tests/**/*.py"
+  ],
+  "ignore": {
+    "useGitignore": true,
+    "useDefaultPatterns": true,
+    "customPatterns": [
+      "**/*.lock",
+      "experiments/**",
+      "results/**",
+      "study/**",
+      "installer/**"
+    ]
+  },
+  "output": {
+    "filePath": "repomix-arch-compact.xml",
+    "style": "xml",
+    "compress": true,
+    "includeFullDirectoryStructure": true,
+    "git": {
+      "sortByChanges": false
+    },
+    "patterns": [
+      { "pattern": "main.py" },
+      { "pattern": "config.py" },
+      { "pattern": "pyproject.toml" },
+      { "pattern": "README.md" },
+      { "pattern": "supabase/**/*.sql" },
+      { "pattern": "docs/**/*.md" },
+      { "pattern": "core/**/*.py", "compress": false },
+      { "pattern": "ui/**/*.py", "compress": true },
+      { "pattern": "scripts/**/*.py", "directoryStructureOnly": true },
+      { "pattern": "tests/**/*.py", "directoryStructureOnly": true }
+    ]
+  }
+}
