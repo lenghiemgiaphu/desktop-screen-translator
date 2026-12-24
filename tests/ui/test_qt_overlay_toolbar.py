@@ -13,7 +13,7 @@ from PyQt5.QtWidgets import QApplication  # noqa: E402
 from core.context_detector import AppContext  # noqa: E402
 from core.rescan import MODE_SMART  # noqa: E402
 from core.translator import Source  # noqa: E402
-from ui.overlay import MultiLineOverlay, ResultCard  # noqa: E402
+from ui.overlay import MultiLineOverlay  # noqa: E402
 from ui.pinnable import grip_rects, resized_rect  # noqa: E402
 from ui.styles import THEMES  # noqa: E402
 

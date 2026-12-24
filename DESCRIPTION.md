@@ -161,7 +161,7 @@ desktop-screen-translator/
 │   ├── glossary.py             # context-weighted fuzzy matching, term hints, thread-safe persistence (incl. note/tags updates)
 │   ├── glossary_tools.py       # duplicates / conflicts, bulk edit, find & replace, import preview + commit
 │   ├── glossary_view.py        # rows of the manager table: language pair per row, search, filters (Qt-free)
-│   ├── translator.py           # glossary -> LRU cache -> engine chain (or the legacy single backend); ja/ko/zh-CN buckets
+│   ├── translator.py           # glossary -> LRU cache -> engine chain (by default only Google); ja/ko/zh-CN buckets
 │   ├── engines/                # base, chain (breaker, back-off, fallback), registry, google, mymemory, libretranslate,
 │   │                           #   deepl, azure, llm (context-aware prompts), offline (Argos), http, codes, ratelimit
 │   ├── ocr/                    # OcrBackend interface: tesseract, windows_ocr, onnx_ocr, selector (Auto), uia (not connected)
@@ -206,6 +206,7 @@ desktop-screen-translator/
 ├── ui/
 │   ├── snipper.py              # multi-monitor, High-DPI region selector
 │   ├── overlay.py              # result cards (compact, selectable, more menu, quick note/tags, CJK reading_side), toolbar, pin, domain lock, palette, lens payload
+│   ├── result_card.py          # one result card and the "keep this correction?" bar (moved out of overlay.py unchanged)
 │   ├── selection_grab.py       # v3.1 Win32 side of the selected-text capture (UIA, SendInput, clipboard backup / restore) - unverified
 │   ├── packs_dialog.py         # v3.1 domain packs window (import with preview, enable, reorder, remove, export)
 │   ├── context_settings.py     # v3.1 Settings > Context (website rules + Test box, sensitive applications, profiles)

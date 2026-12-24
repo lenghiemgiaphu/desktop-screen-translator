@@ -8,14 +8,15 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from core import secrets
 from core.engines import codes
 from core.engines.azure import AzureEngine
-from core.engines.base import (EngineContext, EngineError, EngineResult, ErrorKind, classify_exception,
+from core.engines.base import (EngineContext, EngineError, ErrorKind, classify_exception,
                                clear_registered_secrets, kind_from_http_status, redact, register_secret)
 from core.engines.deepl import DeepLEngine
+from core.engines.chain import EngineRunner
 from core.engines.google import GoogleEngine
 from core.engines.libretranslate import LibreTranslateEngine
 from core.engines.llm import (LLMEngine, UsageMeter, build_user_payload, estimate_tokens, parse_translations)
 from core.engines.mymemory import MyMemoryEngine
-from core.engines.offline import OfflineEngine, PackInfo, available_packs, delete_pack, install_pack, installed_packs
+from core.engines.offline import OfflineEngine, available_packs, delete_pack, install_pack, installed_packs
 
 
 class StubServer:
@@ -98,7 +99,8 @@ class GoogleEngineTests(unittest.TestCase):
             calls.append(text)
             return "x" if "\n" in text else text.upper()
         calls.clear()
-        self.assertEqual(GoogleEngine(merged).translate_batch(["a", "b"], "auto", "vi"), ["A", "B"])
+        runner = EngineRunner(GoogleEngine(merged), sleep=lambda s: None)
+        self.assertEqual([r.text for r in runner.run(["a", "b"], "auto", "vi", None)], ["A", "B"])
         self.assertEqual(len(calls), 3)
 
     def test_backend_errors_are_classified(self):

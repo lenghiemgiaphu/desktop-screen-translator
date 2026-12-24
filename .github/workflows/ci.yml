@@ -183,7 +183,7 @@ jobs:
           python -m pip install
           "mypy>=1.8,<2" "types-openpyxl>=3.1,<4" "Pillow>=10.0.0,<14"
           "numpy>=1.24,<3" "rapidfuzz>=3.0,<4" "pypinyin>=0.51.0,<1"
-      - run: python -m mypy core
+      - run: python -m mypy core config.py
 
   research:
     # v4.0: the evidence harness must keep working. Draft data are never reportable, so X1 is expected to say NOT RUN here.

@@ -231,7 +231,6 @@ class GlossaryExportTests(unittest.TestCase):
 
 class ListenerTests(unittest.TestCase):
     def test_listener_fires_after_successful_changes_only(self):
-        from unittest import mock
         g = Glossary(data={}, kind=KIND_GLOSSARY)
         calls = []
         g.add_listener(lambda: calls.append(1))

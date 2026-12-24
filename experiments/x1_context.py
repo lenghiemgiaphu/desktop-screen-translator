@@ -44,7 +44,7 @@ from core.packs import parse_pack  # noqa: E402
 from core.translator import HybridTranslator  # noqa: E402
 
 from . import stats  # noqa: E402
-from .common import provenance, sha256_file, write_result  # noqa: E402
+from .common import provenance, write_result  # noqa: E402
 
 DB_CODE = {"vi": "vi", "zh-CN": "zh"}           # UICT language key -> glossary language code
 CONTEXT_MODES = ("none", "process", "process_title", "full")

@@ -5,7 +5,7 @@ from unittest import mock
 
 from PIL import Image, ImageDraw, ImageFont
 
-from core.ocr.base import OcrBackend, has_cjk, result_from_words, result_quality
+from core.ocr.base import OcrBackend, has_cjk, result_quality
 from core.ocr.onnx_ocr import OnnxBackend, parse_rapidocr_output
 from core.ocr.selector import AutoOcr, plan_backends, sanitize_mode
 from core.ocr.uia import UiaNode, select_texts, texts_for_region, walk_foreground

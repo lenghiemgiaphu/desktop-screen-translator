@@ -2,6 +2,7 @@
 import json
 import tempfile
 import re
+import dataclasses
 import unittest
 from pathlib import Path
 
@@ -173,7 +174,7 @@ class StylesheetGenerationTests(unittest.TestCase):
             self.assertTrue(all(v.startswith("#") and len(v) == 7 for k, v in tokens.items()
                                 if k not in ("name", "label")), p.name)
             self.assertEqual(set(p.badges), set(BADGE_KINDS))
-            with self.assertRaises(Exception):
+            with self.assertRaises(dataclasses.FrozenInstanceError):
                 p.accent = "#000000"
 
     def test_labels_for_the_settings_dropdown(self):

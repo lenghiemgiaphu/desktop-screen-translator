@@ -16,6 +16,7 @@ class GoogleEngine(TranslationEngine):
     label = "Google"
     capabilities = Capabilities(batch=True, detect_language=False, needs_key=False, offline=False)
     rate = 4.0
+    per_line_fallback = True                               # the service sometimes merges or splits lines
     privacy_note = ("Sends the recognised text to Google's public web translation endpoint (unofficial, may be "
                     "rate-limited or blocked).")
 
@@ -32,15 +33,9 @@ class GoogleEngine(TranslationEngine):
 
     def translate_batch(self, texts: Sequence[str], source: str, target: str,
                         context: Optional[EngineContext] = None) -> List[Union[str, EngineResult]]:
-        if len(texts) > 1:
-            joined = self._one("\n".join(texts), source, target)
-            parts = [p.strip() for p in joined.replace("\r", "").split("\n")]
-            if len(parts) == len(texts) and all(parts):
-                return list(parts)
-        out: List[Union[str, EngineResult]] = []
-        for text in texts:
-            value = self._one(text, source, target).strip()
-            if not value:
-                raise EngineError("empty translation", ErrorKind.BAD_RESPONSE)
-            out.append(value)
-        return out
+        """One request for all lines, joined by line breaks."""
+        answer = self._one("\n".join(texts), source, target).replace("\r", "").strip()
+        parts = [p.strip() for p in answer.split("\n")] if len(texts) > 1 else [answer]
+        if len(parts) != len(texts) or not all(parts):
+            raise EngineError("empty translation" if not answer else "the lines were merged or split", ErrorKind.BAD_RESPONSE)
+        return list(parts)

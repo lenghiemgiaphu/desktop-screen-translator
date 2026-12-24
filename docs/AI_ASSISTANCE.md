@@ -21,6 +21,9 @@ Transparency matters for admissions: readers want to know what *you* can explain
 * The defects fixed in 4.1.1 (screen text in the log and in copied diagnostics, Google used with every engine off, a failure carried from
   one application to another, errors classified by the screen text) were found, fixed and tested by the same assistant. They were in
   the released 4.1.0. The fixes were checked with automated tests only, not on a real desktop.
+* The refactoring after 4.1.1 (one translation path in `core/engines/chain.py`, `ui/result_card.py` split from `ui/overlay.py`, the wider
+  `ruff` and `mypy` checks) was designed, written and tested by the same assistant. It was checked with automated tests and a simulated
+  Google service only, not with the real service or on a real desktop.
 * The owner's contribution that is *visible* in the repository: a Windows machine on which the offscreen Qt tests were run
   (`CHANGES_v2.md`, "v3.0.1 - first run of the offscreen Qt tests on a real Windows machine (12 failures fixed)"), and an `app.log`
   from real use that revealed the Ctrl+C / native-filter problem fixed here.

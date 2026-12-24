@@ -1,10 +1,12 @@
 """Engine chain: fallback order, circuit breaker, back-off, validation, and the HybridTranslator integration."""
+import threading
 import unittest
 
 from core.engines.base import (Capabilities, EngineContext, EngineError, EngineResult, ErrorKind,
                                TranslationEngine)
-from core.engines.chain import (AUTH_COOLDOWN, BREAKER_COOLDOWN, BREAKER_THRESHOLD, ChainOutcome, CircuitBreaker,
+from core.engines.chain import (AUTH_COOLDOWN, BREAKER_COOLDOWN, BREAKER_THRESHOLD, CircuitBreaker,
                                 EngineChain, run_with_timeout)
+from core.engines.google import GoogleEngine
 from core.engines.registry import (DEFAULT_ORDER, build_chain, is_default_chain, sanitize_engine_list,
                                    sanitize_engine_settings)
 from core.glossary import Glossary
@@ -220,12 +222,13 @@ class RateLimitTests(unittest.TestCase):
 
 class TimeoutTests(unittest.TestCase):
     def test_a_stuck_call_is_abandoned_with_a_network_error(self):
-        import threading
         gate = threading.Event()
-        with self.assertRaises(EngineError) as ctx:
-            run_with_timeout(lambda: gate.wait(5), 0.05)
+        engine = Fake("a", lambda *args: gate.wait(5))
+        engine.timeout = 0.05
+        out = EngineChain([engine]).translate_batch(["x"], "auto", "vi")
         gate.set()
-        self.assertEqual(ctx.exception.kind, ErrorKind.NETWORK)
+        self.assertEqual(out[0].kind, ErrorKind.NETWORK)
+        self.assertIn("timed out", str(out[0]))
 
     def test_exceptions_propagate(self):
         with self.assertRaises(ValueError):
@@ -319,10 +322,86 @@ class HybridIntegrationTests(unittest.TestCase):
         res = tr.translate_texts(["こんにちは"], "Vietnamese")[0]
         self.assertEqual(res.detected_lang, "ja")
 
-    def test_legacy_path_is_unchanged_without_a_chain(self):
+    def test_the_default_setup_is_a_chain_with_only_google(self):
         tr = HybridTranslator(Glossary(data={}, kind="database"), backend=lambda t, s, g: "L:" + t)
+        self.assertIsNone(tr.chain)
         res = tr.translate_texts(["Hello there"], "Vietnamese")[0]
-        self.assertEqual((res.translated, res.badge, res.engine), ("L:Hello there", "Google", ""))
+        self.assertEqual((res.translated, res.badge, res.engine), ("L:Hello there", "Google", "google"))
+
+
+class PartialResultTests(unittest.TestCase):
+    """An engine may translate some lines and fail on others."""
+
+    @staticmethod
+    def picky(bad, calls):
+        """A Google-like service: a batch with a line it cannot translate fails as a whole."""
+        def backend(text, source, target):
+            calls.append(text)
+            if any(line in bad for line in text.split("\n")):
+                raise RuntimeError("No translation was found")
+            return "\n".join("G:" + line for line in text.split("\n"))
+        return GoogleEngine(backend)
+
+    def test_one_untranslatable_line_does_not_spoil_the_others(self):
+        calls = []
+        chain, _ = make_chain(self.picky({"b"}, calls))
+        out = chain.translate_batch(["a", "b", "c"], "auto", "vi")
+        self.assertEqual((out[0].text, out[1].kind, out[2].text), ("G:a", ErrorKind.BAD_RESPONSE, "G:c"))
+        self.assertEqual(calls, ["a\nb\nc", "a", "b", "c"])
+
+    def test_only_the_missing_lines_go_to_the_next_engine(self):
+        second = Fake("b", ok("B"))
+        chain, _ = make_chain(self.picky({"b"}, []), second)
+        out = chain.translate_batch(["a", "b", "c"], "auto", "vi")
+        self.assertEqual([(o.engine_id, o.text) for o in out], [("google", "G:a"), ("b", "B:b"), ("google", "G:c")])
+        self.assertEqual(second.calls[0][0], ["b"])
+
+    def test_an_empty_line_in_a_batch_keeps_the_rest(self):
+        first = Fake("a", lambda texts, s, t, c: ["A:x", " "])
+        chain, _ = make_chain(first, Fake("b", ok("B")))
+        self.assertEqual([o.text for o in chain.translate_batch(["x", "y"], "auto", "vi")], ["A:x", "B:y"])
+
+    def test_the_line_by_line_fallback_is_paced(self):
+        chain, clock = make_chain(self.picky({"b"}, []))
+        chain.translate_batch(["a", "b", "c"], "auto", "vi")
+        self.assertEqual([round(s, 2) for s in clock.slept], [0.25] * 3)
+
+    def test_other_engines_are_never_asked_line_by_line(self):
+        first = Fake("deepl", lambda texts, s, t, c: ["merged"])
+        chain, _ = make_chain(first, Fake("b", ok("B")))
+        chain.translate_batch(["x", "y"], "auto", "vi")
+        self.assertEqual(len(first.calls), 1)
+
+
+class RetryTests(unittest.TestCase):
+    def failing(self, kind, **kw):
+        state = {"down": True}
+
+        def behaviour(texts, s, t, c):
+            if state["down"]:
+                raise EngineError("x", kind)
+            return ["A:" + x for x in texts]
+        engine, clock = Fake("a", behaviour), Clock()
+        chain = EngineChain([engine], clock=clock, sleep=clock.sleep, use_timeout_thread=False, **kw)
+        for _ in range(BREAKER_THRESHOLD):
+            chain.translate_batch(["x"], "auto", "vi")
+        state["down"] = False
+        return chain, engine
+
+    def test_retry_asks_an_engine_that_is_paused_after_errors(self):
+        chain, engine = self.failing(ErrorKind.NETWORK)
+        self.assertIsInstance(chain.translate_batch(["x"], "auto", "vi")[0], EngineError)
+        self.assertEqual(chain.translate_batch(["x"], "auto", "vi", retry=True)[0].text, "A:x")
+        self.assertEqual(chain.translate_batch(["x"], "auto", "vi")[0].text, "A:x")                 # the pause is over
+
+    def test_retry_does_not_repeat_a_rejected_key(self):
+        chain, engine = self.failing(ErrorKind.AUTH)
+        chain.translate_batch(["x"], "auto", "vi", retry=True)
+        self.assertEqual(len(engine.calls), 1)
+
+    def test_the_default_setup_is_never_paused(self):
+        chain, _ = self.failing(ErrorKind.NETWORK, use_breaker=False)
+        self.assertEqual(chain.translate_batch(["x"], "auto", "vi")[0].text, "A:x")
 
 
 if __name__ == "__main__":

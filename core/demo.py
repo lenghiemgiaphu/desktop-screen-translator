@@ -15,10 +15,9 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, List, Optional, Sequence, Tuple
+from typing import Callable, List, Optional, Tuple
 
 import config
-from core import context_detector as cd
 from core import web_context
 from core.glossary import KIND_DATABASE, KIND_PACK, Glossary
 from core.packs import parse_pack
@@ -85,7 +84,7 @@ def detect_ocr() -> Optional[Tuple[str, Callable]]:
         from core.ocr.tesseract import TesseractBackend
         from core.ocr.windows_ocr import WindowsOcrBackend
         from core.ocr_engine import OcrEngine, available_languages
-        from typing import Any, List
+        from typing import Any
         candidates: List[Tuple[str, Any]]= []
         tess = config.find_tesseract()
         if tess:

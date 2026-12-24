@@ -11,7 +11,6 @@ import os
 import platform
 import re
 import sys
-from pathlib import Path
 from typing import Dict, Iterable, List, Mapping, Optional
 
 _SECRET_KEYS = ("device_uuid", "supabase_anon_key", "supabase_url", "api_key", "key", "token", "password")

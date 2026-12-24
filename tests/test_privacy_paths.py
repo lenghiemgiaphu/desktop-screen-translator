@@ -25,7 +25,7 @@ from core.engines.offline import OfflineEngine
 from core.engines.registry import DEFAULT_ORDER, ENGINE_IDS, build_chain, is_default_chain, sanitize_engine_list
 from core.glossary import Glossary
 from core.tm import TranslationMemory
-from core.translator import BLOCKED_NO_ENGINE, BLOCKED_PROFILE, BLOCKED_SENSITIVE, HybridTranslator, Source, classify_error
+from core.translator import BLOCKED_NO_ENGINE, BLOCKED_PROFILE, BLOCKED_SENSITIVE, HybridTranslator, Source
 
 SECRET = "Mr Nguyen owes 5000"
 VAULT = AppContext("keepass.exe", "vault", "general", "KeePass", sensitive=True)
@@ -206,9 +206,8 @@ class ClassificationTests(unittest.TestCase):
     def test_the_text_on_the_screen_does_not_decide_the_kind_of_error(self):
         """"Error 403" on the screen must not look like a rejected API key, which pauses an engine for ten minutes."""
         for text in ("Error 403 Forbidden", "HTTP 429 quota exceeded", "Save"):
-            for classify in (classify_exception, classify_error):
-                self.assertIs(classify(ConnectTimeout(text)), ErrorKind.NETWORK, text)
-                self.assertIs(classify(TranslationNotFound(text)), ErrorKind.BAD_RESPONSE, text)
+            self.assertIs(classify_exception(ConnectTimeout(text)), ErrorKind.NETWORK, text)
+            self.assertIs(classify_exception(TranslationNotFound(text)), ErrorKind.BAD_RESPONSE, text)
 
     def test_the_real_library_errors_have_the_expected_shape(self):
         exceptions = __import__("deep_translator.exceptions", fromlist=["x"])

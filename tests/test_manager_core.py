@@ -5,7 +5,7 @@ from PIL import Image, ImageDraw
 
 import config as cfg
 from core.glossary import KIND_GLOSSARY, Glossary
-from core.glossary_view import VIEW_AUTO, available_pairs, build_rows, chip_text, context_label
+from core.glossary_view import available_pairs, build_rows, chip_text, context_label
 from core.rescan import (CHANGED_THRESHOLD, MODE_LIVE, MODE_SNAPSHOT, difference, is_blank, plan_smart,
                          thumbnail_hash)
 from core.undo import UndoStack

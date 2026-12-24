@@ -7,7 +7,7 @@ messages to :meth:`HotkeyRegistry.dispatch`.
 from __future__ import annotations
 
 import logging
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, Optional, Tuple
 
 log = logging.getLogger(__name__)
 

@@ -91,7 +91,7 @@ def _truthy(value: object) -> bool:
 
 
 def is_default_chain(order: Sequence[Dict[str, object]]) -> bool:
-    """True when Google is the only enabled engine: the translator then keeps its proven legacy path.
+    """True when Google is the only enabled engine: the translator then uses its built-in chain (never paused after errors).
 
     An order without any enabled engine is NOT the default: the user switched everything off, so nothing may be sent."""
     enabled = [o["id"] for o in order if o.get("enabled")]

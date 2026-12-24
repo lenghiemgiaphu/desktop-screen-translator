@@ -13,7 +13,7 @@ import importlib
 import io
 import sys
 import time
-from typing import List, Optional
+from typing import List
 
 from PIL import Image
 

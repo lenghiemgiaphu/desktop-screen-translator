@@ -19,7 +19,7 @@ Reply to the owner in Vietnamese; code, comments, commits and repo docs stay in 
 - `main.py` AppController (tray, hotkeys, capture) -> `ui/app_extras.py` (engines, packs, profiles, timers).
 - `core/` Qt-free logic. `context_detector` + `web_context` (domain), `glossary` (fuzzy match, +/-10 context),
   `translator` (stores -> TM -> cache -> engines), `tm` + `placeholders` (templates), `engines/`, `ocr/`, `ocr_engine`.
-- `ui/` widgets; `overlay.py` is the popup. `ui/styles.py` holds all colours and is Qt-free.
+- `ui/` widgets; `overlay.py` is the popup, `result_card.py` one result in it. `ui/styles.py` holds all colours and is Qt-free.
 - `experiments/` X1-X3; `data/uict`, `data/screens`; `study/`; `scripts/`.
 - Lookup order: Glossary -> enabled packs -> Database -> memory/cache -> engines.
 
@@ -38,7 +38,7 @@ python -m pytest tests/test_architecture.py tests/test_repo_hygiene.py -q
 $env:QT_QPA_PLATFORM='offscreen'; python -m pytest tests/ui -q
 $env:GOLDEN_STRICT='1'; python -m pytest tests/ui/test_golden.py -q
 python -m ruff check .
-python -m mypy core
+python -m mypy core config.py
 python scripts/uict_tools.py validate
 python -m experiments.run_all --seed 1234 --quick --out <temp dir>
 python main.py --check

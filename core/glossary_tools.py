@@ -9,7 +9,6 @@ from __future__ import annotations
 import copy
 import csv
 import io
-import json
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -17,7 +16,7 @@ from pathlib import Path
 from typing import Dict, FrozenSet, Iterable, List, Optional, Sequence, Set, Tuple
 
 from .context_detector import GLOBAL_CONTEXT
-from .glossary import (NON_LANGUAGE_KEYS, Glossary, context_value, entry_languages, entry_pair, entry_tag_list,
+from .glossary import (Glossary, context_value, entry_languages, entry_pair, entry_tag_list,
                        is_language_key, parse_contexts)
 from .text_utils import normalize_for_match
 

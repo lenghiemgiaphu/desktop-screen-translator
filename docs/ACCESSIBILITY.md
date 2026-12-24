@@ -14,11 +14,11 @@ Reproduce every number below: `python scripts/audit_accessibility.py` (static, n
   This is arithmetic on the colour tokens in `ui/styles.py` (also asserted by `tests/test_ui_themes.py`), not a measurement of what
   is drawn on a real screen (anti-aliasing, DWM transparency in `midnight_glass`, user colour profiles are not covered).
 * **Accessible names (`setAccessibleName` / `setAccessibleDescription`):** 122 controls (buttons, inputs, tables ...) are assigned to `self.<attr>`
-  in 29 `ui/` files and 17 of them get an accessible name. 0 icon-only buttons without a name were found; the scan sees only
+  in 30 `ui/` files and 17 of them get an accessible name. 0 icon-only buttons without a name were found; the scan sees only
   attributes, not controls created in loops or kept in local variables, so these counts are a floor.
 * **Inputs without an accessible name:** 37 line edits, combo boxes, spin boxes and text edits assigned to `self.<attr>` have no
   `setAccessibleName`. Some are covered by a visible label through `setBuddy` / `QFormLayout.addRow` (the audit does not follow that
-  association): which ones are NOT yet known. Treat all 35 as unreviewed.
+  association): which ones are NOT yet known. Treat all 37 as unreviewed.
 * **Keyboard:** 8 shortcut definitions (overlay: Ctrl+S, Ctrl+K, Ctrl+R, Ctrl+E, Ctrl+M, Ctrl+A; glossary manager: Ctrl+K and a configurable one)
   and **0** `setTabOrder` calls: the tab order is whatever Qt derives from creation order and has not been reviewed.
 * **System high contrast / forced colours:** the source contains no reference to the Windows high-contrast setting

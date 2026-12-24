@@ -59,9 +59,9 @@ class LockFileTests(unittest.TestCase):
         path = ROOT / "requirements.lock"
         if not path.exists():
             self.skipTest("requirements.lock has not been generated yet")
-        locked = {re.split(r"[=\[ ]", line, 1)[0].lower().replace("_", "-") for line, _ in parse_lock(path.read_text(encoding="utf-8"))}
+        locked = {re.split(r"[=\[ ]", line, maxsplit=1)[0].lower().replace("_", "-") for line, _ in parse_lock(path.read_text(encoding="utf-8"))}
         for raw in (ROOT / "requirements.txt").read_text(encoding="utf-8").splitlines():
-            name = re.split(r"[<>=!~ #]", raw.strip(), 1)[0].lower().replace("_", "-")
+            name = re.split(r"[<>=!~ #]", raw.strip(), maxsplit=1)[0].lower().replace("_", "-")
             if name:
                 self.assertIn(name, locked, f"{name} is in requirements.txt but not in requirements.lock")
 

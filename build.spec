@@ -150,6 +150,7 @@ a = Analysis(
         "ui.lens",
         "ui.onboarding",
         "ui.palette_dialog",
+        "ui.result_card",
         "ui.pinnable",
         "ui.skeleton",
         "ui.study_window",

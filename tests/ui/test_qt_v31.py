@@ -1,6 +1,5 @@
 """v3.1 offscreen tests: card corrections, OCR fixes, sensitive apps, placement near the cursor, Lens pairing,
 Settings > Context, domain packs window, delayed animations on deleted widgets."""
-import json
 from types import SimpleNamespace
 
 import pytest

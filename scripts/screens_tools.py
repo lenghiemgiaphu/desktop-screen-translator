@@ -32,7 +32,7 @@ import sys
 import tempfile
 from datetime import date
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data" / "screens"

@@ -79,7 +79,7 @@ class Illustration(QWidget):
         else:                                                      # offline: wifi arcs with a slash
             p.setPen(QPen(line, 4, Qt.SolidLine, Qt.RoundCap))
             p.setBrush(Qt.NoBrush)
-            for i, r in enumerate((14, 28, 42)):
+            for r in (14, 28, 42):
                 rect = QRectF(66 - r, 68 - r, 2 * r, 2 * r)
                 p.drawArc(rect, 45 * 16, 90 * 16)
             p.setBrush(QBrush(line))

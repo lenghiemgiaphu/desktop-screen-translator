@@ -2,6 +2,16 @@
 All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Older history: `docs/CHANGES_v2.md`.
 
 ## [Unreleased]
+### Tests and tooling
+- `ruff` now also reports unused names and likely bugs (rules `F` and `B`); 51 unused imports removed. `mypy` also checks `config.py`.
+### Changed
+- `ui/result_card.py` holds the result card; it was moved out of `ui/overlay.py` (1681 to 1190 lines) without a change in behaviour or appearance.
+- **One translation path.** The default setup (only Google) and a list of several engines now run the same code in `core/engines/chain.py`; the second copy in `core/translator.py` is gone.
+  3000 random scenarios gave the same requests, translations and errors as before in the default setup. With several engines the behaviour improves:
+  - lines that one engine cannot translate go to the next engine, and the lines it did translate are kept;
+  - Google's line-by-line fallback respects the request rate, and each request has its own time limit;
+  - *Retry* also asks an engine that is paused after errors (not after a rejected key or a used-up quota);
+  - stuck requests are limited per engine.
 
 ## [4.1.1] - "No screen text in the log" (2026-12-24)
 **Update recommended, above all if you share logs or diagnostics.** When a request failed, for example without a network, the text to translate was written to the local file

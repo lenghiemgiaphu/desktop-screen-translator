@@ -2,14 +2,14 @@
 and the small hover-translate card. Geometry / colour / fitting live in :mod:`core.lens_layout` (tested)."""
 from __future__ import annotations
 
-from typing import List, Optional, Sequence, Tuple
+from typing import List, Sequence, Tuple
 
 from PyQt5.QtCore import QPoint, QRect, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QFont, QFontMetricsF, QGuiApplication, QPainter
 from PyQt5.QtWidgets import QApplication, QLabel, QWidget
 
 from core.i18n import tr
-from core.lens_layout import LensItem, Rect, build_lens_items, hover_region
+from core.lens_layout import LensItem, build_lens_items, hover_region
 from ui import zorder
 
 

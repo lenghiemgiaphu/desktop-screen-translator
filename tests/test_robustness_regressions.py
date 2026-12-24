@@ -15,7 +15,7 @@ from unittest import mock
 
 import config
 from core import glossary as glossary_module
-from core import translator as translator_module
+from core.engines import chain as chain_module
 from core.exporter import VocabRow, csv_safe, export_anki_csv, export_markdown_notes
 from core.glossary import Glossary
 
@@ -179,27 +179,24 @@ class DataDirAndConfigTests(unittest.TestCase):
 
 
 class StuckTranslationRequestTests(unittest.TestCase):
-    def tearDown(self):
-        with translator_module._ABANDONED_LOCK:
-            translator_module._ABANDONED.clear()
-
     def test_stuck_requests_are_capped(self):
         """Audit P3: every timeout leaked a thread; a dead network could pile up hundreds."""
-        gate = threading.Event()
+        gate, stuck = threading.Event(), []
         try:
-            for _ in range(translator_module.MAX_ABANDONED):
+            for _ in range(chain_module.MAX_ABANDONED):
                 with self.assertRaises(TimeoutError):
-                    translator_module.run_with_timeout(lambda: gate.wait(5), 0.05)
+                    chain_module.run_with_timeout(lambda: gate.wait(5), 0.05, abandoned=stuck)
             with self.assertRaises(TimeoutError) as ctx:        # fails fast now, no new thread
-                translator_module.run_with_timeout(lambda: "never runs", 5)
+                chain_module.run_with_timeout(lambda: "never runs", 5, abandoned=stuck)
             self.assertIn("not responding", str(ctx.exception))
+            self.assertEqual(chain_module.run_with_timeout(lambda: "runs", 5, abandoned=[]), "runs")      # another engine
         finally:
             gate.set()
 
     def test_normal_calls_and_errors_still_work(self):
-        self.assertEqual(translator_module.run_with_timeout(lambda x: x * 2, 1, 21), 42)
+        self.assertEqual(chain_module.run_with_timeout(lambda x: x * 2, 1, 21), 42)
         with self.assertRaises(KeyError):
-            translator_module.run_with_timeout(lambda: {}["x"], 1)
+            chain_module.run_with_timeout(lambda: {}["x"], 1)
 
 
 if __name__ == "__main__":

@@ -9,12 +9,11 @@ from typing import Dict, List, Optional, Sequence
 
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
-                             QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPushButton,
+                             QHBoxLayout, QLabel, QLineEdit, QListWidget, QPushButton,
                              QRadioButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QButtonGroup, QHeaderView)
 
 from core import glossary_tools as gt
 from core.context_detector import GENERAL, GLOBAL_CONTEXT, all_domain_choices
-from core.glossary import entry_languages
 from core.i18n import tr
 from ui.styles import all_qss
 

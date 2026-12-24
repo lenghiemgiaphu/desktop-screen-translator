@@ -10,14 +10,12 @@ from __future__ import annotations
 import contextlib
 import io
 import logging
-import sys
-import time
 from dataclasses import replace
 from datetime import date, datetime
 from pathlib import Path
 from typing import Callable, Dict, Optional
 
-from PyQt5.QtCore import QObject, QRect, QRunnable, Qt, QThreadPool, QTimer, QUrl, pyqtSignal
+from PyQt5.QtCore import QObject, QRect, QRunnable, QThreadPool, QTimer, QUrl, pyqtSignal
 from PyQt5.QtGui import QCursor, QDesktopServices
 from PyQt5.QtWidgets import QApplication, QMessageBox, QSystemTrayIcon
 
@@ -167,7 +165,7 @@ class AppExtras(QObject):
             self.ctl.refresh_theme()
 
     def rebuild_engines(self) -> None:
-        """Legacy single-backend path while only Google is enabled; an engine chain otherwise."""
+        """The built-in Google chain of the translator while only Google is enabled; the user's engines otherwise."""
         order = self.config.get("translation_engines")
         translator = self.ctl.services.translator
         if is_default_chain(order):

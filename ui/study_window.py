@@ -13,7 +13,7 @@ from datetime import date
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
-from PyQt5.QtCore import QRectF, Qt, QTimer
+from PyQt5.QtCore import QRectF, Qt
 from PyQt5.QtGui import QColor, QPainter, QPen
 from PyQt5.QtWidgets import (QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton,
                              QTabWidget, QVBoxLayout, QWidget)
@@ -25,7 +25,7 @@ from core.srs import StudySession, build_queue, preview_intervals
 from core.study import (MODE_LABELS, ReviewLog, StudyCard, cards_from_entries, compute_stats, face_for, make_quiz,
                         studied_today)
 from ui.pinnable import PinnableWindow
-from ui.styles import RADIUS, all_qss, palette
+from ui.styles import all_qss, palette
 from ui.tts import apply_tts_settings
 
 QUIZ_QUESTIONS = 10
@@ -194,8 +194,7 @@ class StudyWindow(PinnableWindow, QWidget):
         self.show_btn.clicked.connect(lambda: self.reveal())
         row.addWidget(self.show_btn)
         self.grade_btns: Dict[str, QPushButton] = {}
-        for i, (grade, name) in enumerate((("again", "GradeAgain"), ("hard", "GradeHard"),
-                                           ("good", "GradeGood"), ("easy", "GradeEasy"))):
+        for grade, name in (("again", "GradeAgain"), ("hard", "GradeHard"), ("good", "GradeGood"), ("easy", "GradeEasy")):
             b = QPushButton("")
             b.setObjectName(name)
             b.setAutoDefault(False)

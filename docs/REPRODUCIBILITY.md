@@ -44,6 +44,6 @@ After a clean install run, and paste the output into `CHANGELOG.md` ("Verificati
 python --version
 python -m pytest -q -rf --tb=short
 python -m ruff check .
-python -m mypy core
+python -m mypy core config.py
 python -m coverage run -m pytest -q ; python -m coverage report      # needs: pip install coverage
 ```

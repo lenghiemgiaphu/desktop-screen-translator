@@ -22,7 +22,7 @@ from core import secrets
 from core.context_detector import sanitize_app_rules, sanitize_custom_domains
 from core.netpolicy import endpoint_problem
 from core.engines.base import EngineError
-from core.engines.registry import ENGINE_IDS, ENGINE_LABELS, build_engine, sanitize_engine_list
+from core.engines.registry import ENGINE_LABELS, build_engine, sanitize_engine_list
 from core.i18n import LANGUAGES, tr
 from core.languages import PREFERRED_OCR_LANGS
 from ui.context_settings import ContextPage

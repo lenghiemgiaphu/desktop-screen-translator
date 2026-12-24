@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 from . import jsonsafe
-from .glossary import entry_languages, entry_pair, entry_pinyin, entry_tag_list, parse_contexts
+from .glossary import entry_pair, entry_pinyin, entry_tag_list, parse_contexts
 from .pronunciation import guess_tts_lang, pinyin_for_pair
 from .srs import StudyCard, state_from_entry
 from .text_utils import has_cjk_reading_script, has_hangul, has_kana

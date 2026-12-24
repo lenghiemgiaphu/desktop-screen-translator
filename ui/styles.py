@@ -19,7 +19,7 @@ accent family with the contrast clamped to AA.
 The module is deliberately free of any Qt import so it can be unit-tested anywhere.
 """
 
-from dataclasses import dataclass, field, fields, replace
+from dataclasses import dataclass, fields, replace
 from string import Template
 from typing import Dict, Mapping, Optional, Tuple
 

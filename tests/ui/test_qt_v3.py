@@ -7,7 +7,7 @@ import pytest
 
 pytest.importorskip("PyQt5.QtWidgets")
 
-from PyQt5.QtCore import QPoint, QRect, Qt  # noqa: E402
+from PyQt5.QtCore import QRect, Qt  # noqa: E402
 from PyQt5.QtTest import QTest  # noqa: E402
 from PyQt5.QtWidgets import QPushButton  # noqa: E402
 

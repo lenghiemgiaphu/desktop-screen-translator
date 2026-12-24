@@ -19,7 +19,7 @@ import config as cfg_mod
 from core.context_detector import get_foreground_context
 from core.glossary import KIND_DATABASE, KIND_GLOSSARY, Glossary
 from core.history import HistoryStore
-from core.languages import PREFERRED_OCR_LANGS, lang_codes
+from core.languages import PREFERRED_OCR_LANGS
 from core.ocr_engine import OcrEngine, available_languages
 from core.session_guard import SessionGuard
 from core.telemetry import TelemetryDispatcher, exception_payload
@@ -84,7 +84,7 @@ def build_app():
     from PyQt5.QtWidgets import (QAction, QApplication, QFileDialog, QInputDialog, QMenu, QMessageBox,
                                  QSystemTrayIcon)
 
-    from core import exporter, i18n
+    from core import exporter
     from core.i18n import tr
     from core.rescan import MODE_LIVE, MODE_NEW_AREA, MODE_SMART
     from ui import zorder
@@ -370,7 +370,7 @@ def build_app():
             if native is not None:
                 native.registry.unregister_all()
             ok = True
-            for key, action, label, callback in self._hotkey_actions():
+            for key, _action, _label, callback in self._hotkey_actions():
                 combo = self.config.get(key)
                 if not combo:
                     continue

@@ -7,7 +7,7 @@ the toolbar ``Save`` can never disagree.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Iterable, List, Optional, Sequence, Tuple, Union
+from typing import Iterable, List, Optional, Sequence, Union
 
 from .context_detector import GENERAL, GLOBAL_CONTEXT
 from .glossary import Glossary, SaveOutcome

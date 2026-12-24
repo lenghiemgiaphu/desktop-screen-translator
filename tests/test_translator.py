@@ -5,8 +5,8 @@ import unittest
 
 from core.context_detector import classify
 from core.glossary import Glossary
-from core.translator import (HybridTranslator, LRUCache, Source, TranslationResult, RateLimiter,
-                             run_with_timeout)
+from core.engines.chain import run_with_timeout
+from core.translator import HybridTranslator, LRUCache, RateLimiter, Source, TranslationResult
 
 GLOSSARY = {
     "A": {"en": "Settings", "vi": "Cài đặt", "ja": "設定"},

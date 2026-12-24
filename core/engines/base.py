@@ -127,6 +127,8 @@ class TranslationEngine(ABC):
     #: requests per second this backend tolerates (0 = unpaced, e.g. an offline model)
     rate: float = 4.0
     timeout: float = 8.0
+    #: send the lines one by one when a batch comes back unusable (only for engines without a price per request)
+    per_line_fallback: bool = False
     #: one-line privacy notice shown in Settings next to the engine
     privacy_note: str = ""
 

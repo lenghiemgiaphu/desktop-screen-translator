@@ -6,8 +6,10 @@ from pathlib import Path
 
 from core.glossary import Glossary
 from core.history import HistoryStore, parse_history_time
-from core.translator import (BadResponse, ErrorKind, HybridTranslator, MAX_ATTEMPTS, RateLimiter, Source,
-                             classify_error, FAILURE_CACHE_SECONDS)
+from core.engines.base import EngineError, ErrorKind, classify_exception
+from core.engines.chain import MAX_ATTEMPTS
+from core.engines.ratelimit import RateLimiter
+from core.translator import FAILURE_CACHE_SECONDS, HybridTranslator, Source
 
 
 class TooManyRequests(Exception):
@@ -193,17 +195,18 @@ class FailureCacheTests(unittest.TestCase):
 
 class ClassificationTests(unittest.TestCase):
     def test_kinds(self):
-        self.assertIs(classify_error(TooManyRequests()), ErrorKind.RATE_LIMIT)
-        self.assertIs(classify_error(RuntimeError("HTTP 429")), ErrorKind.RATE_LIMIT)
-        self.assertIs(classify_error(TimeoutError("timed out")), ErrorKind.NETWORK)
-        self.assertIs(classify_error(ConnectionError("x")), ErrorKind.NETWORK)
-        self.assertIs(classify_error(BadResponse("empty translation")), ErrorKind.BAD_RESPONSE)
+        self.assertIs(classify_exception(TooManyRequests()), ErrorKind.RATE_LIMIT)
+        self.assertIs(classify_exception(RuntimeError("HTTP 429")), ErrorKind.RATE_LIMIT)
+        self.assertIs(classify_exception(TimeoutError("timed out")), ErrorKind.NETWORK)
+        self.assertIs(classify_exception(ConnectionError("x")), ErrorKind.NETWORK)
+        self.assertIs(classify_exception(RuntimeError("empty translation")), ErrorKind.BAD_RESPONSE)
+        self.assertIs(classify_exception(EngineError("x", ErrorKind.QUOTA)), ErrorKind.QUOTA)
 
-    def test_classifier_is_pluggable(self):
+    def test_a_used_up_quota_is_not_retried(self):
         ft = FakeTime()
         be = Backend(ft, always=True, error=lambda: ValueError("quota exceeded for this engine"))
-        tr = make(be, ft, classifier=lambda exc: ErrorKind.RATE_LIMIT if "quota" in str(exc) else ErrorKind.NETWORK)
-        self.assertEqual(tr.translate_one("hello world", "Vietnamese").error_kind, ErrorKind.RATE_LIMIT.value)
+        self.assertEqual(make(be, ft).translate_one("hello world", "Vietnamese").error_kind, ErrorKind.QUOTA.value)
+        self.assertEqual(len(be.calls), 1)
 
     def test_empty_translation_is_a_bad_response(self):
         ft = FakeTime()

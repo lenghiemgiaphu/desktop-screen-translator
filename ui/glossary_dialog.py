@@ -30,8 +30,7 @@ from core import exporter
 from core.context_detector import DOMAIN_LABELS, GLOBAL_CONTEXT
 from core.glossary import (KIND_DATABASE, KIND_GLOSSARY, UNDETERMINED, Glossary, entry_languages, entry_pair,
                            entry_pinyin, parse_contexts)
-from core.glossary_view import (DEFAULT_PREFER_TARGET, VIEW_AUTO, ViewRow, available_pairs, build_rows, chip_text,
-                                context_label)
+from core.glossary_view import (DEFAULT_PREFER_TARGET, VIEW_AUTO, ViewRow, available_pairs, build_rows, chip_text)
 from core.langguess import detect_source_lang
 from core.languages import LANG_MAP, lang_codes
 from core.pronunciation import pinyin_available, to_pinyin
@@ -40,7 +39,7 @@ from ui.pinnable import PinnableWindow
 from ui.tools_dialogs import BulkEditDialog, DuplicatesDialog, FindReplaceDialog, ImportPreviewDialog
 from datetime import date as _date
 
-from PyQt5.QtWidgets import QSplitter, QToolButton
+from PyQt5.QtWidgets import QSplitter
 
 from core import glossary_tools
 from core.command_palette import Command
@@ -48,7 +47,7 @@ from core.i18n import tr
 from ui.detail_panel import DetailPanel
 from ui.illustrations import Illustration
 from ui.palette_dialog import CommandPalette
-from ui.styles import badge_qss, components_qss, glossary_qss, menu_label
+from ui.styles import components_qss, glossary_qss, menu_label
 
 log = logging.getLogger(__name__)
 
@@ -802,7 +801,8 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
     def toggle_star(self) -> None:
         for entry_id in self.selected_ids():
             entry = self.glossary.get_entry(entry_id) or {}
-            self._mutate(lambda e=entry_id, v=entry.get("starred") is not True: self.glossary.update_entry(e, starred=v))
+            starred = entry.get("starred") is not True
+            self._mutate(lambda e=entry_id, v=starred: self.glossary.update_entry(e, starred=v))
 
     def undo(self) -> None:
         snapshot = self.undo_stack.undo(self.glossary.snapshot())

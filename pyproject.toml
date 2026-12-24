@@ -4,12 +4,18 @@ target-version = "py39"
 extend-exclude = ["dist", "build", "vendor"]
 
 [tool.ruff.lint]
-# Deliberately narrow: only real bugs (syntax errors, undefined names).
-# Pre-existing style issues must not fail the build.
-select = ["E9", "F63", "F7", "F82"]
+# Rules that find mistakes: syntax errors, undefined / unused names (F) and likely bugs (B). Style rules stay off.
+select = ["E9", "F", "B"]
+# B904 (raise ... from): the engines and importers put what the user needs into the new message.
+ignore = ["B904"]
+
+[tool.ruff.lint.per-file-ignores]
+# Functions created in a loop and called in the same turn of the loop.
+"scripts/benchmark*.py" = ["B023"]
+"tests/*" = ["B023"]
 
 [tool.mypy]
-files = ["core"]
+files = ["core", "config.py"]
 # No global ignore_missing_imports: a missing module is only tolerated where it is listed below.
 warn_unused_configs = true
 

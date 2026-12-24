@@ -27,7 +27,6 @@ class NativeHotkeyFilter(QAbstractNativeEventFilter):
     def _filter(self, event_type, message):
         if sys.platform != "win32" or event_type not in ("windows_generic_MSG", b"windows_generic_MSG"):
             return False, 0
-        import ctypes
         from ctypes import wintypes
         msg = wintypes.MSG.from_address(int(message))
         if msg.message == WM_HOTKEY and self.registry.dispatch(int(msg.wParam)):

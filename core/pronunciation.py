@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import logging
 import re
-from typing import Optional
 
 from .text_utils import guess_lang_code, has_cjk_reading_script, has_han, has_hangul, has_kana
 
