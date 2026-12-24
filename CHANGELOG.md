@@ -2,6 +2,9 @@
 All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Older history: `docs/CHANGES_v2.md`.
 
 ## [Unreleased]
+### Added
+- **X1 v4** (`experiments/x1_senses.py`, `results/x1_senses*`): the same comparison on about 100 terms with several meanings, detected in the languages other than the one scored.
+  **No gain shown** for "same domain wins" (-1.4 and -2.2 points, both within the error). Lookup behaviour is unchanged. See `docs/research/QUESTIONS.md`, RQ1d.
 ### Tests and tooling
 - `ruff` now also reports unused names and likely bugs (rules `F` and `B`); 51 unused imports removed. `mypy` also checks `config.py`.
 ### Changed

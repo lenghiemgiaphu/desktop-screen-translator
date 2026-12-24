@@ -159,6 +159,55 @@ Six new languages pooled: 775 terms, 10178 cases, 16 programs.
 * **Together with RQ1b:** for ordinary UI terms, knowing the application domain adds nothing useful over knowing how most programs translate the term. The open question is
   the small set of truly ambiguous terms, which needs a data set where meaning, not style, separates the answers.
 
+## RQ1d - Does the domain help on terms with several MEANINGS? (X1 v4)
+
+Written on 2026-12-24 after RQ1b and RQ1c, before the experiment was coded and before the two term sets below were counted. **Disclosure:** all eight languages were
+already used in RQ1b or RQ1c. Their overall results are known; results on these two sets are not. The pilot had counted "declared" terms per language (vi 413, zh-CN 283)
+with a weaker definition. This is a re-analysis of seen data, not a test on new data.
+
+* **Idea.** Synonyms are chosen by each translation team on its own, so a difference of style in one language says little about the next language. A difference of meaning
+  should show in most languages. Meaning is therefore detected in the OTHER languages and the rules are scored in the target language, which takes no part in the choice.
+* **Term sets (both blind to the domains and to the target language).**
+  * `marked`: the developers of one program gave the term at least two `msgctxt` (no context counts as one), and for one pair of these contexts the translations differ in at
+    least half of the other languages that have both, and in at least 3 of them.
+  * `divergent`: two programs, of any domain, that both answer the term in at least 4 of the other languages have no answer in common in any of them.
+* **Hypothesis H1d.** On such terms the app's rule (`context`: the most used answer in the same domain) matches a held-out program's translation more often than
+  `frequent` (the most used answer overall).
+* **Data and cases.** vi, zh-CN, ja, ko, fr, de, es, ru from the pinned files; normalisation, held-out program, contested terms, ties and arms as in RQ1b, plus `soft` with
+  the frozen weight 0.25 of RQ1c. **One change:** a program can give several answers to one term (one per meaning), and a guess earns 1 / (number of its answers), because a user looks at one
+  of them. RQ1b gave full credit for any of them, which would hide the ambiguity studied here.
+* **Ceiling.** With this score no rule that knows only the application can exceed the mean of 1 / (number of answers). The ceiling is reported next to the rates.
+* **Two primary tests:** `context` minus `frequent` on `marked` and on `divergent`, all languages pooled. Unit: the English term. Bootstrap over terms, sign-flip permutation test, Holm over the two.
+* **Refuted** for a set if the Holm-adjusted p >= 0.05, **or** the 95 % CI includes 0, **or** the gain is < 5 points, **or** the CI of `context` minus `wrong` is not above 0, **or**
+  the gain is not above the gains with the domain labels dealt out at random among the programs (500 times, p >= 0.05). A set with fewer than 30 terms gets the verdict "too few terms".
+  If the program-level CI includes 0, the result is not claimed for other programs.
+* **Secondary, fixed in advance:** `soft` minus `frequent`; each language alone for `context` minus `frequent`; `other_team` (no GNOME program predicted from another); the
+  remaining contested terms (in neither set) as a contrast. Without correction, labelled as secondary.
+* **Known limits.** Those of RQ1b. Inflected languages can translate one meaning in two forms (gender, number), so `marked` also catches grammar. Consistent disagreement can also
+  come from an English word used loosely by one program. No person has checked the meanings.
+
+### Result of RQ1d (2026-12-24, run once): H1d is REFUTED on both sets, no gain shown
+
+`python -m experiments.x1_senses run --po-dir <dir>` (under 2 minutes), seed 1234; tables in `results/x1_senses*`. Eight languages pooled, 16 held-out programs.
+
+| | `marked` (102 terms, 2402 cases) | `divergent` (106 terms, 1641 cases) |
+| :-- | --: | --: |
+| `frequent` (no context) | 48.5 % | 48.0 % |
+| `context` (same domain) | 47.1 % | 45.8 % |
+| Ceiling of any rule that knows only the application | 89.5 % | 93.2 % |
+| **`context` minus `frequent`** (primary), 95 % CI | **-1.4** [-3.9, 1.3], Holm p = 0.30 | **-2.2** [-4.8, 0.5], Holm p = 0.24 |
+| `context` minus `wrong` domain | 5.1 [1.2, 9.1] | 3.5 [-1.1, 8.1] |
+| Gain with random domain labels, mean (p of the real labels) | -5.6 (p = 0.010) | -5.6 (p = 0.024) |
+| `soft` minus `frequent` (secondary, no correction) | 1.8 [0.2, 3.7] | 1.1 [-0.8, 3.0] |
+
+* **The 5 points of H1 are outside both primary intervals.** On this data the lack of a gain is not only a lack of precision.
+* The domain carries information here too: the real labels beat random ones. As in RQ1b, following the domain alone loses more, by ignoring the other programs, than it wins.
+* `soft` is above zero on `marked` only. It is one of many uncorrected secondary tests, its weight was tuned on two of the eight languages, and it is far below 5 points: a hint, not a finding.
+* No single language shows a gain (highest: ja on `marked`, 2.4 [-2.7, 8.3]). The contrast set (692 terms in neither set) gives -2.3 [-3.4, -1.1], much like the other two.
+* The ceiling is below 100 % because one program uses one term with several translations (for example a verb and an adjective). Knowing the application cannot separate those; the role of the text on
+  the screen might. That was not tested.
+* **What this does not say.** It does not test a glossary that a user wrote for one program, nor MT / LLM baselines. Whether the terms really differ in meaning was decided by a rule, not checked by a person.
+
 ## RQ2 - Does the learned-template translation memory reduce engine calls and latency without lowering accuracy?
 
 * **Hypothesis H2.** On streams with templated strings, cache + memory makes fewer engine calls than cache alone and
@@ -211,6 +260,7 @@ Six new languages pooled: 775 terms, 10178 cases, 16 programs.
 | 2026-12-24, second entry (before X1 v2 was run on real data) | RQ1b: the primary p-value is the sign-flip permutation test instead of the exact sign test; the sign test stays in every table. | On invented data with a planted gain of 13 points the sign test gave p = 0.12: it ignores the size of the differences, while the hypothesis is about the mean. No X1 v2 result on real data had been seen. |
 | 2026-12-24, third entry (after the RQ1b result) | RQ1c / H1c added: a soft domain weight, tuned on vi / zh-CN, tested once on six languages not yet downloaded. | Suggested by the RQ1b result, so it needs data that did not suggest it. |
 | 2026-12-24, fourth entry (**after** the RQ1b result; before any test language of RQ1c was downloaded) | **Correction of an error in X1 v2.** `contested` is now decided per term, not per case, in RQ1b and RQ1c. RQ1b was run again and its first numbers are withdrawn; the RQ1c weight is tuned again; a shuffle check is added to RQ1c. | The first tuning gave an impossible result: using the domain only to break ties was worse than a random pick. On shuffled answers, where the domain cannot matter, that arm showed -2.3 (vi) and -2.9 (zh-CN) points instead of 0, and 0.0 after the change. The old rule was biased against context. |
+| 2026-12-24, fifth entry (after RQ1c, before X1 v4 was coded or its term sets counted) | RQ1d / H1d added: the same comparison on terms whose meanings differ, chosen from the languages other than the target. | RQ1b and RQ1c could not separate style from meaning. The languages were already seen, which is disclosed in RQ1d. |
 
 ## References (only items the author is sure exist; verify page numbers before final submission)
 

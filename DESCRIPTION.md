@@ -41,6 +41,7 @@ WinRT OneCore TTS with speech-rate control, Japanese/Korean readings, quick note
 | X1 context ablation | harness done and tested (cluster-aware statistics, seen / unseen terms); **no reportable result** until items are reviewed |
 | X1 v2, human translations of 17 open-source programs | **ran, no gain shown** (`experiments/x1_natural.py`): the same-domain translation did not match a held-out program more often than the most common one, vi -0.9 points [-3.3, 1.5], zh-CN -1.6 [-3.7, 0.6]; see `docs/research/QUESTIONS.md`, RQ1b |
 | X1 v3, domain as a soft weight, held-out test on ja / ko / fr / de / es / ru | **ran once, no gain shown** (`experiments/x1_soft.py`): +0.4 points [-0.5, 1.2]; the hard rule was 2.6 points worse than the most common translation; see RQ1c |
+| X1 v4, terms with several meanings, eight languages pooled | **ran once, no gain shown** (`experiments/x1_senses.py`): the hard rule minus the most common translation is -1.4 points [-3.9, 1.3] on terms marked by developers and -2.2 [-4.8, 0.5] on terms that programs translate differently in every other language; re-analysis of data already used; see RQ1d |
 | X2 translation memory | runs on synthetic streams with a fake engine (mechanism check only); see `results/` after running |
 | X3 real-screenshot OCR | tooling built and tested on generated images (`scripts/annotate_screens.py`, `scripts/screens_tools.py`, `experiments/x3_ocr.py`); **not run**: no real screenshot has been annotated |
 | X4 watch gating, X5 Windows profile | **not run** (no Watch mode, no Windows benchmark profile) |
