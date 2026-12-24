@@ -401,10 +401,10 @@
   "disclosure": "A pilot on the same files had shown higher agreement inside a domain before the hypothesis was written; see QUESTIONS.md, RQ1b.",
   "experiment": "x1_natural",
   "meta": {
-    "app_version": "4.0.2",
-    "commit": "72cda6564276+dirty",
-    "cpu_count": 12,
-    "created_utc": "2026-12-23T17:37:07Z",
+    "app_version": "4.1.1",
+    "commit": "654555f4996f",
+    "cpu_count": 4,
+    "created_utc": "2026-12-24T12:48:34Z",
     "input_sha256": {
       "sources": "96bd31eade86030c72a0cf162726b5f0b1c83e549f9f94c56c60945deb8cba1b"
     },
@@ -414,9 +414,9 @@
       "pytesseract": "0.3.13",
       "rapidfuzz": "3.14.7"
     },
-    "machine": "AMD64",
-    "platform": "Windows-11",
-    "python": "3.12.10",
+    "machine": "x86_64",
+    "platform": "Linux-6.18.44-fc-v5705-x86_64-with-glibc2.39",
+    "python": "3.13.18",
     "reps": 5000,
     "seed": 1234
   },

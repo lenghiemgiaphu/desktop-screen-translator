@@ -302,6 +302,12 @@ Watch mode re-translates a chosen screen area whenever its text changes (`core/w
 | 2026-12-24, seventh entry (before X4 was coded or run) | RQ4 / H4: hypothesis, streams, measures, seeds and verdict written down. | Watch mode is now being built, so RQ4 becomes testable. The earlier text named the gates and "recall" but gave no thresholds. |
 | 2026-12-24, eighth entry (after the X4 development seeds, before any test seed was run) | RQ4: the longest wait of the gate is 0.75 s instead of 1 s. | On the development streams a moving picture was read every 1.25 s, so captions of 1 s were missed (`video`: -2.1 points of recall). Now it is read once per second, which is also the shortest caption the streams contain. |
 
+## Reproduction
+
+On 2026-12-24 RQ1b, RQ1c and RQ1d were run again with the same seeds from the clean commit `654555f`, because the first runs had used code that was not committed yet. The 133 translation files
+were downloaded afresh and matched their pinned hashes. All values and verdicts are identical to the first runs. This shows that the numbers can be reproduced; it is not new evidence for or
+against a hypothesis, because data, code and seeds are the same.
+
 ## References (only items the author is sure exist; verify page numbers before final submission)
 
 * McNemar, Q. (1947). Note on the sampling error of the difference between correlated proportions or percentages.

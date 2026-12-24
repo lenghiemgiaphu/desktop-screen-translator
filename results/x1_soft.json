@@ -319,10 +319,10 @@
   ],
   "experiment": "x1_soft",
   "meta": {
-    "app_version": "4.0.2",
-    "commit": "72cda6564276+dirty",
-    "cpu_count": 12,
-    "created_utc": "2026-12-23T17:49:22Z",
+    "app_version": "4.1.1",
+    "commit": "654555f4996f",
+    "cpu_count": 4,
+    "created_utc": "2026-12-24T12:49:55Z",
     "input_sha256": {
       "config": "24d2964039cd9fde97335152424ca8406e6ea3b2ec8de4e7d9c2a61a6484078d",
       "sources": "050ccc34ef2b5db237653ec825b34d0ab8f4e77ff4bb7a3b2917bc4367e0fdbc"
@@ -333,9 +333,9 @@
       "pytesseract": "0.3.13",
       "rapidfuzz": "3.14.7"
     },
-    "machine": "AMD64",
-    "platform": "Windows-11",
-    "python": "3.12.10",
+    "machine": "x86_64",
+    "platform": "Linux-6.18.44-fc-v5705-x86_64-with-glibc2.39",
+    "python": "3.13.18",
     "reps": 5000,
     "seed": 1234,
     "weight": 0.25

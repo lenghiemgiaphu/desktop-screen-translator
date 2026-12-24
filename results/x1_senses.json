@@ -555,9 +555,9 @@
   "experiment": "x1_senses",
   "meta": {
     "app_version": "4.1.1",
-    "commit": "e4c550a77c97+dirty",
+    "commit": "654555f4996f",
     "cpu_count": 4,
-    "created_utc": "2026-12-24T05:54:19Z",
+    "created_utc": "2026-12-24T12:49:51Z",
     "input_sha256": {
       "config": "24d2964039cd9fde97335152424ca8406e6ea3b2ec8de4e7d9c2a61a6484078d",
       "sources": "96bd31eade86030c72a0cf162726b5f0b1c83e549f9f94c56c60945deb8cba1b",
@@ -565,7 +565,7 @@
     },
     "libraries": {
       "PIL": "13.0.0",
-      "numpy": "2.5.3",
+      "numpy": "2.5.5",
       "pytesseract": "0.3.13",
       "rapidfuzz": "3.14.7"
     },

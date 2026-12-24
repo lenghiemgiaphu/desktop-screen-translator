@@ -15,6 +15,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 ### Tests and tooling
 - **Report** (`docs/research/REPORT.template.md`, `scripts/build_report.py`): rewritten around the three experiments on human translations (RQ1b to RQ1d), so it builds from the results
   that exist. The oracle test and the synthetic experiments are no longer quoted with numbers. `--final` lists what is still missing for a final paper.
+- **X1 v2, v3 and v4 run again from a clean commit** on freshly downloaded files: every number is identical. `build_report.py --final` now lists only the passages that the author has to write.
 - **Windows CI fixed:** a test of the X3 tooling drew its images with Pillow, whose PNG bytes depend on the platform. The dev/test side follows from the hash of the file, so on Windows
   too few images fell on the test side. The test now writes the same bytes everywhere. The application was not affected.
 - **X3 design fixed before the first screenshot** (still NOT RUN): half of the images are test images, the interval resamples applications, WER gets a paired comparison, and the
