@@ -246,8 +246,38 @@ with a weaker definition. This is a re-analysis of seen data, not a test on new 
 
 ## RQ4 - Does Watch-mode gating reduce OCR/translation calls while keeping caption recall?
 
-* **Status.** Watch mode (Track P1) is not implemented in this release, so RQ4 is **not testable yet**. Design retained in
-  the handover document: frame gate + stability wait + text gate versus naive polling; recall of caption changes.
+Watch mode re-translates a chosen screen area whenever its text changes (`core/watch.py`, `ui/watch.py`).
+
+* **Hypothesis H4.** Compared with reading the area at every tick (every 250 ms), the gate avoids at least 70 % of the OCR calls and
+  loses at most 2 points of caption recall, in each of the five kinds of stream below.
+* **Design (X4, `experiments/x4_watch.py`).** SYNTHETIC streams of 60 s, 640 x 96 px, drawn with Pillow; captions last 1 to 5 s:
+  `idle` (one text, blinking caret), `plain` (captions change on a still background, blinking caret), `typed` (letters appear one by one),
+  `fade` (captions fade in and out), `video` (moving, noisy background that never stands still). OCR is real Tesseract on the drawn frames.
+* **Policies.** `naive` reads every tick; `frame_only` reads whenever the picture changed; `gate` is the application's rule: wait until the
+  picture is stable for 200 ms (two equal grabs) or has been changing for 0.75 s, and treat pictures already read with the same text as known.
+* **Measures.** Primary: share of OCR calls avoided, and recall = captions of which at least one fully visible frame was read.
+  Secondary: captions whose text was read correctly, distinct texts sent for translation (every policy has the same cache), delay, cost of the gate.
+* **Seeds.** 1-3 are for development. 101-112 are the test streams (12 per kind) and are run once, after the constants are fixed.
+* **Verdict.** *Supported* only if, for every kind, the 95 % bootstrap CI (over streams) of the avoided share lies at or above 70 % and
+  the CI of (gate - naive) recall lies at or above -2 points. Otherwise *not supported*, and the kinds that fail are named.
+* **Limits.** The streams were written by the author of the gate, with one font family and invented motion. They test the mechanism; they do
+  not show how the gate behaves on real films or games, and the simulation ignores the time that OCR takes.
+* **Result (test seeds, one run, 2026-12-24): H4 supported on the synthetic streams, with a serious reservation about `video`.**
+
+  | Kind | OCR calls avoided | Recall, gate - naive (points) | Read correctly, naive / gate | Texts sent per minute, naive / gate |
+  | :-- | :-- | :-- | :-- | :-- |
+  | `idle` | 99.2 % | 0.0 | 100 % / 100 % | 2.0 / 1.0 |
+  | `plain` | 81.3 % [80.4, 82.3] | 0.0 | 89.2 % / 89.2 % | 25.8 / 15.1 |
+  | `typed` | 86.3 % [85.5, 86.9] | 0.0 | 91.0 % / 91.0 % | 61.6 / 21.3 |
+  | `fade` | 89.1 % [88.8, 89.5] | -0.6 [-1.9, 0.0] | 92.5 % / 91.9 % | 10.2 / 10.2 |
+  | `video` | 75.0 % | -0.5 [-1.5, 0.0] | **8.5 % / 1.9 %** | 239.7 / 60.0 |
+
+* **What the primary measure hides.** Recall counts captions that were *looked at*, not captions that were *read*. On the moving, noisy background Tesseract
+  almost never reads the text, and the gate, with fewer attempts, reads even less. Watch mode is therefore not shown to be useful for text over a film; saving calls there saves mostly
+  useless calls. This measure was fixed before the run and is not changed now; a next version needs correct reading as a primary measure.
+* The 60 texts per minute of `video` are mostly misreadings. The application stops at 30 requests per minute; X4 does not model that limit.
+* The margin of `fade` is thin: its lower bound is -1.9 points and the limit is -2.
+* **Status.** Mechanism check only: nothing has been measured on a real film, game or desktop.
 
 ## RQ5 - Do users complete UI-terminology tasks faster / more accurately with the tool, and rate its usability (SUS)?
 
@@ -269,6 +299,8 @@ with a weaker definition. This is a re-analysis of seen data, not a test on new 
 | 2026-12-24, fourth entry (**after** the RQ1b result; before any test language of RQ1c was downloaded) | **Correction of an error in X1 v2.** `contested` is now decided per term, not per case, in RQ1b and RQ1c. RQ1b was run again and its first numbers are withdrawn; the RQ1c weight is tuned again; a shuffle check is added to RQ1c. | The first tuning gave an impossible result: using the domain only to break ties was worse than a random pick. On shuffled answers, where the domain cannot matter, that arm showed -2.3 (vi) and -2.9 (zh-CN) points instead of 0, and 0.0 after the change. The old rule was biased against context. |
 | 2026-12-24, fifth entry (after RQ1c, before X1 v4 was coded or its term sets counted) | RQ1d / H1d added: the same comparison on terms whose meanings differ, chosen from the languages other than the target. | RQ1b and RQ1c could not separate style from meaning. The languages were already seen, which is disclosed in RQ1d. |
 | 2026-12-24, sixth entry (before any screenshot was captured) | RQ3 / H3 and the X3 protocol: test share 30 % to 50 %; 24 images in each of dark mode and small font (108 in total as before); CER is primary and both categories must pass, WER is secondary; the CI resamples applications instead of images; at most 3 images per application in a primary category; "small font" means capital letters at most 9 px high in the PNG; "not shown" is separated from "refuted". | With 12 images per category and 30 % test, a category had 3.6 test images on average. The old rule did not say which CI decides, treated screenshots of one application as independent, and did not say what the 11 px referred to. No screenshot or X3 result existed. |
+| 2026-12-24, seventh entry (before X4 was coded or run) | RQ4 / H4: hypothesis, streams, measures, seeds and verdict written down. | Watch mode is now being built, so RQ4 becomes testable. The earlier text named the gates and "recall" but gave no thresholds. |
+| 2026-12-24, eighth entry (after the X4 development seeds, before any test seed was run) | RQ4: the longest wait of the gate is 0.75 s instead of 1 s. | On the development streams a moving picture was read every 1.25 s, so captions of 1 s were missed (`video`: -2.1 points of recall). Now it is read once per second, which is also the shortest caption the streams contain. |
 
 ## References (only items the author is sure exist; verify page numbers before final submission)
 

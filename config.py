@@ -87,6 +87,7 @@ DEFAULTS: Dict[str, object] = {
     "backup_interval_hours": 24,     # 0 = no scheduled backups
     "backup_keep": 14,
     "hotkey_backend": "auto",        # "auto" (RegisterHotKey, falls back) | "native" | "keyboard" (old hook)
+    "watch_hotkey": "ctrl+shift+f11",  # watch an area: choose it, again to stop; empty = disabled
     "lens_hotkey": "ctrl+shift+l",   # toggle the in-place Lens overlay; empty = disabled
     "autostart": False,              # start with Windows (HKCU Run key)
     "update_check": False,           # OPT-IN: ask GitHub for the latest release (never downloads)
@@ -131,7 +132,8 @@ HOTKEY_KEYS = (("hotkey", "Capture hotkey"),
                ("retranslate_hotkey", "Re-translate hotkey"),
                ("clipboard_hotkey", "Clipboard text hotkey"),
                ("lens_hotkey", "Lens hotkey"),
-               ("selection_hotkey", "Selected text hotkey"))
+               ("selection_hotkey", "Selected text hotkey"),
+               ("watch_hotkey", "Watch area hotkey"))
 
 
 def data_dir() -> Path:
@@ -170,7 +172,8 @@ def normalize_hotkey(value: object) -> Optional[str]:
 
 
 def hotkey_conflicts(hotkey: str = "", retranslate_hotkey: str = "",
-                     clipboard_hotkey: str = "", lens_hotkey: str = "", selection_hotkey: str = "") -> List[str]:
+                     clipboard_hotkey: str = "", lens_hotkey: str = "", selection_hotkey: str = "",
+                     watch_hotkey: str = "") -> List[str]:
     """Return human-readable messages for every duplicate hotkey combination.
 
     An empty list means the three hotkeys are all distinct (empty values are
@@ -180,7 +183,8 @@ def hotkey_conflicts(hotkey: str = "", retranslate_hotkey: str = "",
               "retranslate_hotkey": normalize_hotkey(retranslate_hotkey) or "",
               "clipboard_hotkey": normalize_hotkey(clipboard_hotkey) or "",
               "lens_hotkey": normalize_hotkey(lens_hotkey) or "",
-              "selection_hotkey": normalize_hotkey(selection_hotkey) or ""}
+              "selection_hotkey": normalize_hotkey(selection_hotkey) or "",
+              "watch_hotkey": normalize_hotkey(watch_hotkey) or ""}
     messages: List[str] = []
     seen: Dict[str, str] = {}
     for key, label in HOTKEY_KEYS:
@@ -312,7 +316,7 @@ def sanitize(raw: dict, apply_env: bool = True) -> dict:
     hotkey = normalize_hotkey(raw.get("hotkey"))
     if hotkey:
         out["hotkey"] = hotkey
-    for key in ("retranslate_hotkey", "clipboard_hotkey", "lens_hotkey", "selection_hotkey"):
+    for key in ("retranslate_hotkey", "clipboard_hotkey", "lens_hotkey", "selection_hotkey", "watch_hotkey"):
         if key in raw:
             # an explicit value (even an empty one = "disabled") is honoured;
             # a missing key keeps the default

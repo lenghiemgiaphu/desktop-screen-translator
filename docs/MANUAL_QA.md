@@ -171,6 +171,15 @@ v3.0 was written in a sandbox without a Windows desktop and without PyQt5. Run `
 - [ ] Lens (`Ctrl+Shift+L` or the palette): the translated text sits over the original within a pixel or two at 100 / 125 / 150 %, on a light and a dark page; clicks pass through; `Esc` dismisses. **Re-scan while the Lens is open never reads the Lens.** (Needs *Keep the last capture in memory* for accurate colours.)
 - [ ] Hover translate (off by default): enable, hold Alt, rest the cursor on a word: a small card appears; CPU stays low (Task Manager) while idle and while holding Alt.
 
+### Watch mode (new, never run on a real desktop)
+- [ ] `Ctrl+Shift+F11`, select the subtitle area of a video or a game dialogue: the card appears next to the area, not over it. Each new line is translated once; the keyboard focus stays in the watched application.
+- [ ] A still page: Task Manager shows almost no CPU use after the first translation.
+- [ ] **Privacy:** move another window over the area: *Paused*. Move it away: watching goes on. Repeat with a small window over one corner only.
+- [ ] **Privacy:** open the password manager anywhere on the screen: *Paused*, also when it does not touch the area.
+- [ ] Repeat the first two privacy lines at 125 / 150 % scaling and on a second monitor with another scale (the window lookup needs physical pixels there).
+- [ ] Pull the network cable: an error in the card, no crash; plug it in: the text is translated within about 30 s.
+- [ ] *Stop*, the hotkey and the tray item each end the watch. Select the whole screen: a message says there is no room.
+
 ### Engines (each needs its own account / pack; test what you use)
 - [ ] Default: only Google on; badge says Google. Enable MyMemory below it, unplug the network: error cards show a specific message and Retry works.
 - [ ] Settings -> Translation engines: drag to reorder; *Test connection* for DeepL / Azure / LibreTranslate / AI shows OK or a clear failure; the key box is empty after reopening ("stored in Credential Manager" placeholder); `cmdkey /list` shows the entry; **grep `%APPDATA%\ContextualUITranslator` for the key: nothing.**

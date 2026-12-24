@@ -1,0 +1,270 @@
+"""Watch mode on the desktop: grab the chosen area on a timer, ask :mod:`core.watch` what to do, show the translation next to it.
+
+One cycle at a time: check the windows -> grab -> check again -> (OCR) -> (translate) -> next tick. The next tick is scheduled only when
+the previous cycle is finished, so a slow OCR or network lowers the rate instead of filling a queue with old pictures.
+All state lives on the GUI thread; the thread pool only gets an image or a list of lines.
+Watched text is not written to the history.
+"""
+from __future__ import annotations
+
+import logging
+import sys
+import time
+from typing import List, Optional, Sequence, Tuple
+
+from PyQt5.QtCore import QObject, QRect, Qt, QTimer, pyqtSignal
+from PyQt5.QtGui import QGuiApplication
+from PyQt5.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
+
+from core import context_detector
+from core import watch as rules
+from core.context_detector import AppContext
+from core.hover import CHEAP_ENGINES, MinuteCap, restrict
+from core.i18n import tr
+from core.translator import BLOCKED_PROFILE
+from ui import zorder
+from ui.jobs import FuncJob, JobSignals
+from ui.styles import components_qss, dialog_qss
+
+log = logging.getLogger(__name__)
+START_DELAY_MS = 300            # let the selection overlay disappear from the screen first
+TEXT_SIZES_PT = (14, 12, 10, 8)
+MAX_GRAB_FAILURES = 5
+
+
+def _tuple(rect: QRect) -> rules.Rect:
+    return rect.x(), rect.y(), rect.width(), rect.height()
+
+
+def physical_point(point: Tuple[int, int], origin: Tuple[int, int], dpr: float) -> Tuple[int, int]:
+    """Qt's logical screen coordinates -> physical pixels. Qt keeps the origin of every screen in physical pixels and
+    scales only the distance from it."""
+    return origin[0] + round((point[0] - origin[0]) * dpr), origin[1] + round((point[1] - origin[1]) * dpr)
+
+
+class WatchCard(QFrame):
+    """The translation next to the watched area. It never takes the keyboard focus away from the watched application."""
+
+    stop_clicked = pyqtSignal()
+
+    def __init__(self, theme: str):
+        super().__init__()
+        self.setObjectName("WatchCard")
+        self.setWindowFlags(Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.WindowDoesNotAcceptFocus)
+        self.setAttribute(Qt.WA_ShowWithoutActivating, True)
+        self.setStyleSheet(dialog_qss(theme) + components_qss(theme))
+        self.setAccessibleName(tr("tray.watch"))
+        self.state = QLabel(tr("watch.on"))
+        self.state.setObjectName("WatchState")
+        self.stop_btn = QPushButton(tr("watch.stop"))
+        self.stop_btn.setObjectName("WatchStop")
+        self.stop_btn.setFocusPolicy(Qt.NoFocus)
+        self.stop_btn.clicked.connect(lambda _checked=False: self.stop_clicked.emit())
+        self.text = QLabel("")
+        self.text.setObjectName("WatchText")
+        self.text.setTextFormat(Qt.PlainText)               # text from the screen must never be read as HTML
+        self.text.setWordWrap(True)
+        self.text.setAlignment(Qt.AlignLeft | Qt.AlignTop)
+        head = QHBoxLayout()
+        head.addWidget(self.state, stretch=1)
+        head.addWidget(self.stop_btn)
+        box = QVBoxLayout(self)
+        box.setContentsMargins(10, 6, 10, 8)
+        box.setSpacing(4)
+        box.addLayout(head)
+        box.addWidget(self.text, stretch=1)
+        self._side, self._room = "below", QRect()
+
+    def place(self, side: str, room: QRect) -> None:
+        self._side, self._room = side, room
+        self._fit()
+
+    def set_state(self, text: str) -> None:
+        if self.state.text() != text:
+            self.state.setText(text)
+
+    def set_text(self, text: str) -> None:
+        if self.text.text() != text:
+            self.text.setText(text)
+            self._fit()
+
+    def _fit(self) -> None:
+        """Largest font whose text fits the free room; the edge next to the watched area stays where it is."""
+        room = self._room
+        if room.isEmpty():
+            return
+        self.setFixedWidth(room.width())
+        height = room.height()
+        for size in TEXT_SIZES_PT:
+            self.text.setStyleSheet(f"font-size: {size}pt;")          # a style sheet overrides setFont()
+            needed = self.layout().totalHeightForWidth(room.width())
+            if needed <= room.height():
+                height = needed
+                break
+        self.setFixedHeight(height)
+        self.move(room.x(), room.bottom() + 1 - height if self._side == "above" else room.y())
+
+
+class WatchController(QObject):
+    """Owns the timer, the gates and the card of the one watched area."""
+
+    def __init__(self, extras):
+        super().__init__()
+        self.extras = extras
+        self.active = False
+        self.card: Optional[WatchCard] = None
+        self.area = QRect()
+        self.session = rules.WatchSession()
+        self._owner = ""                                     # process of the application being watched
+        self._context = AppContext()
+        self._run = 0                                        # answers of an earlier watch are recognised by their number
+        self._failures = 0
+        self._problem = ""                                   # last error; shown until a text was read and translated
+        self._cap = MinuteCap(rules.MAX_TRANSLATIONS_PER_MIN)
+        self._signals = JobSignals()
+        self._signals.done.connect(self._job_done)
+        self._timer = QTimer(self)
+        self._timer.setSingleShot(True)
+        self._timer.timeout.connect(self._tick)
+
+    # ------------------------------------------------------------------------------------ start / stop
+    def start(self, area: QRect) -> bool:
+        self.stop()
+        screen = QGuiApplication.screenAt(area.center()) or QGuiApplication.primaryScreen()
+        place = rules.card_room(_tuple(area), _tuple(screen.availableGeometry()))
+        if place is None:
+            self.extras.ctl.notify(tr("watch.no_room"))
+            return False
+        self.area, self.session = QRect(area), rules.WatchSession()
+        self._owner, self._context, self._failures, self._problem = "", AppContext(), 0, ""
+        self.card = WatchCard(self.extras.config.get("theme"))
+        self.card.stop_clicked.connect(self.stop)
+        self.card.place(place[0], QRect(*place[1]))
+        self.card.show()
+        zorder.set_topmost(self.card, True)
+        zorder.exclude_from_capture(self.card, True)         # its shadow could reach into the area
+        self.active = True
+        self._timer.start(START_DELAY_MS)
+        return True
+
+    def stop(self) -> None:
+        self._run += 1
+        self._timer.stop()
+        self.active = False
+        if self.card is not None:
+            self.card.hide()
+            self.card.deleteLater()
+            self.card = None
+
+    # ------------------------------------------------------------------------------------ what is on the screen
+    def _windows(self) -> Tuple[List[AppContext], AppContext]:
+        """Contexts of the windows at the sample points of the area, and of the foreground window."""
+        screen = QGuiApplication.screenAt(self.area.center()) or QGuiApplication.primaryScreen()
+        origin, dpr = screen.geometry().topLeft(), screen.devicePixelRatio()
+        handles = {context_detector.get_window_at_point(*physical_point(p, (origin.x(), origin.y()), dpr))
+                   for p in rules.sample_points(_tuple(self.area))}
+        return [self.extras.detect_context(h) if h else AppContext() for h in handles], self.extras.detect_context()
+
+    def _status(self) -> str:
+        """May the area be grabbed now? The first window found in it decides which application is watched."""
+        if sys.platform != "win32":                          # windows cannot be identified there; the app has no context at all
+            return rules.OK
+        inside, foreground = self._windows()
+        if not self._owner and len({c.process_name for c in inside}) == 1 and not any(c.sensitive for c in inside):
+            self._owner = inside[0].process_name
+        status = rules.may_grab(self._owner, [rules.SeenWindow(c.process_name, c.sensitive) for c in inside],
+                                rules.SeenWindow(foreground.process_name, foreground.sensitive))
+        if status == rules.OK:
+            self._context = inside[0]
+        return status
+
+    # ------------------------------------------------------------------------------------ the cycle
+    def _next(self, seconds: float = rules.POLL_S) -> None:
+        if self.active:
+            self._timer.start(int(seconds * 1000))
+
+    def _paused(self, status: str) -> bool:
+        if status == rules.OK:
+            return False
+        assert self.card is not None
+        self.card.set_state(tr("watch.paused_sensitive") if status == rules.PAUSED_SENSITIVE else tr("watch.paused_window"))
+        self._next()
+        return True
+
+    def _tick(self) -> None:
+        from ui.snipper import capture_rect, qimage_to_pil
+        if not self.active or self.card is None or self._paused(self._status()):
+            return
+        started = time.monotonic()
+        grabbed = capture_rect(self.area)
+        grab_s = time.monotonic() - started
+        if self._paused(self._status()):                     # a window opened during the grab: the picture is thrown away
+            return
+        if grabbed is None:                                  # e.g. the monitor was unplugged
+            self._failures += 1
+            if self._failures >= MAX_GRAB_FAILURES:
+                self.stop()
+                self.extras.ctl.notify(tr("watch.lost"))
+            else:
+                self._next()
+            return
+        self._failures = 0
+        self.card.set_state(self._problem or tr("watch.on"))
+        image = qimage_to_pil(grabbed)
+        if not self.session.should_read(rules.signature(image), time.monotonic()):
+            self._next(rules.next_poll(grab_s))
+            return
+        ocr = self.extras.ocr_for(self._context)
+        self._start(f"ocr:{self._run}", lambda: list(ocr.recognize(image).texts))
+
+    def _start(self, name: str, work) -> None:
+        self.extras.pool.start(FuncJob(name, work, self._signals))
+
+    def _job_done(self, name: str, result) -> None:
+        step, run = name.split(":")
+        if int(run) != self._run or self.card is None:
+            return                                           # stopped, or another area was chosen meanwhile
+        if isinstance(result, Exception):
+            log.warning("watch %s failed: %s", step, type(result).__name__)       # never the message: it may quote the screen
+            self._fail(tr("watch.failed"))
+        elif step == "ocr":
+            self._text_read(result)
+        else:
+            self._show(result)
+
+    def _text_read(self, texts: Sequence[str]) -> None:
+        verdict = self.session.text_read(texts)
+        self._problem = ""
+        if verdict == rules.NEW and not self._cap.try_acquire():
+            self._fail(tr("watch.too_fast"))
+            return
+        if verdict == rules.NEW:
+            self._translate([t for t in texts if t.strip()])
+            return
+        if verdict == rules.BLANK and self.card is not None:
+            self.card.set_text("")
+        self._next()
+
+    def _translate(self, lines: List[str]) -> None:
+        profile = self.extras.profile_for(self._context)
+        target = profile.get("target_lang") or self.extras.config.get("last_target_lang")
+        engines = restrict(CHEAP_ENGINES, profile.get("engines"))           # a paid engine must not run unattended
+        translator, context = self.extras.ctl.services.translator, self._context
+        self._start(f"translate:{self._run}", lambda: translator.translate_texts(lines, target, context, engines=engines))
+
+    def _show(self, results) -> None:
+        assert self.card is not None
+        failed = [r for r in results if not r.ok and r.error_message]
+        self.card.set_text("\n".join(r.translated if r.ok else r.source_text for r in results))
+        if failed:
+            limited_by_us = failed[0].error_kind == BLOCKED_PROFILE and not self.extras.profile_for(self._context).get("engines")
+            self._fail(tr("watch.no_engine") if limited_by_us else failed[0].error_message)
+        else:
+            self._next()
+
+    def _fail(self, message: str) -> None:
+        assert self.card is not None
+        self.session.failed(time.monotonic())
+        self._problem = message
+        self.card.set_state(message)
+        self._next()

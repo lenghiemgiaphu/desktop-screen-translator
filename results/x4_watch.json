@@ -1,0 +1,49 @@
+{
+  "banner": "SYNTHETIC STREAMS - mechanism check, not evidence about real screens - NOT FOR REPORTING",
+  "constants": {
+    "CELL_CHANGED": 8,
+    "CELL_PX": 8,
+    "MAX_KNOWN": 8,
+    "MAX_WAIT_S": 0.75,
+    "POLL_S": 0.25,
+    "SETTLE_S": 0.2
+  },
+  "experiment": "x4_watch",
+  "h4_failed_kinds": [],
+  "h4_verdict": "supported",
+  "limits": "Streams written by the author of the gate: one font family, invented motion, no video compression. The time OCR takes is ignored. Nothing here was measured on a real film, game or desktop.",
+  "meta": {
+    "app_version": "4.1.1",
+    "commit": "09f66abfb177+dirty",
+    "cpu_count": 4,
+    "created_utc": "2026-12-24T12:00:03Z",
+    "input_sha256": {},
+    "libraries": {
+      "PIL": "13.0.0",
+      "numpy": "2.5.5",
+      "pytesseract": "0.3.13",
+      "rapidfuzz": "3.14.7"
+    },
+    "machine": "x86_64",
+    "platform": "Linux-6.18.44-fc-v5705-x86_64-with-glibc2.39",
+    "python": "3.13.18",
+    "quick": false,
+    "tesseract": "5.3.4"
+  },
+  "not_for_reporting": true,
+  "ocr": "tesseract",
+  "seeds": [
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    108,
+    109,
+    110,
+    111,
+    112
+  ]
+}

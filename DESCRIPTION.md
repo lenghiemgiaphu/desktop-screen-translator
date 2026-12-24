@@ -44,7 +44,8 @@ WinRT OneCore TTS with speech-rate control, Japanese/Korean readings, quick note
 | X1 v4, terms with several meanings, eight languages pooled | **ran once, no gain shown** (`experiments/x1_senses.py`): the hard rule minus the most common translation is -1.4 points [-3.9, 1.3] on terms marked by developers and -2.2 [-4.8, 0.5] on terms that programs translate differently in every other language; re-analysis of data already used; see RQ1d |
 | X2 translation memory | runs on synthetic streams with a fake engine (mechanism check only); see `results/` after running |
 | X3 real-screenshot OCR | tooling built and tested on generated images (`scripts/annotate_screens.py`, `scripts/screens_tools.py`, `experiments/x3_ocr.py`); **not run**: no real screenshot has been annotated |
-| X4 watch gating, X5 Windows profile | **not run** (no Watch mode, no Windows benchmark profile) |
+| X4 watch gating | **ran once on synthetic streams only** (`experiments/x4_watch.py`): the gate avoids 75-99 % of the OCR calls and looks at as many captions, but on a moving background Tesseract reads only 2 % of them correctly; see RQ4 |
+| X5 Windows profile | **not run** (no Windows benchmark profile) |
 | User study (RQ5) | toolkit only; **no participants, no data** |
 | Technical report | template builds only from reportable results; currently refuses to build |
 | Automated CI (`main`, v4.0.2) | **passing** on GitHub Actions: Qt-free suite (Windows + Linux, Python 3.12 / 3.14), `ruff`, `mypy core`, import smoke, research harness, `bandit`, and `windows-latest` (Server 2025) offscreen Qt UI + 16 golden tests (`PyQt5 5.15.11`); desktop-only checks in `docs/MANUAL_QA.md` remain unverified |
@@ -110,6 +111,7 @@ It started as a single-file prototype (`snipping_tool.py`). This version is a mo
 | **Translation engine chain** (v3.0) | Ordered, optional engines with per-engine pacing, back-off, circuit breaker and automatic fallback: Google (default, only one enabled), MyMemory, LibreTranslate, **offline** (Argos packs), DeepL, Azure, and a **context-aware AI engine** (Anthropic or any OpenAI-compatible endpoint). The badge names the engine that answered. See section 14.2 and [`docs/ENGINES.md`](docs/ENGINES.md). |
 | **OCR backends** (v3.0) | Tesseract (default), Windows built-in OCR, RapidOCR (ONNX); `Auto` picks per script and falls back on empty / weak results. |
 | **Lens, hover, selection** (v3.0) | Translated text drawn over the original region (click-through, never captured); hold a key and hover to translate a line; select several cards (click / Ctrl / Shift) to save, export or copy only those. |
+| **Watch mode** (unreleased, not yet tried on a real desktop) | Choose an area; its translation appears next to it and is renewed only when the text changes. Pauses when another window covers the area or a sensitive application is in front. Free engines only, nothing goes to the history. See section 14.4. |
 | **Study** (v3.0) | SM-2 spaced repetition on your Glossary (term / translation / listening / reading cards), quiz mode, statistics and streaks, Anki `.apkg` export, plus a speech-rate selector next to the Speak button (v4.0.2). |
 | **Glossary power tools** (v3.0) | Duplicate / conflict resolver, bulk edit, find & replace, import preview (CSV, XLSX, Anki, TMX / TBX, JSON), per-application rules, custom domains, sync folder, rolling backups. |
 | **Command palette** (v3.0) | `Ctrl+K` in the popup and in the manager: fuzzy actions and, in the manager, entries. |
@@ -176,6 +178,7 @@ desktop-screen-translator/
 │   ├── langguess.py            # offline source-language guess for Save (script, Latin heuristic, "und")
 │   ├── undo.py                 # snapshot undo / redo stack (manager window)
 │   ├── rescan.py               # Re-scan planning: snapshot vs live grab, thumbnail hash, blank detection (Pillow get_flattened_data helper)
+│   ├── watch.py                # Watch mode: frame gate, stability wait, text gate, when grabbing is allowed, room for the card
 │   ├── lens_layout.py          # Lens / hover geometry: DPI mapping, background colour, font fitting, wrapping
 │   ├── command_palette.py      # fuzzy ranking for Ctrl+K
 │   ├── winhotkey.py            # RegisterHotKey registry, hotkey parsing (no keyboard hook needed)
@@ -225,6 +228,8 @@ desktop-screen-translator/
 │   ├── palette_dialog.py       # command palette window
 │   ├── key_capture.py          # hotkey field that records the shortcut and shows conflicts
 │   ├── hotkeys_native.py       # Qt native-event filter that forwards WM_HOTKEY
+│   ├── watch.py                # Watch mode: timer, card next to the area, one grab -> OCR -> translate cycle at a time
+│   ├── jobs.py                 # run a function on the thread pool, get the result on the GUI thread
 │   ├── lens.py                 # in-place Lens overlay and hover card
 │   ├── effects.py              # optional fade / slide / pop animations (no-ops when effects are Reduced / Off)
 │   ├── toast.py                # in-window toast
@@ -535,6 +540,7 @@ The result is `dist/ContextualUITranslator.exe` plus `dist/SHA256SUMS.txt` (publ
 | `pack_order` | `[]` | ids of the enabled domain packs, lookup order |
 | `corrections_suggest` | `true` | offer "always use this" after the same correction is made twice |
 | `hotkey` | `"f8"` | any `keyboard` combination, e.g. `"ctrl+shift+t"` |
+| `watch_hotkey` | `"ctrl+shift+f11"` | choose an area to watch, or stop watching; empty = disabled |
 | `lens_hotkey` | `"ctrl+shift+l"` | toggle the Lens overlay; empty = disabled |
 | `retranslate_hotkey` | `"ctrl+shift+f8"` | capture the last region again; empty = disabled |
 | `clipboard_hotkey` | `"ctrl+shift+f9"` | translate the clipboard text; empty = disabled (not `ctrl+shift+v`, which many apps use for "paste as plain text") |
@@ -654,6 +660,10 @@ Design tokens (4 px spacing grid, radii 6 / 10 / 14, elevation, motion 90 / 160 
 
 ### 14.4 Lens, hover, selection
 The Lens maps OCR boxes to screen pixels at any DPI scale (error below one pixel, tested at 100-300 %), samples the background from the frame around each box, picks black or white text with at least 4.5:1 contrast, fits the font size by search and wraps CJK text without breaking before closing punctuation. It is click-through and excluded from captures where Windows supports it (`SetWindowDisplayAffinity`). Hover translate grabs only a 320x56 px strip around the cursor, after the cursor has settled, at most about three times a second, and only while its modifier key is held (off by default).
+
+**Watch mode** grabs one chosen area about four times per second. `core/watch.py` decides what follows: a picture without a visible change is not read, a changing one is read when it stands still
+(or after 0.75 s, for text over a film), and only text that differs from the text on the card is translated. Before and after every grab the windows at 15 points of the area and the foreground window are checked: any other
+application, an unknown window or a sensitive one pauses the watch. Only free engines are asked, at most 30 times per minute. The card never covers the area, so the full screen cannot be watched.
 
 ### 14.5 Study
 Cards come from your Glossary; the schedule (`due`, `interval`, `ease`, `reps`, `lapses`) is stored inside each entry, so it travels with backups, sync and JSON export. SM-2 as published: first two successes 1 and 6 days, then interval x ease; a lapse restarts without touching the ease. Review keys: `Space` reveals, `1`-`4` grade. Quiz distractors come from the same context first. Statistics (due, retention over 30 days, streak, forecast, per-context) are computed from the data and the review log (`study_log.json`, ids and grades only, no text).

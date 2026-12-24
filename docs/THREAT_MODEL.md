@@ -49,6 +49,7 @@ TMX / TBX, packs, backup zip) | the network (update check, engines, telemetry) |
 | Telemetry payload | I: text / paths / titles leak | allow-list sanitiser, schema contract, scrubbed tracebacks | `tests/test_telemetry.py`, `tests/test_schema_contract.py` |
 | Sensitive apps | I: password-manager screen sent online | sensitive guard: no history / memory / online engine | `tests/test_v31_core.py` (sensitive tests) |
 | Selected text | I/E: password field, elevated window | refused before anything is sent | `tests/test_v31_core.py` |
+| Watch mode | I: a private window opens over the watched area and is sent online | windows checked before and after every grab; pauses on another, unknown or sensitive window; free engines only | `tests/test_watch.py`, `tests/ui/test_qt_watch.py` (window lookup unverified on Windows) |
 | Backup zip | D: zip bomb | member / size / ratio caps, validate before write | `tests/test_restore_limits.py` |
 | Backup zip | T: path traversal | flat archives only | `tests/test_sync_backup.py` |
 | Import / packs | T/D: crafted files, formula injection | strict validation, size caps, CSV formula neutralisation, pack checksum | `tests/test_glossary_tools.py`, `tests/test_exporter.py`, `tests/test_v31_core.py` |
@@ -63,6 +64,7 @@ TMX / TBX, packs, backup zip) | the network (update check, engines, telemetry) |
 * Google default engine receives text of unresolved lines; it is unofficial and can change or stop (decision #34).
 * `history.json` and `tm.sqlite` are unencrypted local files.
 * The keyboard-hook fallback can trigger antivirus heuristics; unsigned binaries.
+* Watch mode samples 15 points of the area: a smaller window between them is not noticed. A private page inside the watched application itself is noticed only by its title.
 * Windows-only mitigations (capture exclusion, clipboard marking, UI Automation refusals) are not verified here.
 * CI runs `bandit` (medium severity and above, blocking), `pip-audit` and a CycloneDX SBOM (both informational: a finding does not fail the build).
   No manual penetration test or external security review has been done.

@@ -41,7 +41,7 @@ that the plain cache made; agreement with always-call output {{x2.templated_agre
 {{x2.templated_wrong_reuse_rate_vi}}. The engine is a deterministic fake with rules written by the author.
 
 ### 4.3 RQ3 OCR, RQ4 Watch gating
-Not evaluated in this release (see `results/status.json`).
+RQ3 was not evaluated. RQ4 was run on synthetic streams only, which checks the mechanism and is not evidence about real screens (`docs/research/QUESTIONS.md`, RQ4).
 
 ### 4.4 RQ5 user study
 {{study.n_participants}} participants; mean SUS {{study.sus_mean}}. *(add task-time and success statistics from `study_analysis.json`.)*

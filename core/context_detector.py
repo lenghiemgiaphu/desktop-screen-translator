@@ -258,6 +258,15 @@ def get_window_context(hwnd: int) -> AppContext:
 
 def get_window_at_cursor() -> int:
     """Handle of the top-level window under the mouse cursor (0 when unknown / not Windows)."""
+    return _window_at(None)
+
+
+def get_window_at_point(x: int, y: int) -> int:
+    """Handle of the top-level window at a screen point in PHYSICAL pixels (0 when unknown / not Windows)."""
+    return _window_at((x, y))
+
+
+def _window_at(position: Optional[Tuple[int, int]]) -> int:
     if sys.platform != "win32":
         return 0
     try:  # pragma: no cover - Windows only
@@ -269,8 +278,8 @@ def get_window_at_cursor() -> int:
         user32.WindowFromPoint.restype = wintypes.HWND
         user32.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
         user32.GetAncestor.restype = wintypes.HWND
-        point = wintypes.POINT()                             # physical pixels, unlike QCursor.pos()
-        if not user32.GetCursorPos(ctypes.byref(point)):
+        point = wintypes.POINT(*(position or (0, 0)))        # physical pixels, unlike QCursor.pos()
+        if position is None and not user32.GetCursorPos(ctypes.byref(point)):
             return 0
         hwnd = user32.WindowFromPoint(point)
         ga_root = 2

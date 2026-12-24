@@ -9,10 +9,11 @@ Layers: `core/` (Qt-free logic, unit-tested), `ui/` (PyQt5, thin), `main.py` (tr
 3. A `QRunnable` (`ui/workers.py`) runs OCR: `core/ocr/selector.py` (`AutoOcr`) -> Tesseract / Windows OCR / RapidOCR; `core/ocr_engine.py` preprocesses and rebuilds lines / paragraphs.
 4. `core/translator.py` (`HybridTranslator`): glossary stores (user Glossary -> packs -> Database; `Glossary.lookup`) -> translation memory (`core/tm.py`) -> LRU cache -> engine chain (`core/engines/chain.py`).
 5. `ui/overlay.py` shows cards; `+ Save` goes through `core/save_service.py`; Lens / hover use `core/lens_layout.py`.
+   Watch mode (`ui/watch.py`) repeats steps 2 to 4 for one area; `core/watch.py` decides when, so most grabs never reach OCR.
 6. Metadata-only telemetry (opt-in) through `core/pipeline_events.py` and `core/telemetry.py`.
 
 ## Threading model
-GUI thread: widgets only. Worker pool: capture post-processing, OCR, network, SQLite, file I/O. Timers: hover / backup / sync run light checks on the GUI thread and hand work to the pool.
+GUI thread: widgets only. Worker pool: capture post-processing, OCR, network, SQLite, file I/O. Timers: hover / watch / backup / sync run light checks on the GUI thread and hand work to the pool.
 Shutdown: `aboutToQuit` -> `AppController.shutdown`; Ctrl+C -> `core/shutdown.py`.
 
 ## Module map

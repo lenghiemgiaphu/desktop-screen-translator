@@ -576,6 +576,28 @@ VI.update({
 EN.update({"ov.note_placeholder": "Note (optional)…", "ov.tags_placeholder": "Tags, comma-separated…"})
 VI.update({"ov.note_placeholder": "Ghi chú (tùy chọn)…", "ov.tags_placeholder": "Thẻ, cách nhau bằng dấu phẩy…"})
 
+# --- watch mode --------------------------------------------------------------------------------------------
+EN.update({
+    "tray.watch": "Watch an Area (start / stop)", "watch.on": "Watching", "watch.stop": "Stop",
+    "watch.paused_window": "Paused: another window covers the area",
+    "watch.paused_sensitive": "Paused: a sensitive application is open",
+    "watch.no_room": "No room for the translation next to this area. Choose a smaller one.",
+    "watch.too_fast": "The text changes too often. Waiting a moment.",
+    "watch.lost": "Watching stopped: the area can no longer be captured.",
+    "watch.no_engine": "Watch mode uses only free engines, and none of them is on (Settings > Translation engines).",
+    "watch.failed": "Could not read this text. Trying again soon.",
+})
+VI.update({
+    "tray.watch": "Theo dõi một vùng (bật/tắt)", "watch.on": "Đang theo dõi", "watch.stop": "Dừng",
+    "watch.paused_window": "Tạm dừng: có cửa sổ khác che vùng này",
+    "watch.paused_sensitive": "Tạm dừng: đang mở ứng dụng nhạy cảm",
+    "watch.no_room": "Không còn chỗ hiện bản dịch cạnh vùng này. Hãy chọn vùng nhỏ hơn.",
+    "watch.too_fast": "Chữ thay đổi quá nhanh. Đang chờ một lát.",
+    "watch.lost": "Đã dừng theo dõi: không chụp được vùng này nữa.",
+    "watch.no_engine": "Chế độ theo dõi chỉ dùng engine miễn phí, và chưa có engine nào như vậy đang bật (Cài đặt > Engine dịch).",
+    "watch.failed": "Chưa đọc được đoạn chữ này. Sẽ thử lại sau ít giây.",
+})
+
 
 CATALOGS = {"en": EN, "vi": VI}
 _PLACEHOLDER = re.compile(r"\{(\w+)\}")

@@ -835,6 +835,7 @@ class SettingsDialog(QDialog):
             "clipboard_hotkey": normalize_hotkey(self.hotkey_edits["clipboard_hotkey"].combo()) or "",
             "lens_hotkey": normalize_hotkey(self.hotkey_edits["lens_hotkey"].combo()) or "",
             "selection_hotkey": normalize_hotkey(self.hotkey_edits["selection_hotkey"].combo()) or "",
+            "watch_hotkey": normalize_hotkey(self.hotkey_edits["watch_hotkey"].combo()) or "",
             "selection_uia_only": self.sel_uia_cb.isChecked(),
             "tm_persist": self.tm_combo.currentData(),
             "corrections_suggest": self.corr_cb.isChecked(),

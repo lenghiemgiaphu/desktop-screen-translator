@@ -10,7 +10,7 @@
     "quick_lines_per_stream": 300
   },
   "not_run_reasons": {
-    "x4_watch_gating": "Watch mode (Track P1) is not implemented in this release",
+    "x4_watch_gating": "not part of run_all: run python -m experiments.x4_watch (synthetic streams, needs Tesseract, several minutes)",
     "x5_windows_profile": "requires a real Windows machine; the owner runs scripts/measure_core.py and docs/MANUAL_QA.md",
     "x6_error_analysis": "partial: failure taxonomies of X1 and X2 are in their result files; no real-use error log exists"
   }

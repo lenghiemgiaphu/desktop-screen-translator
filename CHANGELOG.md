@@ -3,6 +3,11 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 ### Added
+- **Watch mode** (`Ctrl+Shift+F11` or the tray menu; `core/watch.py`, `ui/watch.py`): choose an area, and its translation appears next to it and is renewed when the text changes.
+  It pauses when another or a sensitive window appears, asks free engines only (at most 30 requests per minute) and writes nothing to the history. **Not yet tried on a real desktop.**
+  Text over a moving picture is mostly misread by Tesseract; still backgrounds work better.
+- **X4** (`experiments/x4_watch.py`, `results/x4_watch*`): the gates of watch mode on SYNTHETIC streams. They avoid 75-99 % of the OCR calls; the hypothesis holds there, and the
+  reservations are listed in `docs/research/QUESTIONS.md`, RQ4.
 - **X1 v4** (`experiments/x1_senses.py`, `results/x1_senses*`): the same comparison on about 100 terms with several meanings, detected in the languages other than the one scored.
   **No gain shown** for "same domain wins" (-1.4 and -2.2 points, both within the error). Lookup behaviour is unchanged. See `docs/research/QUESTIONS.md`, RQ1d.
 ### Tests and tooling

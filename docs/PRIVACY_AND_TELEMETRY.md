@@ -50,6 +50,10 @@ on the enabled engines in order; the glossary, the database and the cache are al
   for the session. They are never written to `config.json`, the log, telemetry or the diagnostics report; error
   messages and log lines pass through a redaction that removes every registered key and common key formats
   (tests grep for this).
+* **Watch mode** (only while you run it) reads one area again and again, so what is on the screen can change while it runs. Before and after each grab it
+  checks the windows at 15 points of the area and the foreground window. If another application, an unknown window or a sensitive application is found, it pauses
+  and drops the picture. Known gap: a window small enough to fit between the points is not noticed. Text goes only to the free engines that are
+  switched on and allowed by the application's profile, and is not written to the history. The translation memory works as for any other capture.
 * **Update check** (opt-in, off): one HTTPS GET to `api.github.com` for the latest release. Nothing is downloaded or installed.
 * **Sync folder** (opt-in): a copy of `glossary.json` is written to the folder you choose; what that folder's provider
   (OneDrive, Dropbox ...) does with it is outside this app.

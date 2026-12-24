@@ -13,9 +13,9 @@ import logging
 from dataclasses import replace
 from datetime import date, datetime
 from pathlib import Path
-from typing import Callable, Dict, Optional
+from typing import Dict, Optional
 
-from PyQt5.QtCore import QObject, QRect, QRunnable, QThreadPool, QTimer, QUrl, pyqtSignal
+from PyQt5.QtCore import QObject, QRect, QThreadPool, QTimer, QUrl
 from PyQt5.QtGui import QCursor, QDesktopServices
 from PyQt5.QtWidgets import QApplication, QMessageBox, QSystemTrayIcon
 
@@ -38,31 +38,14 @@ from core.ocr.tesseract import TesseractBackend
 from core.ocr.windows_ocr import WindowsOcrBackend
 from core.ocr_engine import OcrEngine
 from ui import styles
+from ui.jobs import FuncJob as _FuncJob
+from ui.jobs import JobSignals as _Signals
+from ui.watch import WatchController
 
 log = logging.getLogger(__name__)
 MAINTENANCE_MS = 30_000
 THEME_POLL_MS = 4_000
 HOVER_POLL_MS = 120
-
-
-class _Signals(QObject):
-    done = pyqtSignal(str, object)          # job name, result (or Exception)
-
-
-class _FuncJob(QRunnable):
-    def __init__(self, name: str, fn: Callable[[], object], signals: _Signals):
-        super().__init__()
-        self.name, self.fn, self.signals = name, fn, signals
-
-    def run(self) -> None:
-        try:
-            result = self.fn()
-        except Exception as exc:  # noqa: BLE001 - reported to the GUI thread
-            result = exc
-        try:
-            self.signals.done.emit(self.name, result)
-        except RuntimeError:
-            pass
 
 
 def build_ocr(config) -> AutoOcr:
@@ -98,6 +81,7 @@ class AppExtras(QObject):
         self.tm: Optional[TranslationMemory] = None
         self._tm_persist: Optional[bool] = None
         self._selection_busy = False
+        self.watch = WatchController(self)
         self.apply_memory()
         self.apply_packs()
         self.apply_language()
@@ -235,6 +219,15 @@ class AppExtras(QObject):
             ocr.configure(profile.get("ocr_engine") or self.config.get("ocr_engine"),
                           self.config.get("ocr_languages") or [])
         return profile
+
+    def ocr_for(self, context):
+        """An OCR service with the settings of this application's profile, separate from the one popups share: watch mode reads in
+        the background and must not change the engine of a popup that belongs to another application."""
+        ocr = self.ctl.services.ocr
+        if not isinstance(ocr, AutoOcr):
+            return ocr
+        return AutoOcr(ocr.backends, self.profile_for(context).get("ocr_engine") or self.config.get("ocr_engine"),
+                       self.config.get("ocr_languages") or [])
 
     def _valid_domains(self):
         return set(context_detector.BUILTIN_DOMAIN_NAMES) | set(context_detector.CUSTOM_DOMAINS)
@@ -555,6 +548,7 @@ class AppExtras(QObject):
         self._theme_timer.stop()
         self._maintenance.stop()
         self._hover_timer.stop()
+        self.watch.stop()
         if self.tm is not None:
             self.tm.close()
         try:

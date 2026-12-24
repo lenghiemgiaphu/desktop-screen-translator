@@ -1,0 +1,12 @@
+# SYNTHETIC STREAMS - mechanism check, not evidence about real screens - NOT FOR REPORTING
+kind,policy,n_streams,captions,saved,saved_ci95_lo,saved_ci95_hi,recall_diff,recall_diff_ci95_lo,recall_diff_ci95_hi,read_correctly_naive,read_correctly,texts_sent_naive,texts_sent,median_delay_s
+idle,frame_only,12,12,0.5,0.5,0.5,0.0,0.0,0.0,1.0,1.0,2.0,2.0,0.0
+idle,gate,12,12,0.9917,0.9917,0.9917,0.0,0.0,0.0,1.0,1.0,2.0,1.0,0.0
+plain,frame_only,12,212,0.433,0.4257,0.441,0.0,0.0,0.0,0.8919,0.8919,25.8333,25.8333,0.0
+plain,gate,12,212,0.8125,0.8042,0.8229,0.0,0.0,0.0,0.8919,0.8919,25.8333,15.0833,0.25
+typed,frame_only,12,165,0.6639,0.6392,0.6813,0.0,0.0,0.0,0.9095,0.9095,61.5833,61.5833,0.0
+typed,gate,12,165,0.8632,0.8549,0.8694,0.0,0.0,0.0,0.9095,0.9095,61.5833,21.25,0.25
+fade,frame_only,12,163,0.6774,0.6649,0.6896,0.0,0.0,0.0,0.925,0.925,10.1667,10.1667,0.0
+fade,gate,12,163,0.8913,0.8875,0.8951,-0.0064,-0.0192,0.0,0.925,0.9186,10.1667,10.1667,0.25
+video,frame_only,12,208,0.0,0.0,0.0,0.0,0.0,0.0,0.085,0.085,239.6667,239.6667,0.0
+video,gate,12,208,0.75,0.75,0.75,-0.0049,-0.0147,0.0,0.085,0.0185,239.6667,60.0,0.25

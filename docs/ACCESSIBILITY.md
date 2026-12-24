@@ -13,8 +13,8 @@ Reproduce every number below: `python scripts/audit_accessibility.py` (static, n
   `midnight_glass`, `sepia_paper`), 0 failures against WCAG 2.x AA (4.5:1 for text, 3:1 for non-text); the lowest text ratio is 4.52.
   This is arithmetic on the colour tokens in `ui/styles.py` (also asserted by `tests/test_ui_themes.py`), not a measurement of what
   is drawn on a real screen (anti-aliasing, DWM transparency in `midnight_glass`, user colour profiles are not covered).
-* **Accessible names (`setAccessibleName` / `setAccessibleDescription`):** 122 controls (buttons, inputs, tables ...) are assigned to `self.<attr>`
-  in 30 `ui/` files and 17 of them get an accessible name. 0 icon-only buttons without a name were found; the scan sees only
+* **Accessible names (`setAccessibleName` / `setAccessibleDescription`):** 123 controls (buttons, inputs, tables ...) are assigned to `self.<attr>`
+  in 32 `ui/` files and 17 of them get an accessible name. 0 icon-only buttons without a name were found; the scan sees only
   attributes, not controls created in loops or kept in local variables, so these counts are a floor.
 * **Inputs without an accessible name:** 37 line edits, combo boxes, spin boxes and text edits assigned to `self.<attr>` have no
   `setAccessibleName`. Some are covered by a visible label through `setBuddy` / `QFormLayout.addRow` (the audit does not follow that

@@ -655,6 +655,10 @@ QLabel#Banner { background-color: $banner_bg; color: $banner_text; border: 1px s
 QLabel#Toast { background-color: $toast_bg; color: $toast_text; border-radius: ${r_control}px; padding: 6px 12px;
                font-family: $font_ui; font-size: ${fs_caption}pt; font-weight: 600; }
 QLabel#Toast[kind="error"] { background-color: $banner_bg; color: $banner_text; border: 1px solid $banner_border; }
+QFrame#WatchCard { background-color: $popup_bg; border: 1px solid $popup_border; }
+QLabel#WatchText { background-color: transparent; color: $popup_text; font-family: $font_ui; }
+QLabel#WatchState { background-color: transparent; color: $text_meta; font-family: $font_ui; font-size: ${fs_caption}pt; }
+QPushButton#WatchStop { font-size: ${fs_caption}pt; padding: 2px 10px; }
 QLabel#TermHighlight { background-color: $highlight_bg; color: $highlight_text; border-radius: 3px; }
 QFrame#PaletteBox { background-color: $popup_bg; border: 1px solid $popup_border; border-radius: ${r_card}px; }
 QLineEdit#PaletteInput { background-color: transparent; color: $popup_text; border: none; border-bottom: 1px solid $divider;

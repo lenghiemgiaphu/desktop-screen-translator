@@ -119,6 +119,7 @@ def build_app():
         clipboard_requested = pyqtSignal()
         lens_requested = pyqtSignal()
         selection_requested = pyqtSignal()
+        watch_requested = pyqtSignal()
         error_notice = pyqtSignal()          # an uncaught exception happened (any thread): tell the user once
 
         def __init__(self, app: QApplication):
@@ -168,6 +169,7 @@ def build_app():
             self.hotkey_failed = set()
             self.last_capture_rect = None
             self.last_capture_context = None
+            self._watch_pending = False           # the next captured area is to be watched, not translated once
             self._in_place_target = None          # overlay that "Select a new area..." must update in place
             self._error_notified = False
             self.glossary_window = None           # one Glossary Manager, one Database Manager (single instance)
@@ -188,6 +190,7 @@ def build_app():
             for key, slot in (("history", self.open_history), ("glossary", self.open_glossary_manager),
                               ("selection", self.extras.translate_selection), ("packs", self.open_packs),
                               ("study", self.extras.open_study), ("lens", self.extras.toggle_lens),
+                              ("watch", self.toggle_watch),
                               ("export", self.export_glossary), ("database", self.open_database_manager),
                               ("open_db", self.open_database_file), ("settings", self.open_settings),
                               ("whatsnew", self.extras.whats_new), ("update", lambda: self.extras.startup_update_check(True)),
@@ -197,7 +200,7 @@ def build_app():
                 self.tray_actions[key] = action
             self._retitle_tray()
             ta = self.tray_actions
-            for act in (self.act_capture, self.act_retranslate, self.act_clipboard, ta["selection"], ta["lens"],
+            for act in (self.act_capture, self.act_retranslate, self.act_clipboard, ta["selection"], ta["watch"], ta["lens"],
                         ta["history"], ta["glossary"], ta["packs"], ta["study"], ta["export"], ta["database"],
                         ta["open_db"], ta["settings"]):
                 self.menu.addAction(act)
@@ -215,6 +218,7 @@ def build_app():
             self.clipboard_requested.connect(self.do_translate_clipboard)
             self.lens_requested.connect(self.extras.toggle_lens)
             self.selection_requested.connect(self.extras.translate_selection)
+            self.watch_requested.connect(self.toggle_watch)
             self.hotkey_failed = set()
             self.register_hotkey()
             self.app.aboutToQuit.connect(self.shutdown)
@@ -228,7 +232,8 @@ def build_app():
         def _retitle_tray(self) -> None:
             for key, text in (("selection", tr("tray.selection")), ("packs", tr("tray.packs")),
                               ("history", tr("tray.history")), ("glossary", tr("tray.glossary")),
-                              ("study", tr("tray.study")), ("lens", tr("tray.lens")), ("export", tr("tray.export")),
+                              ("study", tr("tray.study")), ("lens", tr("tray.lens")),
+                              ("watch", tr("tray.watch")), ("export", tr("tray.export")),
                               ("database", tr("tray.database")), ("open_db", tr("tray.open_db")),
                               ("settings", tr("tray.settings")), ("whatsnew", tr("tray.whatsnew")),
                               ("update", tr("tray.update")), ("exit", tr("tray.exit"))):
@@ -349,7 +354,8 @@ def build_app():
                      lambda: self.clipboard_requested.emit()),
                     ("lens_hotkey", self.tray_actions["lens"], tr("tray.lens"), lambda: self.lens_requested.emit()),
                     ("selection_hotkey", self.tray_actions["selection"], tr("tray.selection"),
-                     lambda: self.selection_requested.emit()))
+                     lambda: self.selection_requested.emit()),
+                    ("watch_hotkey", self.tray_actions["watch"], tr("tray.watch"), lambda: self.watch_requested.emit()))
 
         def register_hotkey_labels(self) -> None:
             for key, action, label, _cb in self._hotkey_actions():
@@ -357,7 +363,8 @@ def build_app():
                 if key in self.hotkey_failed:
                     action.setText(tr("tray.failed", label=label))
                 elif not combo:
-                    action.setText(tr("tray.disabled", label=label) if key not in ("lens_hotkey", "selection_hotkey") else label)
+                    action.setText(tr("tray.disabled", label=label) if key not in ("lens_hotkey", "selection_hotkey", "watch_hotkey")
+                                   else label)
                 else:
                     action.setText(f"{label} ({combo.upper()})")
 
@@ -418,7 +425,16 @@ def build_app():
             # ``in_place`` is the overlay whose "Select a new area..." started this capture; every
             # other caller (hotkey, tray: Qt passes a bool here) leaves it unset.
             self._in_place_target = in_place if isinstance(in_place, MultiLineOverlay) else None
+            self._watch_pending = False
             self.snipper.start(self.extras.detect_context())
+
+        def toggle_watch(self) -> None:
+            """Tray item and hotkey: stop the running watch, or let the user choose the area to watch."""
+            if self.extras.watch.active:
+                self.extras.watch.stop()
+                return
+            self.request_snip()
+            self._watch_pending = True           # after request_snip, which clears the choice of a cancelled selection
 
         def _pinned_overlay(self):
             """The open overlay when the user pinned it, else ``None``."""
@@ -434,6 +450,12 @@ def build_app():
             overlay.bring_to_front()
 
         def on_captured(self, image, rect, context) -> None:
+            if self._watch_pending:
+                self._watch_pending = False
+                if self.overlay is not None and self._pinned_overlay() is None:
+                    self.overlay.close()
+                self.extras.watch.start(rect)    # it finds out itself which application the area belongs to
+                return
             self.last_capture_rect = rect
             self.last_capture_context = context
             target, self._in_place_target = self._in_place_target, None

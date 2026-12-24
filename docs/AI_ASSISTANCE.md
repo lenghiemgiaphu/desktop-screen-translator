@@ -28,6 +28,8 @@ Transparency matters for admissions: readers want to know what *you* can explain
   and the summary, and ran it. The criteria were written before the run on the same day, but both were committed together.
 * X3 design change of 2026-12-24 (RQ3, sixth entry in the Amendments): the assistant found the weak points, proposed the changes and wrote the code and tests;
   the owner approved the direction with these changes. No screenshot existed.
+* Watch mode and X4 (2026-12-24, RQ4): the owner asked for the next upgrade without the OCR measurement; the assistant chose watch mode and wrote the design, code, tests,
+  hypothesis, synthetic streams and summary, and ran them on Linux. It has never run on a real desktop.
 * The owner's contribution that is *visible* in the repository: a Windows machine on which the offscreen Qt tests were run
   (`CHANGES_v2.md`, "v3.0.1 - first run of the offscreen Qt tests on a real Windows machine (12 failures fixed)"), and an `app.log`
   from real use that revealed the Ctrl+C / native-filter problem fixed here.
