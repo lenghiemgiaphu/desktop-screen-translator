@@ -13,8 +13,8 @@ Reproduce every number below: `python scripts/audit_accessibility.py` (static, n
   `midnight_glass`, `sepia_paper`), 0 failures against WCAG 2.x AA (4.5:1 for text, 3:1 for non-text); the lowest text ratio is 4.52.
   This is arithmetic on the colour tokens in `ui/styles.py` (also asserted by `tests/test_ui_themes.py`), not a measurement of what
   is drawn on a real screen (anti-aliasing, DWM transparency in `midnight_glass`, user colour profiles are not covered).
-* **Accessible names (`setAccessibleName` / `setAccessibleDescription`):** 123 controls (buttons, inputs, tables ...) are assigned to `self.<attr>`
-  in 32 `ui/` files and 17 of them get an accessible name. 0 icon-only buttons without a name were found; the scan sees only
+* **Accessible names (`setAccessibleName` / `setAccessibleDescription`):** 125 controls (buttons, inputs, tables ...) are assigned to `self.<attr>`
+  in 33 `ui/` files and 19 of them get an accessible name. 0 icon-only buttons without a name were found; the scan sees only
   attributes, not controls created in loops or kept in local variables, so these counts are a floor.
 * **Inputs without an accessible name:** 37 line edits, combo boxes, spin boxes and text edits assigned to `self.<attr>` have no
   `setAccessibleName`. Some are covered by a visible label through `setBuddy` / `QFormLayout.addRow` (the audit does not follow that
@@ -33,7 +33,7 @@ Reproduce every number below: `python scripts/audit_accessibility.py` (static, n
 ## Not tested (and therefore unknown)
 1. Narrator / NVDA / JAWS: whether names, roles, states and the popup's appearance are announced, and in a sensible order.
 2. A full keyboard-only path: open the capture overlay, choose a region, reach the result, copy, save to the glossary, close, without the mouse.
-   (The global capture hotkey and region selection with a mouse are inherently pointer-based: an alternative is not implemented.)
+   (The global capture hotkey and region selection with a mouse are inherently pointer-based: an alternative is not implemented. The cards of watch mode and of the on-screen guide never take the focus, so their buttons need a pointer.)
 3. Windows High Contrast themes and forced colours (known not handled, see above).
 4. Display scaling at 125 / 150 / 200 % and per-monitor DPI on a real desktop (the popup layout is tested offscreen at its minimum width only).
 5. Focus visibility on every control and focus return when a dialog closes.

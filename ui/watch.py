@@ -10,7 +10,7 @@ from __future__ import annotations
 import logging
 import sys
 import time
-from typing import List, Optional, Sequence, Tuple
+from typing import Callable, List, Optional, Sequence, Tuple
 
 from PyQt5.QtCore import QObject, QRect, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QGuiApplication
@@ -40,6 +40,15 @@ def physical_point(point: Tuple[int, int], origin: Tuple[int, int], dpr: float) 
     """Qt's logical screen coordinates -> physical pixels. Qt keeps the origin of every screen in physical pixels and
     scales only the distance from it."""
     return origin[0] + round((point[0] - origin[0]) * dpr), origin[1] + round((point[1] - origin[1]) * dpr)
+
+
+def windows_in(area: QRect, detect: Callable[[int], AppContext]) -> List[AppContext]:
+    """Contexts of the windows at the sample points of ``area`` (``AppContext()`` where no window could be identified)."""
+    screen = QGuiApplication.screenAt(area.center()) or QGuiApplication.primaryScreen()
+    origin, dpr = screen.geometry().topLeft(), screen.devicePixelRatio()
+    handles = {context_detector.get_window_at_point(*physical_point(p, (origin.x(), origin.y()), dpr))
+               for p in rules.sample_points(_tuple(area))}
+    return [detect(h) if h else AppContext() for h in handles]
 
 
 class WatchCard(QFrame):
@@ -159,11 +168,7 @@ class WatchController(QObject):
     # ------------------------------------------------------------------------------------ what is on the screen
     def _windows(self) -> Tuple[List[AppContext], AppContext]:
         """Contexts of the windows at the sample points of the area, and of the foreground window."""
-        screen = QGuiApplication.screenAt(self.area.center()) or QGuiApplication.primaryScreen()
-        origin, dpr = screen.geometry().topLeft(), screen.devicePixelRatio()
-        handles = {context_detector.get_window_at_point(*physical_point(p, (origin.x(), origin.y()), dpr))
-                   for p in rules.sample_points(_tuple(self.area))}
-        return [self.extras.detect_context(h) if h else AppContext() for h in handles], self.extras.detect_context()
+        return windows_in(self.area, self.extras.detect_context), self.extras.detect_context()
 
     def _status(self) -> str:
         """May the area be grabbed now? The first window found in it decides which application is watched."""

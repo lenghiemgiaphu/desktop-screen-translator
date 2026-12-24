@@ -1,0 +1,126 @@
+"""On-screen guide on an offscreen desktop: the real controller, frames and card, with an invented screen."""
+from types import SimpleNamespace
+
+import pytest
+from PIL import Image
+from PyQt5.QtCore import QRect, Qt
+
+from core.context_detector import AppContext
+from core.i18n import tr
+from core.ocr_engine import OcrBlock, OcrLine, OcrResult, OcrWord
+from ui import guide as ui_guide
+
+AREA = QRect(100, 100, 400, 200)
+
+
+@pytest.fixture
+def desk(qtbot, services, config, monkeypatch):
+    desk = SimpleNamespace(seen=["VI:Layer", "Other"], windows=[AppContext("paint.exe", "Paint")], grabs=0, jobs=None, chosen=[])
+
+    def recognize(_image):
+        lines = [OcrLine([OcrWord(text, 10, 40 * i, 60, 12, 95.0)]) for i, text in enumerate(desk.seen)]
+        return OcrResult(blocks=[OcrBlock(line.text, [line], "item") for line in lines])
+
+    def grab(_rect):
+        desk.grabs += 1
+        assert not desk.guide.card.isVisible() and not desk.guide.frames.isVisible()     # it must never read itself
+        return Image.new("RGB", (400, 200), "white")
+    ocr = desk.ocr = SimpleNamespace(recognize=recognize, lang="eng+vie")
+    extras = SimpleNamespace(
+        config=config, pool=SimpleNamespace(start=lambda job: job.run() if desk.jobs is None else desk.jobs.append(job)),
+        ctl=SimpleNamespace(services=services, choose_area=desk.chosen.append), detect_context=lambda _h=0: desk.windows[0],
+        ocr_for=lambda _c: ocr, profile_for=lambda _c: {})
+    monkeypatch.setattr("ui.snipper.capture_rect", grab)
+    monkeypatch.setattr("ui.snipper.qimage_to_pil", lambda image: image)
+    monkeypatch.setattr(ui_guide, "windows_in", lambda _area, _detect: desk.windows)
+    desk.guide = ui_guide.GuideController(extras)
+
+    def look():
+        desk.guide._timer.stop()                                          # the test is the timer
+        desk.guide._grab()
+
+    def begin(text):
+        desk.guide.ask()
+        desk.guide.dialog.text.setPlainText(text)
+        desk.guide.dialog.submit()
+        if desk.chosen:
+            desk.chosen.pop().start(AREA)
+    desk.look, desk.begin = look, begin
+    yield desk
+    desk.guide.stop()
+    desk.guide._close_dialog()
+
+
+def state(desk):
+    return desk.guide.card.state.text()
+
+
+def test_the_translated_control_is_framed(desk, backend):
+    desk.begin("Click Layer")
+    desk.look()
+    assert state(desk) == tr("guide.found", seen="VI:Layer")
+    assert desk.guide.frames.isVisible() and desk.guide.card.isVisible()
+    box = desk.guide.frames.boxes[0]
+    assert (box.x(), box.y()) == (110, 100)
+    assert not desk.guide.card.geometry().intersects(box)
+    assert [c[0] for c in backend.calls] == ["Layer"]                     # nothing read from the screen was sent
+
+
+def test_missing_then_found_after_the_menu_was_opened(desk, qtbot):
+    desk.begin("Click Merge")
+    desk.look()
+    assert "Merge" in state(desk) and not desk.guide.frames.isVisible()
+    desk.seen = ["VI:Merge"]
+    qtbot.mouseClick(desk.guide.card.again, Qt.LeftButton)
+    desk.look()
+    assert state(desk) == tr("guide.found", seen="VI:Merge")
+
+
+def test_a_missing_language_pack_is_named(desk):
+    desk.ocr.lang = "eng"
+    desk.begin("Click Merge")
+    desk.look()
+    assert "vie" in state(desk).split("(")[-1]
+
+
+def test_two_places_are_shown_as_a_question(desk):
+    desk.seen = ["VI:Layer", "VI:Layer"]
+    desk.begin("Click Layer")
+    desk.look()
+    assert len(desk.guide.frames.boxes) == 2
+    assert state(desk).startswith("2 ")
+    desk.guide.frames.grab()                                              # paints the numbers
+
+
+def test_steps_and_an_old_answer(desk, qtbot):
+    desk.jobs = []
+    desk.begin("Click Layer\nWait until it is done.")
+    desk.look()
+    qtbot.mouseClick(desk.guide.card.next, Qt.LeftButton)
+    desk.jobs.pop().run()                                                 # the answer for step 1 arrives during step 2
+    assert state(desk) == tr("guide.no_label") and not desk.guide.frames.isVisible()
+    assert not desk.guide.card.next.isEnabled() and not desk.guide.card.again.isEnabled()
+
+
+def test_a_sensitive_window_is_not_read(desk, backend):
+    desk.windows = [AppContext("paint.exe", "Paint"), AppContext("vault.exe", "Vault", sensitive=True)]
+    desk.guide.extras.detect_context = lambda _h=0: desk.windows[1]
+    desk.begin("Click Layer")
+    desk.look()
+    assert (state(desk), desk.grabs, backend.calls) == (tr("guide.sensitive"), 0, [])
+
+
+def test_no_steps_no_area(desk):
+    desk.begin("  ")
+    assert desk.guide.dialog.problem.text() == tr("guide.no_steps")
+    assert not desk.guide.active
+
+
+def test_a_failure_is_reported_without_the_screen_text(desk, caplog):
+    def broken(_image):
+        raise RuntimeError("secret text")
+    desk.ocr.recognize = broken
+    desk.begin("Click Layer")
+    desk.look()
+    assert state(desk) == tr("guide.failed")
+    assert "secret" not in caplog.text

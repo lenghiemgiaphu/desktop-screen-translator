@@ -169,7 +169,7 @@ def build_app():
             self.hotkey_failed = set()
             self.last_capture_rect = None
             self.last_capture_context = None
-            self._watch_pending = False           # the next captured area is to be watched, not translated once
+            self._area_for = None                 # controller (watch mode, guide) that gets the next chosen area
             self._in_place_target = None          # overlay that "Select a new area..." must update in place
             self._error_notified = False
             self.glossary_window = None           # one Glossary Manager, one Database Manager (single instance)
@@ -190,7 +190,7 @@ def build_app():
             for key, slot in (("history", self.open_history), ("glossary", self.open_glossary_manager),
                               ("selection", self.extras.translate_selection), ("packs", self.open_packs),
                               ("study", self.extras.open_study), ("lens", self.extras.toggle_lens),
-                              ("watch", self.toggle_watch),
+                              ("watch", self.toggle_watch), ("guide", self.toggle_guide),
                               ("export", self.export_glossary), ("database", self.open_database_manager),
                               ("open_db", self.open_database_file), ("settings", self.open_settings),
                               ("whatsnew", self.extras.whats_new), ("update", lambda: self.extras.startup_update_check(True)),
@@ -200,7 +200,7 @@ def build_app():
                 self.tray_actions[key] = action
             self._retitle_tray()
             ta = self.tray_actions
-            for act in (self.act_capture, self.act_retranslate, self.act_clipboard, ta["selection"], ta["watch"], ta["lens"],
+            for act in (self.act_capture, self.act_retranslate, self.act_clipboard, ta["selection"], ta["watch"], ta["guide"], ta["lens"],
                         ta["history"], ta["glossary"], ta["packs"], ta["study"], ta["export"], ta["database"],
                         ta["open_db"], ta["settings"]):
                 self.menu.addAction(act)
@@ -233,7 +233,7 @@ def build_app():
             for key, text in (("selection", tr("tray.selection")), ("packs", tr("tray.packs")),
                               ("history", tr("tray.history")), ("glossary", tr("tray.glossary")),
                               ("study", tr("tray.study")), ("lens", tr("tray.lens")),
-                              ("watch", tr("tray.watch")), ("export", tr("tray.export")),
+                              ("watch", tr("tray.watch")), ("guide", tr("tray.guide")), ("export", tr("tray.export")),
                               ("database", tr("tray.database")), ("open_db", tr("tray.open_db")),
                               ("settings", tr("tray.settings")), ("whatsnew", tr("tray.whatsnew")),
                               ("update", tr("tray.update")), ("exit", tr("tray.exit"))):
@@ -425,7 +425,7 @@ def build_app():
             # ``in_place`` is the overlay whose "Select a new area..." started this capture; every
             # other caller (hotkey, tray: Qt passes a bool here) leaves it unset.
             self._in_place_target = in_place if isinstance(in_place, MultiLineOverlay) else None
-            self._watch_pending = False
+            self._area_for = None
             self.snipper.start(self.extras.detect_context())
 
         def toggle_watch(self) -> None:
@@ -433,8 +433,19 @@ def build_app():
             if self.extras.watch.active:
                 self.extras.watch.stop()
                 return
+            self.choose_area(self.extras.watch)
+
+        def choose_area(self, controller) -> None:
+            """Let the user choose an area on the screen and start ``controller`` with it."""
             self.request_snip()
-            self._watch_pending = True           # after request_snip, which clears the choice of a cancelled selection
+            self._area_for = controller          # after request_snip, which clears the choice of a cancelled selection
+
+        def toggle_guide(self) -> None:
+            """Tray item: stop the running guide, or ask for the instructions to follow."""
+            if self.extras.guide.active:
+                self.extras.guide.stop()
+            else:
+                self.extras.guide.ask()
 
         def _pinned_overlay(self):
             """The open overlay when the user pinned it, else ``None``."""
@@ -450,11 +461,11 @@ def build_app():
             overlay.bring_to_front()
 
         def on_captured(self, image, rect, context) -> None:
-            if self._watch_pending:
-                self._watch_pending = False
+            if self._area_for is not None:
+                controller, self._area_for = self._area_for, None
                 if self.overlay is not None and self._pinned_overlay() is None:
                     self.overlay.close()
-                self.extras.watch.start(rect)    # it finds out itself which application the area belongs to
+                controller.start(rect)           # it finds out itself which application the area belongs to
                 return
             self.last_capture_rect = rect
             self.last_capture_context = context

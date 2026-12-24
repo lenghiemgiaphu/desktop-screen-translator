@@ -23,6 +23,10 @@ LANG_MAP: Dict[str, Dict[str, str]] = {
 # Tesseract language packs the app tries to load when they are installed
 PREFERRED_OCR_LANGS = ["eng", "vie", "chi_sim", "chi_tra", "jpn", "kor",
                        "fra", "deu", "rus", "spa", "tha"]
+# Display name -> the Tesseract pack that reads it
+OCR_PACKS: Dict[str, str] = {
+    "English": "eng", "Vietnamese": "vie", "Chinese (Simplified)": "chi_sim", "Chinese (Traditional)": "chi_tra", "Japanese": "jpn",
+    "Korean": "kor", "French": "fra", "German": "deu", "Spanish": "spa", "Russian": "rus", "Thai": "tha"}
 
 
 def lang_codes(name: str) -> Dict[str, str]:

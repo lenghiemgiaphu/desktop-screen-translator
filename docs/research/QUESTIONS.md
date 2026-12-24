@@ -287,6 +287,34 @@ Watch mode re-translates a chosen screen area whenever its text changes (`core/w
 * **Refuted if** the paired CI of the time difference includes 0 and the success-rate difference is <= 0.
 * **Status.** `NOT RUN`: the owner runs the study (pilot n >= 3, then n >= 12). No participant data exist in the repo.
 
+## RQ6 - Can a small local model find the control that an English instruction names on a screen in another language?
+
+Written on 2026-12-24, before any model was chosen by its result, before the experiment (X5) was coded, and before any pair was built from the files. **Status: NOT RUN.**
+The guide in the app (`core/guide.py`) uses the text baseline `translate` described here. Its limits (80, 25, 5) were set by hand and are **not calibrated**.
+
+* **Setting.** A person follows an English tutorial ("click *Merge Down*") while the program is shown in Vietnamese or Chinese. The rule may only choose one of the labels on the screen, or answer
+  "not here". It never outputs coordinates.
+* **Data.** The pinned PO files of `data/uict_natural/sources.json` and `sources_heldout.json`: `msgid` is the English label, `msgstr` a human translation. A **screen** is synthetic: 30 different short
+  labels that are neighbours in the file of one program and language, one of which is the target. An **absent** screen is the same screen with the target replaced by the next label. Half of all screens are absent.
+* **Split by program**, fixed by the order of the SHA-256 of the names among programs with both languages. Test: evince, gitg, inkscape, audacity. Calibration: vlc, blender, gnome-control-center. Training: the others.
+  A model is trained on the training programs only, in all languages. Terms that also occur in a training program are `seen`; the headline uses `unseen` terms.
+* **Arms.** `lexical` (string similarity with the English label), `memory` (the translation most training programs use, then string similarity), `translate` (machine translation, then string similarity: the
+  method of the app), `embed` (a multilingual sentence encoder as published), `tuned` (the same encoder trained on the pairs, other labels of the same program as negatives).
+* **Hypothesis H6a (finding).** On present screens with unseen terms, `tuned` picks the right label more often than **the better of** `translate` and `embed`.
+  *Refuted* for a language (vi, zh-CN) if the Holm-adjusted p >= 0.05, **or** the 95 % CI includes 0, **or** the gain is < 5 points. Unit: the English term; bootstrap over terms, sign-flip permutation test,
+  Holm over the two languages. The program-level interval is reported next to it; if it includes 0, nothing is claimed for other programs.
+* **Hypothesis H6b (refusing).** The refusal limit is the lowest score for which the one-sided 95 % Clopper-Pearson bound of the share of wrong answers among given answers is at most 5 % on the calibration programs.
+  *Supported* only if, on the test programs with both kinds of screens, that share is at most 5 % **and** at least 60 % of the present screens get the right answer. If no limit reaches 5 %, H6b is refuted.
+* **Secondary, fixed in advance:** `seen` terms; each arm with the same refusal procedure (answers given at 5 % wrong); 60 labels instead of 30; time per screen on a CPU.
+* **Threats.**
+  1. The screens are lists of strings. Icons without text, OCR errors, position and steps that depend on each other are not tested. A result here is not evidence that the guide works on a desktop.
+  2. Public encoders and translation services may have been trained on these same open-source translations. This can flatter `translate`, `embed` and `tuned`; the split protects only against our own training.
+  3. The limit is calibrated on other programs than the tested ones, so the usual guarantee (calibration and test data drawn alike) does not hold strictly; H6b tests whether it holds in practice.
+  4. The files were used in RQ1b to RQ1d. Those runs compared answers between programs and did not measure this task, but the data are not new.
+  5. Several GNOME programs share translators, so test and training programs are not fully independent.
+* **Related work.** UGIF (arXiv:2211.07615) follows English how-to steps on phone interfaces in other languages; MPR-GUI (arXiv:2512.00756) measures the gap between languages in screen understanding;
+  SafeGround (arXiv:2602.02419) calibrates refusals of models that point at controls. No claim of being first is made.
+
 ## Amendments
 
 | Date | Change | Reason |
@@ -301,6 +329,7 @@ Watch mode re-translates a chosen screen area whenever its text changes (`core/w
 | 2026-12-24, sixth entry (before any screenshot was captured) | RQ3 / H3 and the X3 protocol: test share 30 % to 50 %; 24 images in each of dark mode and small font (108 in total as before); CER is primary and both categories must pass, WER is secondary; the CI resamples applications instead of images; at most 3 images per application in a primary category; "small font" means capital letters at most 9 px high in the PNG; "not shown" is separated from "refuted". | With 12 images per category and 30 % test, a category had 3.6 test images on average. The old rule did not say which CI decides, treated screenshots of one application as independent, and did not say what the 11 px referred to. No screenshot or X3 result existed. |
 | 2026-12-24, seventh entry (before X4 was coded or run) | RQ4 / H4: hypothesis, streams, measures, seeds and verdict written down. | Watch mode is now being built, so RQ4 becomes testable. The earlier text named the gates and "recall" but gave no thresholds. |
 | 2026-12-24, eighth entry (after the X4 development seeds, before any test seed was run) | RQ4: the longest wait of the gate is 0.75 s instead of 1 s. | On the development streams a moving picture was read every 1.25 s, so captions of 1 s were missed (`video`: -2.1 points of recall). Now it is read once per second, which is also the shortest caption the streams contain. |
+| 2026-12-24, ninth entry (before X5 was coded or any pair was built) | RQ6 / H6a / H6b added: finding the control named in an English instruction on a screen in another language, and refusing when it is not there. | The owner chose on-screen guidance as the next direction. |
 
 ## Reproduction
 

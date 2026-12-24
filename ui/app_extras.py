@@ -40,6 +40,7 @@ from core.ocr_engine import OcrEngine
 from ui import styles
 from ui.jobs import FuncJob as _FuncJob
 from ui.jobs import JobSignals as _Signals
+from ui.guide import GuideController
 from ui.watch import WatchController
 
 log = logging.getLogger(__name__)
@@ -82,6 +83,7 @@ class AppExtras(QObject):
         self._tm_persist: Optional[bool] = None
         self._selection_busy = False
         self.watch = WatchController(self)
+        self.guide = GuideController(self)
         self.apply_memory()
         self.apply_packs()
         self.apply_language()
@@ -549,6 +551,7 @@ class AppExtras(QObject):
         self._maintenance.stop()
         self._hover_timer.stop()
         self.watch.stop()
+        self.guide.stop()
         if self.tm is not None:
             self.tm.close()
         try:

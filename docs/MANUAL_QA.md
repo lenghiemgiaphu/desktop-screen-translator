@@ -180,6 +180,15 @@ v3.0 was written in a sandbox without a Windows desktop and without PyQt5. Run `
 - [ ] Pull the network cable: an error in the card, no crash; plug it in: the text is translated within about 30 s.
 - [ ] *Stop*, the hotkey and the tray item each end the watch. Select the whole screen: a message says there is no room.
 
+### On-screen guide (new, never run on a real desktop)
+- [ ] Tray > *Guide Me on the Screen*. Paste `Click File > Save As` and `Click Edit`, choose the language in which Notepad or another program is shown, select its window: *File* is framed.
+- [ ] Open the menu, then press *Look again* or *Next*. **Does the menu stay open when the card is clicked?** Many menus close; write down which programs do that.
+- [ ] Untick the OCR pack of the program's language in Settings: a label that is not found names the missing pack.
+- [ ] A label that is not on the screen: the card says so and nothing is framed. The same label twice: numbered frames.
+- [ ] The frame sits on the control at 100 / 125 / 150 % and on a second monitor; clicks go through it; the card does not cover it and never takes the keyboard focus.
+- [ ] **Privacy:** put the password manager over the area and press *Look again*: nothing is read.
+- [ ] Disconnect the network: a label that is not in the glossary shows an error, no crash. *Stop* and the tray item end the guide.
+
 ### Engines (each needs its own account / pack; test what you use)
 - [ ] Default: only Google on; badge says Google. Enable MyMemory below it, unplug the network: error cards show a specific message and Retry works.
 - [ ] Settings -> Translation engines: drag to reorder; *Test connection* for DeepL / Azure / LibreTranslate / AI shows OK or a clear failure; the key box is empty after reopening ("stored in Credential Manager" placeholder); `cmdkey /list` shows the entry; **grep `%APPDATA%\ContextualUITranslator` for the key: nothing.**

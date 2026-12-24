@@ -46,6 +46,7 @@ WinRT OneCore TTS with speech-rate control, Japanese/Korean readings, quick note
 | X3 real-screenshot OCR | tooling built and tested on generated images (`scripts/annotate_screens.py`, `scripts/screens_tools.py`, `experiments/x3_ocr.py`); **not run**: no real screenshot has been annotated |
 | X4 watch gating | **ran once on synthetic streams only** (`experiments/x4_watch.py`): the gate avoids 75-99 % of the OCR calls and looks at as many captions, but on a moving background Tesseract reads only 2 % of them correctly; see RQ4 |
 | X5 Windows profile | **not run** (no Windows benchmark profile) |
+| On-screen guide (RQ6) | **not run**: hypotheses and refutation criteria are written down; the prototype uses limits set by hand |
 | User study (RQ5) | toolkit only; **no participants, no data** |
 | Technical report | template builds only from reportable results; currently refuses to build |
 | Automated CI (`main`, v4.0.2) | **passing** on GitHub Actions: Qt-free suite (Windows + Linux, Python 3.12 / 3.14), `ruff`, `mypy core`, import smoke, research harness, `bandit`, and `windows-latest` (Server 2025) offscreen Qt UI + 16 golden tests (`PyQt5 5.15.11`); desktop-only checks in `docs/MANUAL_QA.md` remain unverified |
@@ -112,6 +113,7 @@ It started as a single-file prototype (`snipping_tool.py`). This version is a mo
 | **OCR backends** (v3.0) | Tesseract (default), Windows built-in OCR, RapidOCR (ONNX); `Auto` picks per script and falls back on empty / weak results. |
 | **Lens, hover, selection** (v3.0) | Translated text drawn over the original region (click-through, never captured); hold a key and hover to translate a line; select several cards (click / Ctrl / Shift) to save, export or copy only those. |
 | **Watch mode** (unreleased, not yet tried on a real desktop) | Choose an area; its translation appears next to it and is renewed only when the text changes. Pauses when another window covers the area or a sensitive application is in front. Free engines only, nothing goes to the history. See section 14.4. |
+| **On-screen guide** (unreleased prototype, not yet tried on a real desktop) | Paste tutorial steps; the control that each step names is framed on the screen, also in a program shown in another language. Refuses instead of guessing. Text labels only. |
 | **Study** (v3.0) | SM-2 spaced repetition on your Glossary (term / translation / listening / reading cards), quiz mode, statistics and streaks, Anki `.apkg` export, plus a speech-rate selector next to the Speak button (v4.0.2). |
 | **Glossary power tools** (v3.0) | Duplicate / conflict resolver, bulk edit, find & replace, import preview (CSV, XLSX, Anki, TMX / TBX, JSON), per-application rules, custom domains, sync folder, rolling backups. |
 | **Command palette** (v3.0) | `Ctrl+K` in the popup and in the manager: fuzzy actions and, in the manager, entries. |
@@ -179,6 +181,7 @@ desktop-screen-translator/
 │   ├── undo.py                 # snapshot undo / redo stack (manager window)
 │   ├── rescan.py               # Re-scan planning: snapshot vs live grab, thumbnail hash, blank detection (Pillow get_flattened_data helper)
 │   ├── watch.py                # Watch mode: frame gate, stability wait, text gate, when grabbing is allowed, room for the card
+│   ├── guide.py                # On-screen guide: instructions -> labels, labels -> place on the screen, or a refusal
 │   ├── lens_layout.py          # Lens / hover geometry: DPI mapping, background colour, font fitting, wrapping
 │   ├── command_palette.py      # fuzzy ranking for Ctrl+K
 │   ├── winhotkey.py            # RegisterHotKey registry, hotkey parsing (no keyboard hook needed)
@@ -229,6 +232,7 @@ desktop-screen-translator/
 │   ├── key_capture.py          # hotkey field that records the shortcut and shows conflicts
 │   ├── hotkeys_native.py       # Qt native-event filter that forwards WM_HOTKEY
 │   ├── watch.py                # Watch mode: timer, card next to the area, one grab -> OCR -> translate cycle at a time
+│   ├── guide.py                # On-screen guide: dialog for the steps, frames around the control, card with the buttons
 │   ├── jobs.py                 # run a function on the thread pool, get the result on the GUI thread
 │   ├── lens.py                 # in-place Lens overlay and hover card
 │   ├── effects.py              # optional fade / slide / pop animations (no-ops when effects are Reduced / Off)

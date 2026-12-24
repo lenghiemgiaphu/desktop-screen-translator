@@ -598,6 +598,42 @@ VI.update({
     "watch.failed": "Chưa đọc được đoạn chữ này. Sẽ thử lại sau ít giây.",
 })
 
+# --- on-screen guide -----------------------------------------------------------------------------------------
+EN.update({
+    "tray.guide": "Guide Me on the Screen (start / stop)", "guide.title": "Guide me on the screen",
+    "guide.intro": "Paste the steps of a tutorial, one per line. The guide looks for the button that each step names "
+                   "and frames it, also when the program is shown in another language.",
+    "guide.example": "1. Click Layer > Merge Down\n2. Click \"Export As\"",
+    "guide.language": "Language of the program:", "guide.choose": "Choose the program's area…",
+    "guide.no_steps": "Paste at least one step first.", "guide.step": "Step {n} of {total}",
+    "guide.looking": "Looking for \"{label}\"…", "guide.found": "Here: \"{seen}\"",
+    "guide.ambiguous": "{n} places fit \"{label}\". Check before you click.",
+    "guide.missing": "\"{label}\" was not found here. Open the right menu, then press Look again.",
+    "guide.no_pack": "\"{label}\" was not found. The OCR language pack for {language} ({pack}) is not in use, so the text may be "
+                     "misread. Install it for Tesseract and tick it in Settings.",
+    "guide.no_label": "This step names no button. Do it yourself, then press Next.",
+    "guide.sensitive": "A sensitive application is in this area, so nothing was read.",
+    "guide.failed": "The screen could not be read. Press Look again.",
+    "guide.back": "Back", "guide.again": "Look again", "guide.next": "Next", "guide.stop": "Stop",
+})
+VI.update({
+    "tray.guide": "Chỉ dẫn trên màn hình (bật/tắt)", "guide.title": "Chỉ dẫn trên màn hình",
+    "guide.intro": "Dán các bước của bài hướng dẫn, mỗi bước một dòng. Ứng dụng tìm nút mà từng bước nhắc tới rồi khoanh lại, "
+                   "kể cả khi phần mềm hiện bằng ngôn ngữ khác.",
+    "guide.example": "1. Click Layer > Merge Down\n2. Bấm \"Export As\"",
+    "guide.language": "Ngôn ngữ của phần mềm:", "guide.choose": "Chọn vùng của phần mềm…",
+    "guide.no_steps": "Hãy dán ít nhất một bước.", "guide.step": "Bước {n}/{total}",
+    "guide.looking": "Đang tìm \"{label}\"…", "guide.found": "Ở đây: \"{seen}\"",
+    "guide.ambiguous": "Có {n} chỗ khớp với \"{label}\". Hãy kiểm tra trước khi bấm.",
+    "guide.missing": "Không thấy \"{label}\" ở đây. Hãy mở đúng menu rồi bấm Tìm lại.",
+    "guide.no_pack": "Không thấy \"{label}\". Gói OCR cho {language} ({pack}) chưa được dùng nên chữ có thể bị đọc sai. "
+                     "Hãy cài gói này cho Tesseract và chọn nó trong Cài đặt.",
+    "guide.no_label": "Bước này không nêu tên nút. Bạn tự làm rồi bấm Tiếp.",
+    "guide.sensitive": "Vùng này có ứng dụng nhạy cảm nên không đọc gì cả.",
+    "guide.failed": "Không đọc được màn hình. Hãy bấm Tìm lại.",
+    "guide.back": "Lùi", "guide.again": "Tìm lại", "guide.next": "Tiếp", "guide.stop": "Dừng",
+})
+
 
 CATALOGS = {"en": EN, "vi": VI}
 _PLACEHOLDER = re.compile(r"\{(\w+)\}")
