@@ -12,6 +12,7 @@ enabled by default. What each engine sends: `docs/PRIVACY_AND_TELEMETRY.md` sect
 | Offline (Argos) | `argostranslate` + a downloaded pack | no | no | pairs available are those you install |
 | DeepL | your key | yes | yes | free keys (`:fx`) use `api-free.deepl.com`; the app name is sent as `context` (not billed) |
 | Azure Translator | your key (+ region) | yes | yes | |
+| Google Cloud (API key) | your key | yes (128 lines / 5 000 chars per request) | yes | official Cloud Translation - Basic (v2) API |
 | AI (LLM) | endpoint, model, key (not for localhost) | yes (40 lines / 6 000 chars per request) | no | strict JSON, validated; see below |
 
 ## Terms of use (verify before relying on them)
@@ -19,8 +20,22 @@ These notes were written offline and could not be re-checked against the provide
 - **Google (unofficial endpoint via deep-translator) - the DEFAULT engine**: not an official API and not covered by a stable contract or service level; it can rate-limit (the reference installation's log shows repeated back-offs), change or stop working, and its terms of use may not permit automated use. It is the default only because it works with zero set-up. The first-run guide shows a one-time hint (decision #34); for reliability enable the offline (Argos) engine or an engine with your own key.
 - **MyMemory**: free anonymous use has a small daily character allowance and a per-request size limit; adding an e-mail raises the allowance. Check translated.net's current terms.
 - **LibreTranslate**: the server is open source (AGPL); a public instance may require an API key. The app only calls its HTTP API.
-- **DeepL / Azure / Anthropic / OpenAI-compatible**: your account, your key, your terms and prices.
+- **DeepL / Azure / Google Cloud / Anthropic / OpenAI-compatible**: your account, your key, your terms and prices.
 - **Argos Translate**: MIT; language packs have their own licences (shown by Argos when you install).
+
+## Google Cloud Translation with your own key
+The default *Google* engine needs no key and has no place for one. *Google Cloud (API key)* is a separate engine for the official API
+(checked on 2026-12-24 against Google's [API reference](https://docs.cloud.google.com/translate/docs/reference/rest/v2/translate),
+[quotas](https://docs.cloud.google.com/translate/quotas) and [prices](https://cloud.google.com/products/translate/pricing); prices can change).
+
+1. In the Google Cloud console create a project, link a billing account and enable the **Cloud Translation API**.
+2. *APIs & Services > Credentials > Create credentials > API key*. Edit the key and, under *API restrictions*, allow only the Cloud Translation API.
+3. In the app: *Settings > Translation engines > Google Cloud (API key)*, paste the key, press *Test connection*, tick the engine and move it above *Google*
+   (or untick *Google* if nothing may go to the unofficial endpoint).
+
+Cost: the first 500 000 characters of a month are free, then 20 USD per million characters. A budget alert only informs you; to stop spending, lower the
+API's daily character quota in the console. Hover translate and watch mode never use this engine, because they run without a key press for each request.
+The key is sent in a header, never in a URL. Anyone who has the key can spend your money: never commit it or paste it into a chat.
 
 ## Error handling
 `ErrorKind`: `RATE_LIMIT` (back-off with jitter, at most 3 tries inside the engine's time budget, then fall back), `NETWORK`,

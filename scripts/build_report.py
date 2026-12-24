@@ -7,11 +7,11 @@ Every ``{{name}}`` in the template must be produced by a registered function bel
   * a result is stale: the sha256 of an input file recorded in the result differs from the file now;
   * the template uses a placeholder that has no registered function, or a registered value is missing.
 No number is ever typed into the template by hand.   Optional: ``--pdf`` runs pandoc if it is installed.
+``--final`` also refuses a draft: passages the author still has to write, and results whose code was not committed when they ran.
 """
 from __future__ import annotations
 
 import argparse
-import csv
 import hashlib
 import json
 import re
@@ -50,13 +50,6 @@ def load_result(path: Path, input_roots: Optional[Dict[str, Path]] = None) -> di
     return doc
 
 
-def read_csv(path: Path) -> List[dict]:
-    if not path.exists():
-        raise ReportError(f"{path.name}: missing")
-    with path.open(encoding="utf-8", newline="") as fh:
-        return list(csv.DictReader(ln for ln in fh if not ln.startswith("#")))
-
-
 def _pick(rows: Sequence[dict], **where: str) -> dict:
     hit = [r for r in rows if all(str(r.get(k)) == v for k, v in where.items())]
     if len(hit) != 1:
@@ -67,54 +60,93 @@ def _pick(rows: Sequence[dict], **where: str) -> dict:
 def pct(x) -> str:
     if x in (None, ""):
         raise ReportError("value missing")
-    return f"{float(x) * 100:.1f}%"
+    return f"{float(x) * 100:.1f} %"
 
 
-def build_registry(results: Path, study_results: Path, input_roots: Dict[str, Path]) -> Dict[str, Callable[[], str]]:
-    def x1() -> dict:
-        return load_result(results / "x1_context.json", input_roots)
+def points(x) -> str:
+    """A difference of two rates in percentage points; ``-0.0`` is written as ``0.0``."""
+    if x in (None, ""):
+        raise ReportError("value missing")
+    return f"{round(float(x) * 100, 1) + 0.0:.1f}"
 
-    def x2() -> dict:
-        return load_result(results / "x2_translation_memory.json", input_roots)
+
+def effect(row: dict) -> str:
+    return f"{points(row['gain'])} [{points(row['ci95_lo'])}, {points(row['ci95_hi'])}]"
+
+
+def p_value(x) -> str:
+    if x in (None, ""):
+        raise ReportError("value missing")
+    return "< 0.001" if float(x) < 0.001 else f"= {float(x):.{3 if float(x) < 0.1 else 2}f}"
+
+
+REPORTED = ("x1_natural", "x1_soft", "x1_senses")          # experiments on human translations; everything else is not quoted
+Registry = Dict[str, Callable[[], str]]
+
+
+def build_registry(results: Path, study_results: Path, input_roots: Dict[str, Dict[str, Path]]) -> Registry:
+    """Placeholder -> function. ``input_roots``: result name -> the input files whose hashes the result recorded."""
+    def doc(name: str) -> dict:
+        return load_result(results / f"{name}.json", input_roots.get(name))
+
+    def row(name: str, **where: str) -> dict:
+        return _pick([{k: str(v) if k in where else v for k, v in r.items()} for r in doc(name)["comparisons"]], **where)
 
     def study() -> dict:
         return load_result(study_results / "study_analysis.json")
 
-    def x1_cond(**w: str) -> dict:
-        x1()
-        return _pick(read_csv(results / "x1_context_conditions.csv"), **w)
-
-    def x1_comp(**w: str) -> dict:
-        x1()
-        return _pick(read_csv(results / "x1_context_comparisons.csv"), **w)
-
-    def x2_row(**w: str) -> dict:
-        x2()
-        return _pick(read_csv(results / "x2_translation_memory_replay.csv"), **w)
-
-    reg: Dict[str, Callable[[], str]] = {
-        "x1.n_items": lambda: str(x1()["n_items"]),
-        "x1.coverage_shipped_db_vi": lambda: pct(x1()["shipped_kb_coverage_vi_full_context"]["shipped_db"]),
-        "x1.coverage_shipped_db_packs_vi": lambda: pct(x1()["shipped_kb_coverage_vi_full_context"]["shipped_db_packs"]),
-        "x1.n_terms": lambda: str(x1()["n_terms"]),
-        "x1.n_unseen_items": lambda: str(x1()["kb_overlap"]["unseen"]["n_items"]),
-        "x1.n_unseen_terms": lambda: str(x1()["kb_overlap"]["unseen"]["n_terms"]),
-        # primary: mechanism test (oracle KB) on terms that are NOT in the shipped KBs, cluster-aware statistics
-        "x1.oracle_ambiguous_unseen_n_terms_vi": lambda: str(x1_cond(kb="oracle", context="full", lang="vi", subset="ambiguous_unseen")["n_terms"]),
-        "x1.oracle_ambiguous_unseen_acc_none_vi": lambda: pct(x1_cond(kb="oracle", context="none", lang="vi", subset="ambiguous_unseen")["accuracy_unanswered_wrong"]),
-        "x1.oracle_ambiguous_unseen_acc_full_vi": lambda: pct(x1_cond(kb="oracle", context="full", lang="vi", subset="ambiguous_unseen")["accuracy_unanswered_wrong"]),
-        "x1.oracle_ambiguous_unseen_holm_p_vi": lambda: x1_comp(kb="oracle", lang="vi", subset="ambiguous_unseen", A="none", B="full")["holm_p"],
-        # oracle-free: what the shipped glossary can do on terms it does not contain
-        "x1.shipped_packs_unseen_coverage_vi": lambda: pct(x1_cond(kb="shipped_db_packs", context="full", lang="vi", subset="unseen")["coverage"]),
-        # coverage-dependent and contaminated: terms that ARE in the shipped glossary
-        "x1.shipped_packs_seen_diff_vi": lambda: pct(x1_comp(kb="shipped_db_packs", lang="vi", subset="seen", A="none", B="full")["diff_B_minus_A"]),
-        "x2.templated_reduction_vs_cache_vi": lambda: pct(x2_row(stream="templated", lang="vi")["reduction_vs_cache_only"]),
-        "x2.templated_agreement_vi": lambda: pct(x2_row(stream="templated", lang="vi")["agreement_cache_plus_tm"]),
-        "x2.templated_wrong_reuse_rate_vi": lambda: pct(x2_row(stream="templated", lang="vi")["wrong_reuse_rate"]),
+    reg: Registry = {
         "study.n_participants": lambda: str(study()["n_participants"]),
         "study.sus_mean": lambda: f"{study()['sus']['mean']:.1f}",
+        "soft.weight": lambda: str(doc("x1_soft")["meta"]["weight"]),
+        "soft.verdict": lambda: str(doc("x1_soft")["verdict"]),
+        "soft.shuffle_p": lambda: p_value(doc("x1_soft")["shuffle_check"]["p"]),
     }
+
+    def add(prefix: str, name: str, **where: str) -> None:
+        """The numbers of one comparison ``b`` minus ``a``: rates, effect with CI, p-values and sizes."""
+        def field(key: str, fmt: Callable = str) -> Callable[[], str]:
+            return lambda: fmt(row(name, **where)[key])
+        reg.update({f"{prefix}.rate_a": field("rate_a", pct), f"{prefix}.rate_b": field("rate_b", pct),
+                    f"{prefix}.effect": lambda: effect(row(name, **where)),
+                    f"{prefix}.p": field("permutation_p", p_value), f"{prefix}.p_holm": field("permutation_p_holm", p_value),
+                    f"{prefix}.n_terms": field("n_terms"), f"{prefix}.n_cases": field("n_cases"),
+                    f"{prefix}.n_programs": field("n_programs")})
+
+    for lang in ("vi", "zh_CN"):
+        add(f"natural.{lang}", "x1_natural", lang=lang, set="contested", a="frequent", b="context")
+        add(f"natural.{lang}.wrong", "x1_natural", lang=lang, set="contested", a="wrong", b="context")
+        reg[f"natural.{lang}.verdict"] = lambda lang=lang: str(doc("x1_natural")["verdicts"][lang])
+    add("soft", "x1_soft", lang="pooled", a="frequent", b="soft")
+    add("soft.hard", "x1_soft", lang="pooled", a="frequent", b="context")
+    for terms in ("marked", "divergent"):
+        add(f"senses.{terms}", "x1_senses", set=terms, lang="pooled", a="frequent", b="context")
+        add(f"senses.{terms}.wrong", "x1_senses", set=terms, lang="pooled", a="wrong", b="context")
+        reg[f"senses.{terms}.ceiling"] = lambda terms=terms: pct(doc("x1_senses")["summary"][terms]["ceiling"])
+        reg[f"senses.{terms}.verdict"] = lambda terms=terms: str(doc("x1_senses")["summary"][terms]["verdict"])
     return reg
+
+
+def default_input_roots() -> Dict[str, Dict[str, Path]]:
+    """The same input name means different files in different experiments, so the map is per result."""
+    natural = ROOT / "data" / "uict_natural"
+    config = ROOT / "experiments" / "configs" / "x1_soft.json"
+    return {"x1_natural": {"sources": natural / "sources.json"},
+            "x1_soft": {"sources": natural / "sources_heldout.json", "config": config},
+            "x1_senses": {"sources": natural / "sources.json", "sources_heldout": natural / "sources_heldout.json", "config": config}}
+
+
+AUTHOR_NOTE = re.compile(r"\*\(author: (.+?)\)\*", re.DOTALL)
+
+
+def open_items(text: str, results: Path) -> List[str]:
+    """What still separates a draft that builds from a final paper."""
+    items = [f"author: {' '.join(note.split())}" for note in AUTHOR_NOTE.findall(text)]
+    for name in REPORTED:
+        commit = str(load_result(results / f"{name}.json").get("meta", {}).get("commit", ""))
+        if not commit or "+dirty" in commit:
+            items.append(f"{name}: run again from a clean commit (recorded: {commit or 'no commit'})")
+    return items
 
 
 def render(template: str, registry: Dict[str, Callable[[], str]]) -> str:
@@ -142,15 +174,19 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--results", type=Path, default=ROOT / "results")
     ap.add_argument("--study-results", type=Path, default=ROOT / "study" / "results")
     ap.add_argument("--pdf", action="store_true")
+    ap.add_argument("--final", action="store_true", help="fail while anything is still open for a final paper")
     args = ap.parse_args(argv)
-    roots = {"uict_items": ROOT / "data" / "uict" / "uict_draft.jsonl", "database.json": ROOT / "database.json"}
-    for f in (ROOT / "starter_packs").glob("*.cutpack.json"):
-        roots[f.name] = f
     try:
-        text = render(args.template.read_text(encoding="utf-8"), build_registry(args.results, args.study_results, roots))
+        text = render(args.template.read_text(encoding="utf-8"),
+                      build_registry(args.results, args.study_results, default_input_roots()))
+        todo = open_items(text, args.results)
     except ReportError as exc:
         print(f"REPORT BUILD FAILED: {exc}", file=sys.stderr)
         return 1
+    if todo:
+        print(f"{'NOT FINAL' if args.final else 'draft'}: {len(todo)} open items\n  - " + "\n  - ".join(todo), file=sys.stderr)
+        if args.final:
+            return 1
     args.out.write_text(text, encoding="utf-8", newline="\n")
     print(f"wrote {args.out}")
     if args.pdf:

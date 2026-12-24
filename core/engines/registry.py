@@ -8,15 +8,17 @@ from .base import TranslationEngine
 from .chain import EngineChain
 from .llm import LLMEngine, UsageMeter
 
-ENGINE_IDS = ("google", "offline", "mymemory", "libretranslate", "deepl", "azure", "llm")
+ENGINE_IDS = ("google", "offline", "mymemory", "libretranslate", "deepl", "azure", "google_cloud", "llm")
 # Which engines send recognised text to a third party (Settings shows this; all but google/offline are off by default)
 ENGINE_LABELS = {"google": "Google", "offline": "Offline (Argos)", "mymemory": "MyMemory",
-                 "libretranslate": "LibreTranslate", "deepl": "DeepL", "azure": "Azure Translator", "llm": "AI (LLM)"}
-KEY_NAMES = {"deepl": "deepl", "azure": "azure", "llm": "llm", "libretranslate": "libretranslate"}
+                 "libretranslate": "LibreTranslate", "deepl": "DeepL", "azure": "Azure Translator",
+                 "google_cloud": "Google Cloud (API key)", "llm": "AI (LLM)"}
+KEY_NAMES = {"deepl": "deepl", "azure": "azure", "google_cloud": "google_cloud", "llm": "llm",
+             "libretranslate": "libretranslate"}
 DEFAULT_ORDER = [{"id": "google", "enabled": True}, {"id": "offline", "enabled": False},
                  {"id": "mymemory", "enabled": False}, {"id": "libretranslate", "enabled": False},
                  {"id": "deepl", "enabled": False}, {"id": "azure", "enabled": False},
-                 {"id": "llm", "enabled": False}]
+                 {"id": "google_cloud", "enabled": False}, {"id": "llm", "enabled": False}]
 
 
 def sanitize_engine_list(raw) -> List[Dict[str, object]]:
@@ -75,6 +77,9 @@ def build_engine(engine_id: str, settings: Dict[str, Dict[str, str]],
     if engine_id == "azure":
         from .azure import AzureEngine
         return AzureEngine(secrets.get_secret("azure"), s.get("region", ""), s.get("endpoint", ""))
+    if engine_id == "google_cloud":
+        from .google_cloud import GoogleCloudEngine
+        return GoogleCloudEngine(secrets.get_secret("google_cloud"))
     if engine_id == "llm":
         try:
             max_tokens = int(s.get("max_tokens", "1500"))

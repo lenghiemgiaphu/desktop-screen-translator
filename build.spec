@@ -99,6 +99,7 @@ a = Analysis(
         "core.engines.codes",
         "core.engines.deepl",
         "core.engines.google",
+        "core.engines.google_cloud",
         "core.engines.http",
         "core.engines.libretranslate",
         "core.engines.llm",

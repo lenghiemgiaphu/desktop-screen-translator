@@ -42,6 +42,7 @@ on the enabled engines in order; the glossary, the database and the cache are al
 | LibreTranslate | only if the server is not yours | the line text to the endpoint you configured | optional |
 | DeepL | yes | the line text; the application name as DeepL's `context` | yours |
 | Azure Translator | yes | the line text | yours |
+| Google Cloud (API key) | yes | the line text | yours |
 | AI (Anthropic / OpenAI-compatible) | yes, unless the endpoint is `localhost` | the line text, the application name, the domain, the text kind and the stored glossary terms found in the lines (as hard constraints) | yours |
 
 * **Screenshots are never sent to any engine.** The AI engine receives recognised text only, and the OCR text is

@@ -108,7 +108,7 @@ It started as a single-file prototype (`snipping_tool.py`). This version is a mo
 | **History** | Last 100 translations, searchable, with source and context. Local only; can be switched off in Settings → Privacy. |
 | **CJK readings (Pinyin / Romaji / Romanization)** | Shown under whichever side contains CJK script (`reading_side()`). Curated `pinyin` fields are preserved. Otherwise: **Chinese** uses optional `pypinyin`; **Korean** uses pure-Python Revised Romanization (Unicode Hangul decomposition, zero extra dependencies); **Japanese** uses optional lazy-loaded `pykakasi` (strictly gated on Kana so pure Chinese Kanji is not misclassified as Japanese; GPL-3.0 licence note in `requirements-extras.txt`). Stored in the existing `pinyin` field (no schema change). |
 | **Read aloud (`🔊`)** | A speaker button on the source and translation rows reads text aloud in a background thread. In v4.0.2, Windows 10/11 supports an optional **WinRT OneCore** backend (`winrt-Windows.Media.SpeechSynthesis`, played via `winsound`) with automatic fallback to **PowerShell SAPI5** (text passed via stdin, never inside a command line; rate passed via `CUT_TTS_RATE`). Configurable `tts_backend` (`auto` / `winrt` / `sapi5`) and speech rate (`0.75x`–`1.25x` in Study & Settings; clamped `0.5`–`2.0`). A new click or closing the window stops previous speech. |
-| **Translation engine chain** (v3.0) | Ordered, optional engines with per-engine pacing, back-off, circuit breaker and automatic fallback: Google (default, only one enabled), MyMemory, LibreTranslate, **offline** (Argos packs), DeepL, Azure, and a **context-aware AI engine** (Anthropic or any OpenAI-compatible endpoint). The badge names the engine that answered. See section 14.2 and [`docs/ENGINES.md`](docs/ENGINES.md). |
+| **Translation engine chain** (v3.0) | Ordered, optional engines with per-engine pacing, back-off, circuit breaker and automatic fallback: Google (default, only one enabled), MyMemory, LibreTranslate, **offline** (Argos packs), DeepL, Azure, Google Cloud (own key), and a **context-aware AI engine** (Anthropic or any OpenAI-compatible endpoint). The badge names the engine that answered. See section 14.2 and [`docs/ENGINES.md`](docs/ENGINES.md). |
 | **OCR backends** (v3.0) | Tesseract (default), Windows built-in OCR, RapidOCR (ONNX); `Auto` picks per script and falls back on empty / weak results. |
 | **Lens, hover, selection** (v3.0) | Translated text drawn over the original region (click-through, never captured); hold a key and hover to translate a line; select several cards (click / Ctrl / Shift) to save, export or copy only those. |
 | **Watch mode** (unreleased, not yet tried on a real desktop) | Choose an area; its translation appears next to it and is renewed only when the text changes. Pauses when another window covers the area or a sensitive application is in front. Free engines only, nothing goes to the history. See section 14.4. |
@@ -166,7 +166,7 @@ desktop-screen-translator/
 │   ├── glossary_view.py        # rows of the manager table: language pair per row, search, filters (Qt-free)
 │   ├── translator.py           # glossary -> LRU cache -> engine chain (by default only Google); ja/ko/zh-CN buckets
 │   ├── engines/                # base, chain (breaker, back-off, fallback), registry, google, mymemory, libretranslate,
-│   │                           #   deepl, azure, llm (context-aware prompts), offline (Argos), http, codes, ratelimit
+│   │                           #   deepl, azure, google_cloud, llm (context-aware prompts), offline (Argos), http, codes, ratelimit
 │   ├── ocr/                    # OcrBackend interface: tesseract, windows_ocr, onnx_ocr, selector (Auto), uia (not connected)
 │   ├── secrets.py              # API keys in the Windows Credential Manager (keyring) - never in config / logs
 │   ├── srs.py                  # SM-2 scheduling, study queue and session (injectable clock)
@@ -629,6 +629,7 @@ Every language-code field of an entry (`en`, `zh`, `zh-CN`; **not** the metadata
   | MyMemory | yes | recognised text, language pair (optional e-mail you typed) |
   | LibreTranslate | only if the server is remote | text to the endpoint you configured; must be `https://` unless it is `localhost` (v4.0) |
   | Offline (Argos) | no | runs locally with downloaded packs |
+  | Google Cloud | yes | text, with **your** key |
   | DeepL / Azure | yes | text (+ the application name as DeepL's `context`) with **your** key |
   | AI (LLM) | yes, unless the endpoint is `localhost` | text, application name, domain, and the few glossary terms found in the lines (as hard constraints) with **your** key. **Never screenshots** |
 

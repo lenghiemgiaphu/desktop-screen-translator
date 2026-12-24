@@ -52,6 +52,8 @@ Thumbs.db
 *.bak2
 *.bak3
 study/data/
+docs/research/REPORT.md
+docs/research/REPORT.pdf
 study/results/*
 !study/results/.gitkeep
 results/*

@@ -3,6 +3,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 ### Added
+- **Google Cloud engine** (`core/engines/google_cloud.py`): the official Cloud Translation API with your own key, off by default. The default *Google* engine is unchanged and needs no key.
+  Hover translate and watch mode never use the paid engine. Setup and prices: `docs/ENGINES.md`. Tested against a local stub server only, **not yet with a real key**.
 - **Watch mode** (`Ctrl+Shift+F11` or the tray menu; `core/watch.py`, `ui/watch.py`): choose an area, and its translation appears next to it and is renewed when the text changes.
   It pauses when another or a sensitive window appears, asks free engines only (at most 30 requests per minute) and writes nothing to the history. **Not yet tried on a real desktop.**
   Text over a moving picture is mostly misread by Tesseract; still backgrounds work better.
@@ -11,6 +13,10 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - **X1 v4** (`experiments/x1_senses.py`, `results/x1_senses*`): the same comparison on about 100 terms with several meanings, detected in the languages other than the one scored.
   **No gain shown** for "same domain wins" (-1.4 and -2.2 points, both within the error). Lookup behaviour is unchanged. See `docs/research/QUESTIONS.md`, RQ1d.
 ### Tests and tooling
+- **Report** (`docs/research/REPORT.template.md`, `scripts/build_report.py`): rewritten around the three experiments on human translations (RQ1b to RQ1d), so it builds from the results
+  that exist. The oracle test and the synthetic experiments are no longer quoted with numbers. `--final` lists what is still missing for a final paper.
+- **Windows CI fixed:** a test of the X3 tooling drew its images with Pillow, whose PNG bytes depend on the platform. The dev/test side follows from the hash of the file, so on Windows
+  too few images fell on the test side. The test now writes the same bytes everywhere. The application was not affected.
 - **X3 design fixed before the first screenshot** (still NOT RUN): half of the images are test images, the interval resamples applications, WER gets a paired comparison, and the
   result states a verdict on H3. The annotator needs `--cap-height` for `small_font` and accepts at most 3 images per application in the two primary categories.
 - `ruff` now also reports unused names and likely bugs (rules `F` and `B`); 51 unused imports removed. `mypy` also checks `config.py`.

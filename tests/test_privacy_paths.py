@@ -18,6 +18,7 @@ from core.engines.base import (Capabilities, EngineError, ErrorKind, Translation
 from core.engines.chain import EngineChain
 from core.engines.deepl import DeepLEngine
 from core.engines.google import GoogleEngine
+from core.engines.google_cloud import GoogleCloudEngine
 from core.engines.libretranslate import LibreTranslateEngine
 from core.engines.llm import LLMEngine
 from core.engines.mymemory import MyMemoryEngine
@@ -73,7 +74,8 @@ class FakeArgos:
 
 def online_engines():
     return [GoogleEngine(), MyMemoryEngine(), LibreTranslateEngine("https://translate.example"), DeepLEngine("k" * 24),
-            AzureEngine("k" * 24, "westeurope"), LLMEngine("anthropic", "https://llm.example/v1/messages", "model", "k" * 24)]
+            AzureEngine("k" * 24, "westeurope"), GoogleCloudEngine("k" * 24),
+            LLMEngine("anthropic", "https://llm.example/v1/messages", "model", "k" * 24)]
 
 
 def translator(engines=None, **kw):

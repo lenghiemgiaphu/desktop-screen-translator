@@ -8,7 +8,7 @@ review it** (it is not a penetration test, and Windows-specific mitigations are 
 | Asset | Why it matters |
 | :-- | :-- |
 | Screen content and recognised text | may contain private data (messages, passwords, documents) |
-| API keys (DeepL, Azure, LLM) | cost and account abuse |
+| API keys (DeepL, Azure, Google Cloud, LLM) | cost and account abuse |
 | Glossary, history, translation memory, corrections | derived from what the user read; plain local files |
 | Telemetry anon key / device UUID | pseudonymous id; insert-only database |
 | Backups / packs / import files | parsed from untrusted files |
@@ -21,7 +21,7 @@ flowchart LR
     T --> G[Glossary / packs / database / cache / memory]
     G -->|no match only| E{Engine chain}
     E -->|Google default: text, https| GO[Google unofficial endpoint]
-    E -->|your key: text, https| API[DeepL / Azure / LLM / LibreTranslate]
+    E -->|your key: text, https| API[DeepL / Azure / Google Cloud / LLM / LibreTranslate]
     E -->|local| AR[Offline Argos / localhost LLM]
     T -.->|opt-in numbers and enums only| TEL[Telemetry - Supabase, insert-only]
     UPD[Update check, opt-in] -->|GET, version in User-Agent| GH[api.github.com]

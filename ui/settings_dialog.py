@@ -31,7 +31,7 @@ from ui.styles import THEME_LABELS, all_qss
 
 NAV = ("set.appearance", "set.hotkeys", "set.ocr", "set.engines", "set.glossary", "set.privacy", "set.advanced",
        "set.context")
-KEYED_ENGINES = ("deepl", "azure", "llm", "libretranslate")
+KEYED_ENGINES = ("deepl", "azure", "google_cloud", "llm", "libretranslate")
 
 
 class _TestSignals(QObject):

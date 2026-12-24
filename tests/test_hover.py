@@ -114,7 +114,7 @@ class BudgetTests(unittest.TestCase):
         for _ in range(20):
             engines = budget.engines()
             self.assertEqual(engines, hover.CHEAP_ENGINES)
-            for forbidden in ("llm", "deepl", "azure"):
+            for forbidden in ("llm", "deepl", "azure", "google_cloud"):
                 self.assertNotIn(forbidden, engines)
 
     def test_llm_needs_the_explicit_setting_and_is_capped_per_minute(self):

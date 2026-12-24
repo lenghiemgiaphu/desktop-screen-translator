@@ -3,9 +3,11 @@
 All images here are GENERATED solid-colour PNGs in a temporary folder: they exercise the tooling, they are not data.
 """
 import json
+import struct
 import sys
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 
 from PIL import Image
@@ -19,8 +21,21 @@ from experiments import stats, x3_ocr  # noqa: E402
 
 
 def make_png(folder: Path, n: int, size=(120, 60)) -> Path:
+    """A solid-colour PNG with the same bytes on every machine.
+
+    The id and the dev/test side of a screenshot come from the SHA-256 of its file. Pillow leaves compression to the zlib it was
+    built with, so ``Image.save`` gives other bytes, and another split, on Windows than on Linux. Hence one uncompressed block.
+    """
+    width, height = size
+    raw = (b"\x00" + bytes(((n * 37) % 256, (n * 91) % 256, (n * 53 + 7) % 256)) * width) * height
+    assert len(raw) <= 0xFFFF, "one stored deflate block holds at most 65535 bytes"
+    stream = b"\x78\x01\x01" + struct.pack("<HH", len(raw), len(raw) ^ 0xFFFF) + raw + struct.pack(">I", zlib.adler32(raw))
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
     path = folder / f"shot{n}.png"
-    Image.new("RGB", size, ((n * 37) % 256, (n * 91) % 256, (n * 53 + 7) % 256)).save(path)
+    path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+                     + chunk(b"IDAT", stream) + chunk(b"IEND", b""))
     return path
 
 
@@ -40,6 +55,15 @@ def read_table(out: Path, name: str):
                 except ValueError:
                     pass
     return rows
+
+
+class MakePngTests(unittest.TestCase):
+    def test_the_generated_files_are_valid_and_identical_on_every_platform(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = make_png(Path(tmp), 1)
+            with Image.open(path) as im:
+                self.assertEqual((im.size, im.convert("RGB").getcolors()), ((120, 60), [(7200, (37, 91, 60))]))
+            self.assertEqual(st.sha256_file(path), "1e1745ac736adb12d09c3d7263fc9a54e9bfacc61b7ac13432ef7e889c1354ef")
 
 
 class Workspace:

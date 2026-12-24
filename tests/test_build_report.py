@@ -58,12 +58,39 @@ class BuildReportTests(unittest.TestCase):
         self.assertIn("b: missing", str(ctx.exception))
         self.assertIn("c: no registered source", str(ctx.exception))
 
-    def test_every_template_placeholder_has_a_registered_source(self):
-        text = (ROOT / "docs" / "research" / "REPORT.template.md").read_text(encoding="utf-8")
-        import re
-        names = set(re.findall(r"\{\{\s*([\w.]+)\s*\}\}", text))
-        reg = br.build_registry(self.dir, self.dir, {})
-        self.assertEqual(sorted(names - set(reg)), [])
+    def test_the_shipped_results_fill_every_template(self):
+        templates = [ROOT / "docs" / "research" / "REPORT.template.md", *(ROOT / "docs" / "portfolio").glob("*.template.md")]
+        self.assertEqual(len(templates), 3)
+        for template in templates:                      # also fails when an input file no longer matches its recorded hash
+            out = self.dir / template.name
+            self.assertEqual(br.main(["--template", str(template), "--out", str(out)]), 0)
+            self.assertNotIn("{{", out.read_text(encoding="utf-8"))
+
+    def test_the_report_repeats_the_numbers_of_the_result_tables(self):
+        reg = br.build_registry(ROOT / "results", self.dir, br.default_input_roots())
+        questions = (ROOT / "docs" / "research" / "QUESTIONS.md").read_text(encoding="utf-8")
+        for name, written in (("natural.vi", "**-0.9** [-3.3, 1.5]"), ("natural.zh_CN", "**-1.6** [-3.7, 0.6]"), ("soft", "**+0.4** [-0.5, 1.2]"),
+                              ("senses.marked", "**-1.4** [-3.9, 1.3]"), ("senses.divergent", "**-2.2** [-4.8, 0.5]")):
+            self.assertIn(written, questions)
+            self.assertEqual(reg[name + ".effect"](), written.replace("*", "").replace("+", ""))
+
+    def test_numbers_are_written_without_surprises(self):
+        self.assertEqual([br.points(x) for x in (-0.0001, 0.05994, "-0.0141")], ["0.0", "6.0", "-1.4"])
+        self.assertEqual([br.p_value(x) for x in (0.00005, 0.0412, 0.45)], ["< 0.001", "= 0.041", "= 0.45"])
+        for fmt in (br.pct, br.points, br.p_value):
+            with self.assertRaises(br.ReportError):
+                fmt(None)
+
+    def test_final_refuses_author_notes_and_uncommitted_code(self):
+        for name in br.REPORTED:
+            write(self.dir / f"{name}.json", {"banner": "", "meta": {"commit": "abc123"}})
+        self.assertEqual(br.open_items("All written.", self.dir), [])
+        self.assertEqual(br.open_items("x *(author: write\nthis (soon).)* y", self.dir), ["author: write this (soon)."])
+        write(self.dir / "x1_soft.json", {"banner": "", "meta": {"commit": "abc123+dirty"}})
+        self.assertEqual(len(br.open_items("", self.dir)), 1)
+        out = self.dir / "final.md"
+        self.assertEqual(br.main(["--final", "--out", str(out)]), 1)      # today's template still has passages for the author
+        self.assertFalse(out.exists())
 
 
 if __name__ == "__main__":

@@ -13,6 +13,7 @@ from core.engines.base import (EngineContext, EngineError, ErrorKind, classify_e
 from core.engines.deepl import DeepLEngine
 from core.engines.chain import EngineRunner
 from core.engines.google import GoogleEngine
+from core.engines.google_cloud import MAX_CHARS, MAX_STRINGS, GoogleCloudEngine
 from core.engines.libretranslate import LibreTranslateEngine
 from core.engines.llm import (LLMEngine, UsageMeter, build_user_payload, estimate_tokens, parse_translations)
 from core.engines.mymemory import MyMemoryEngine
@@ -195,6 +196,58 @@ class WebEngineTests(unittest.TestCase):
             self.assertEqual(ctx.exception.kind, ErrorKind.BAD_RESPONSE)
         finally:
             srv.close()
+
+    def google_cloud(self, responder, texts, source="auto", target="vi"):
+        """(result or EngineError, recorded requests) of one call against the stub server."""
+        srv = StubServer(responder)
+        try:
+            return GoogleCloudEngine("gc-key-123456", endpoint=srv.url + "/language/translate/v2").translate_batch(texts, source, target), srv.requests
+        except EngineError as exc:
+            return exc, srv.requests
+        finally:
+            srv.close()
+
+    @staticmethod
+    def google_cloud_echo(path, headers, body):
+        return 200, {"data": {"translations": [{"translatedText": "T:" + q, "detectedSourceLanguage": "zh-CN"}
+                                               for q in json.loads(body)["q"]]}}, None
+
+    def test_google_cloud_request_and_response(self):
+        out, requests = self.google_cloud(self.google_cloud_echo, ["Save & <b>", "再见"])
+        self.assertEqual([(r.text, r.detected_lang) for r in out], [("T:Save & <b>", "zh-CN"), ("T:再见", "zh-CN")])
+        self.assertEqual(json.loads(requests[0]["body"]), {"q": ["Save & <b>", "再见"], "target": "vi", "format": "text"})
+        self.assertEqual({k.lower(): v for k, v in requests[0]["headers"].items()}["x-goog-api-key"], "gc-key-123456")
+        self.assertNotIn("gc-key", requests[0]["path"])                             # a key in the URL could end up in a log
+        _, requests = self.google_cloud(self.google_cloud_echo, ["Save"], source="en", target="zh-TW")
+        body = json.loads(requests[0]["body"])
+        self.assertEqual((body["source"], body["target"]), ("en", "zh-TW"))
+
+    def test_google_cloud_splits_large_captures_and_keeps_the_order(self):
+        for texts, sizes in (([f"line {i}" for i in range(MAX_STRINGS + 2)], [MAX_STRINGS, 2]),
+                             (["a" * (MAX_CHARS - 1), "b", "c", "d" * (MAX_CHARS + 1), "e"], [2, 1, 1, 1])):
+            out, requests = self.google_cloud(self.google_cloud_echo, texts)
+            self.assertEqual([r.text for r in out], ["T:" + t for t in texts])
+            self.assertEqual([len(json.loads(r["body"])["q"]) for r in requests], sizes)
+
+    def test_google_cloud_errors_are_classified_by_what_google_says(self):
+        def error(status, message):
+            return lambda p, h, b: (status, {"error": {"code": status, "message": message}}, None)
+        for status, message, kind in ((400, "API key not valid. Please pass a valid API key.", ErrorKind.AUTH),
+                                      (403, "Cloud Translation API has not been used in project 1 before", ErrorKind.AUTH),
+                                      (403, "Daily Limit Exceeded", ErrorKind.QUOTA),
+                                      (403, "User Rate Limit Exceeded", ErrorKind.RATE_LIMIT),
+                                      (400, "Invalid Value", ErrorKind.BAD_RESPONSE)):
+            exc, _ = self.google_cloud(error(status, message), ["x"])
+            self.assertEqual((message, exc.kind), (message, kind))
+        for answer in ({}, [], {"data": {"translations": []}}, {"data": {"translations": [{"translatedText": " "}]}}):
+            exc, _ = self.google_cloud(lambda p, h, b, a=answer: (200, a, None), ["x"])
+            self.assertEqual(exc.kind, ErrorKind.BAD_RESPONSE)
+
+    def test_google_cloud_without_a_key_asks_nobody(self):
+        self.assertFalse(GoogleCloudEngine("  ").is_configured())
+        with self.assertRaises(EngineError) as ctx:
+            GoogleCloudEngine("").translate_batch(["x"], "auto", "vi")
+        self.assertEqual(ctx.exception.kind, ErrorKind.AUTH)
 
     def test_libretranslate_batch_and_detection(self):
         def responder(path, headers, body):

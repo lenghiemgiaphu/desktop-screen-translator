@@ -8,11 +8,10 @@ memory and OCR tuned for UI text. **Scope of the claim.** This is a test of thos
 glossary with application context, engine chain (online / offline / AI), SQLite translation memory, spaced-repetition study.
 
 **Evidence (all numbers produced by `python scripts/build_report.py` from `results/`).**
-- UICT dataset: {{x1.n_items}} items over {{x1.n_terms}} distinct terms (reviewed only; items of one term are not independent, so statistics resample terms).
-- Shipped glossary coverage of those items: {{x1.coverage_shipped_db_packs_vi}} (database + starter packs, Vietnamese).
-- Context effect on ambiguous terms, oracle glossary, terms NOT in the shipped glossaries ({{x1.oracle_ambiguous_unseen_n_terms_vi}} terms): {{x1.oracle_ambiguous_unseen_acc_none_vi}} without context vs {{x1.oracle_ambiguous_unseen_acc_full_vi}} with context (a mechanism test: coverage is perfect by construction).
-- Translation memory (synthetic stream, fake engine): {{x2.templated_reduction_vs_cache_vi}} fewer engine calls than the cache alone.
-- User study: {{study.n_participants}} participants, mean SUS {{study.sus_mean}}.
+- Data: human translations from 17 open-source programs, eight languages, pinned by hash. Following the program's domain was compared with taking the most common translation.
+- Contested terms, difference in points with 95 % CI: Vietnamese {{natural.vi.effect}}, Simplified Chinese {{natural.zh_CN.effect}}: **no gain shown**.
+- As a soft weight on six new languages: {{soft.effect}}. On {{senses.marked.n_terms}} terms with several marked meanings: {{senses.marked.effect}}. No gain shown.
+- Not run: text recognition on real screenshots, user study. Translation memory and watch mode: checked on synthetic data only.
 
-**Honest limits.** Windows-only features not verified by automated tests; Google default engine is unofficial; two target languages;
+**Honest limits.** Windows-only features not verified by automated tests; Google default engine is unofficial; few programs per domain;
 AI assistance disclosed in `docs/AI_ASSISTANCE.md`.

@@ -80,7 +80,7 @@ Read this before quoting any accuracy number from this project (details in [`DES
 
 * **App & Site Context:** Detects the foreground app (`Code.exe`, `chrome.exe`, `figma.exe`, etc.) and browser site rules (GitHub → `IDE`, arXiv → `Academic`) to disambiguate UI terms (*Branch* in IDE vs. Office). **Scope:** context selects among terms your glossary, packs or the bundled database contain, and is passed to the optional AI engine; the default Google engine translates without it.
 * **Adaptive OCR:** **Tesseract** (default), **Windows OCR**, and **RapidOCR (ONNX)** with dark-mode inversion, upscaling, monospace code repair, and layout-aware paragraph grouping.
-* **Hybrid Translation Chain:** `Glossary → Domain Packs → Local DB → Translation Memory → Cache → Engine Chain` (Google default, MyMemory, LibreTranslate, Offline Argos, DeepL, Azure, and context-aware AI/LLM) with fallback and circuit breaker.
+* **Hybrid Translation Chain:** `Glossary → Domain Packs → Local DB → Translation Memory → Cache → Engine Chain` (Google default, MyMemory, LibreTranslate, Offline Argos, DeepL, Azure, Google Cloud with your own key, and context-aware AI/LLM) with fallback and circuit breaker.
 * **CJK Readings & Speech (`🔊`):** Chinese Pinyin (optional `pypinyin`), built-in Korean Revised Romanization (zero extra deps), optional Japanese Romaji (`pykakasi`, Kana-gated), and Windows TTS with optional **WinRT OneCore** voices, automatic **SAPI5** fallback, and **`0.75x–1.25x`** speech-rate control.
 * **UI & Productivity:** Multi-monitor High-DPI snipping, pinnable cards (`📌`), quick **note & tags** on saved entries, in-place **Lens**, hover-to-translate, **Watch mode** for captions and dialogues, selected-text capture without OCR, 5 WCAG-checked themes, EN/VI interface, and `Ctrl+K` Command Palette.
 * **Glossary & Study:** Digit-safe fuzzy matching, SM-2 flashcards, quiz mode, Anki (`.apkg` / CSV) & Markdown export, plus rolling backups and folder sync.
@@ -141,7 +141,7 @@ Outputs `dist/ContextualUITranslator.exe` and `dist/SHA256SUMS.txt`. `build.spec
 ## Privacy
 
 * **Screenshots** are processed in memory and never written to disk.
-* **Google Translate** is the only online engine enabled by default (unofficial endpoint); all other online/AI engines are opt-in. API keys use **Windows Credential Manager** when `keyring` is installed (otherwise memory-only) and are never written to `config.json`.
+* **Google Translate** is the only online engine enabled by default (unofficial endpoint, no key); the official *Google Cloud (API key)* engine is separate ([setup](docs/ENGINES.md#google-cloud-translation-with-your-own-key)). All other online/AI engines are opt-in. API keys use **Windows Credential Manager** when `keyring` is installed (otherwise memory-only) and are never written to `config.json`.
 * **Telemetry & update checks** are opt-in (off by default) and never send text, paths, or screenshots. See [`docs/PRIVACY_AND_TELEMETRY.md`](./docs/PRIVACY_AND_TELEMETRY.md).
 
 ---

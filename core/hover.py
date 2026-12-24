@@ -7,8 +7,8 @@ paid LLM, on every poll). Now:
 * ``block_at`` picks the block whose box contains the cursor (the smallest one if boxes overlap); if none contains it, the
   nearest block within ``tolerance`` pixels; otherwise nothing is translated (no guessing).
 * ``HoverBudget.engines()`` returns the engine ids hover may use. By default only CHEAP engines (local or free, no key, no
-  per-request cost): ``offline``, ``google``, ``mymemory``, ``libretranslate``. Metered engines (``deepl``, ``azure``) are never
-  used by hover. The LLM engine is added only when the user switched ``hover_allow_llm`` on, and then at most
+  per-request cost): ``offline``, ``google``, ``mymemory``, ``libretranslate``. Metered engines (``deepl``, ``azure``,
+  ``google_cloud``) are never used by hover. The LLM engine is added only when the user switched ``hover_allow_llm`` on, and then at most
   ``hover_llm_per_minute`` hover translations per rolling minute may use it.
 """
 from __future__ import annotations
@@ -20,7 +20,7 @@ from typing import Callable, Deque, Optional, Sequence, Tuple
 
 Rect = Tuple[int, int, int, int]            # x, y, width, height (pixels of the grabbed image)
 CHEAP_ENGINES: Tuple[str, ...] = ("offline", "google", "mymemory", "libretranslate")
-METERED_ENGINES: Tuple[str, ...] = ("deepl", "azure")
+METERED_ENGINES: Tuple[str, ...] = ("deepl", "azure", "google_cloud")
 LLM_ENGINE = "llm"
 DEFAULT_TOLERANCE = 12.0
 

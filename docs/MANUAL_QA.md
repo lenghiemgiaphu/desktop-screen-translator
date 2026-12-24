@@ -183,6 +183,7 @@ v3.0 was written in a sandbox without a Windows desktop and without PyQt5. Run `
 ### Engines (each needs its own account / pack; test what you use)
 - [ ] Default: only Google on; badge says Google. Enable MyMemory below it, unplug the network: error cards show a specific message and Retry works.
 - [ ] Settings -> Translation engines: drag to reorder; *Test connection* for DeepL / Azure / LibreTranslate / AI shows OK or a clear failure; the key box is empty after reopening ("stored in Credential Manager" placeholder); `cmdkey /list` shows the entry; **grep `%APPDATA%\ContextualUITranslator` for the key: nothing.**
+- [ ] *Google Cloud (API key)*: *Test connection* with a real key gives a French word; with a wrong key it names the key as the problem; with the engine first in the list a capture shows its name on the badge.
 - [ ] AI engine: with Anthropic or a local OpenAI-compatible server, "Branch" in an IDE gives the IDE term; a stored glossary term is respected; the cost counter grows.
 - [ ] Offline (needs `pip install argostranslate` and a pack): with the network off, an unresolved line still translates.
 - [ ] OCR engine *Windows*: Windows OCR installed languages only; *ONNX* (needs rapidocr-onnxruntime): Chinese menu reads better than Tesseract? Report numbers with `scripts/benchmark_backends.py`.
