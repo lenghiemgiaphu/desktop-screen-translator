@@ -93,9 +93,13 @@ def build_registry(results: Path, study_results: Path, input_roots: Dict[str, Di
     def row(name: str, table: str = "comparisons", **where: str) -> dict:
         return _pick([{k: str(v) if k in where else v for k, v in r.items()} for r in doc(name)[table]], **where)
 
+    def limited(found: dict, key: str, fmt: Callable = pct) -> str:
+        """A value that exists only where a refusal limit was found."""
+        return "no limit" if found["limit"] is None else fmt(found[key])
+
     def seeds(name: str, table: str, key: str, fmt: Callable = pct, **where: str) -> Callable[[], str]:
         """The value of every training seed, because the criteria apply to each of them."""
-        return lambda: " / ".join("no limit" if v is None else fmt(v) for v in (row(name, table, arm=f"tuned_{s}", **where)[key] for s in (1, 2, 3)))
+        return lambda: " / ".join(limited(row(name, table, arm=f"tuned_{s}", **where), key, fmt) for s in (1, 2, 3))
 
     def study() -> dict:
         return load_result(study_results / "study_analysis.json")
@@ -116,7 +120,9 @@ def build_registry(results: Path, study_results: Path, input_roots: Dict[str, Di
                     f"{prefix}.effect": lambda: effect(row(name, **where)),
                     f"{prefix}.p": field("permutation_p", p_value), f"{prefix}.p_holm": field("permutation_p_holm", p_value),
                     f"{prefix}.n_terms": field("n_terms"), f"{prefix}.n_cases": field("n_cases"),
-                    f"{prefix}.n_programs": field("n_programs")})
+                    f"{prefix}.n_programs": field("n_programs"),
+                    f"{prefix}.programs": lambda: "[{}, {}]".format(*(points(row(name, **where)[f"program_ci95_{e}"]) for e in ("lo", "hi"))),
+                    f"{prefix}.terms": lambda: "{} / {}".format(*(row(name, **where)[f"terms_{arm}_better"] for arm in "ba"))})
 
     for lang in ("vi", "zh_CN"):
         add(f"natural.{lang}", "x1_natural", lang=lang, set="contested", a="frequent", b="context")
@@ -135,13 +141,14 @@ def build_registry(results: Path, study_results: Path, input_roots: Dict[str, Di
         where = {"table": "finding", "lang": lang, "primary": "True", **where}
         add(prefix, name, **where)
         reg[f"{prefix}.baseline"] = lambda name=name, where=where: str(row(name, **where)["a"])
-        reg[f"{prefix}.programs"] = lambda name=name, where=where: "[{}, {}]".format(*(points(row(name, **where)[f"program_ci95_{e}"]) for e in ("lo", "hi")))
         for h in "ab":
             key = f"H{6 if guide else 7}{h} {lang}"
             reg[f"{prefix}.verdict_{h}"] = lambda name=name, key=key: str(doc(name)["verdicts"][key])
         if guide:
-            for key in ("wrong_share", "present_right"):
+            for key, short in (("wrong_share", "wrong"), ("present_right", "right")):
                 reg[f"{prefix}.{key}"] = seeds(name, "refusing", key, lang=lang, terms="unseen")
+                reg[f"{prefix}.baseline_{short}"] = lambda lang=lang, key=key, where=where: limited(
+                    row("x7_guide", "refusing", lang=lang, terms="unseen", arm=str(row("x7_guide", **where)["a"])), key)
             reg[f"{prefix}.untrained"] = lambda lang=lang: pct(row("x7_guide", "finding", lang=lang, terms="unseen", a="embed")["rate_a"])
         else:
             for key, fmt in (("shown", pct), ("places", lambda v: f"{v:.2f}"), ("empty", pct)):
@@ -153,8 +160,14 @@ def build_registry(results: Path, study_results: Path, input_roots: Dict[str, Di
         for key in ("wrong_share", "present_right"):
             def per_seed(key: str = key, lang: str = lang) -> str:
                 rows = [row("x9_verify", "refusing", lang=lang, arm="verified", seed=s) for s in ("1", "2", "3")]
-                return " / ".join("no limit" if r["limit"] is None else pct(r[key]) for r in rows)
+                return " / ".join(limited(r, key) for r in rows)
             reg[f"{prefix}.{key}"] = per_seed
+
+        def reach(lang: str = lang) -> str:
+            """Mean of the three seeds, without and with the second model."""
+            return " / ".join(pct(sum(row("x9_verify", "refusing", lang=lang, arm=arm, seed=s)["reach"] for s in ("1", "2", "3")) / 3)
+                              for arm in ("similarity", "verified"))
+        reg[f"{prefix}.reach"] = reach
     return reg
 
 

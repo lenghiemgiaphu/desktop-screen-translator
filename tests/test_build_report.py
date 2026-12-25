@@ -80,6 +80,42 @@ class BuildReportTests(unittest.TestCase):
             self.assertIn(written, questions)
             self.assertEqual(reg[name + ".effect"](), written.replace("*", "").replace("+", ""))
 
+    def test_the_sentences_between_the_tables_still_fit_the_numbers(self):
+        """The report explains the tables in words, and no build can fill these in."""
+        reg = br.build_registry(ROOT / "results", self.dir, br.default_input_roots())
+
+        def interval(name):
+            return [float(x) for x in reg[name]().strip("[]").split(", ")]
+        for name in ("natural.zh_CN", "soft.hard", "senses.marked", "senses.divergent"):
+            self.assertLess(interval(name + ".programs")[1], 0, name)              # 5.3 and 8.1: worse when programs are resampled
+        for name in ("natural.vi", "natural.vi.wrong"):
+            low, high = interval(name + ".programs")
+            self.assertTrue(low < 0 < high, name)                                   # 5.1: may depend on a few programs
+        low, high = interval("soft.programs")
+        self.assertTrue(0 < low and high < 1)                                       # 5.2
+        for lang in ("vi", "zh_CN"):
+            context, frequent = map(int, reg[f"natural.{lang}.terms"]().split(" / "))
+            self.assertLess(context, frequent)                                      # 5.1
+        rows = json.loads((ROOT / "results" / "x7_guide.json").read_text(encoding="utf-8"))["refusing"]
+        seeds = [r["present_right"] for r in rows if r["lang"] == "vi" and r["terms"] == "unseen" and r["arm"].startswith("tuned")]
+        self.assertGreater(float(reg["guide.vi.baseline_right"]().split()[0]), 100 * max(seeds))        # 6.1
+        self.assertLess(float(reg["guide.vi.baseline_wrong"]().split()[0]), 5)
+        held = [lang for lang in br.SHORTLIST_LANGS if reg[f"shortlist.{lang}.verdict_a"]() == reg[f"shortlist.{lang}.verdict_b"]() == "supported"]
+        self.assertEqual(len(held), 4)                                              # 6.2
+        rows = json.loads((ROOT / "results" / "x9_verify.json").read_text(encoding="utf-8"))["refusing"]
+        over = {r["lang"] for r in rows if r["arm"] == "similarity" and (r["wrong_share"] or 0) > 0.05}
+        self.assertEqual(over, {"zh_CN", "es"})                                     # 6.3
+
+    def test_a_missing_limit_is_not_written_as_zero(self):
+        reg = br.build_registry(ROOT / "results", self.dir, br.default_input_roots())
+        self.assertEqual(reg["guide.vi.present_right"](), "7.6 % / no limit / no limit")
+        self.assertEqual(reg["refusing.vi.reach"](), "31.5 % / 40.8 %")
+
+    def test_synthetic_results_cannot_be_quoted(self):
+        for name in ("x2_translation_memory", "x4_watch"):
+            with self.assertRaises(br.ReportError):
+                br.load_result(ROOT / "results" / f"{name}.json")
+
     def test_numbers_are_written_without_surprises(self):
         self.assertEqual([br.points(x) for x in (-0.0001, 0.05994, "-0.0141")], ["0.0", "6.0", "-1.4"])
         self.assertEqual([br.p_value(x) for x in (0.00005, 0.0412, 0.45)], ["< 0.001", "= 0.041", "= 0.45"])

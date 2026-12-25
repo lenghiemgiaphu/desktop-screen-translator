@@ -39,6 +39,7 @@ from core.translator import HybridTranslator  # noqa: E402
 from . import stats  # noqa: E402
 from .common import provenance, write_result  # noqa: E402
 
+BANNER = "SYNTHETIC STREAMS AND FAKE ENGINE - mechanism check, not evidence about real engines - NOT FOR REPORTING"
 LANGS = {"vi": "Vietnamese", "ru": "Russian", "ja": "Japanese"}
 
 
@@ -342,4 +343,4 @@ def execute(seed: int, quick: bool, out_dir: Optional[Path] = None, stream_path:
                    "together with the fix it checks; its http_error family is a known unsolved case."),
         "wrong_reuse_taxonomy": dict(sorted(taxonomy.items())), "wrong_reuse_examples": examples,
     }
-    return write_result("x2_translation_memory", meta, payload, {"replay": rows, "by_family": fam_rows}, "", out_dir)
+    return write_result("x2_translation_memory", meta, payload, {"replay": rows, "by_family": fam_rows}, BANNER, out_dir)

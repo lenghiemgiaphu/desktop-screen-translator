@@ -11,6 +11,8 @@ bảng thuật ngữ theo ứng dụng, chuỗi công cụ dịch (online / offl
 - Dữ liệu: bản dịch do người dịch của 17 chương trình mã nguồn mở, tám ngôn ngữ, cố định bằng mã băm. So sánh việc chọn theo lĩnh vực của chương trình với việc chọn bản dịch phổ biến nhất.
 - Các thuật ngữ còn tranh chấp, chênh lệch theo điểm phần trăm, khoảng tin cậy 95 %: tiếng Việt {{natural.vi.effect}}, tiếng Trung giản thể {{natural.zh_CN.effect}}: **chưa thấy lợi ích**.
 - Dùng làm trọng số mềm trên sáu ngôn ngữ mới: {{soft.effect}}. Trên {{senses.marked.n_terms}} thuật ngữ có nhiều nghĩa được đánh dấu: {{senses.marked.effect}}. Chưa thấy lợi ích.
+- Tìm một nút được nêu tên trong 30 nhãn ở ngôn ngữ khác, bộ mã hoá đã huấn luyện so với phương pháp nền tốt nhất: tiếng Việt {{guide.vi.effect}}, tiếng Trung giản thể {{guide.zh_CN.effect}}: được ủng hộ. Từ chối khi nút không có trên màn hình: **bị bác bỏ**,
+  kể cả khi thêm mô hình thứ hai trên sáu chương trình mới ở tám ngôn ngữ. Cả hai mô hình đều không nằm trong ứng dụng. Dữ liệu là danh sách nhãn, không phải màn hình thật.
 - Chưa chạy: nhận dạng chữ trên ảnh chụp màn hình thật, khảo sát người dùng. Bộ nhớ dịch và chế độ theo dõi: chỉ kiểm tra trên dữ liệu tổng hợp.
 
 **Giới hạn trung thực.** Tính năng riêng của Windows chưa được kiểm chứng bằng test tự động; engine Google mặc định là endpoint không chính

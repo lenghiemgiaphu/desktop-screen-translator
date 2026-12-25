@@ -8,7 +8,7 @@ benchmark, always with "synthetic, seed 7, tuned on it". Where an answer says [r
 2. **What is original?** Not the pieces (OCR, glossary, engines exist). The narrow, testable idea is using application / site context to select glossary senses, plus a learned placeholder translation memory. I do not claim it beats Google/DeepL in general.
 3. **Why not just use Google Translate / Lens?** General engines see no application context; mine does for terms in the glossary but covers far fewer terms. Honest limit: coverage of the shipped glossary is small (31 database entries + three starter packs).
 4. **Who is the user?** Students / developers reading foreign-language software UIs; user study not yet run, so I cannot claim usability results.
-5. **What did you measure and what not?** Three results on human data, all without a gain: neither "same domain wins" (X1 v2) nor a soft domain weight tested on six new languages (X1 v3) predicts a translator's choice better than the most common translation (RQ1b, RQ1c), and "same domain wins" shows no gain on about 100 terms with several meanings either (X1 v4, RQ1d). My first X1 v2 analysis was biased; a shuffle test exposed it and the numbers were withdrawn. Otherwise mechanism tests (X1 oracle, X2 synthetic) and an older synthetic OCR benchmark; no real-screenshot OCR, no user study, no Windows profile. [show `results/status.json`]
+5. **What did you measure and what not?** Six results on human data. Three are about context, all without a gain: neither "same domain wins" (X1 v2) nor a soft domain weight tested on six new languages (X1 v3) predicts a translator's choice better than the most common translation (RQ1b, RQ1c), and "same domain wins" shows no gain on about 100 terms with several meanings either (X1 v4, RQ1d). My first X1 v2 analysis was biased; a shuffle test exposed it and the numbers were withdrawn. Three are about finding a named control on a screen in another language: a small trained encoder finds it more often than every baseline (RQ6, RQ7), but it cannot refuse reliably when the control is missing (RQ6), and a second model did not reach the bounds for use in any of eight languages (RQ8). So none of these models is in the app. Otherwise mechanism tests (X1 oracle, X2 synthetic) and an older synthetic OCR benchmark; no real-screenshot OCR, no user study, no Windows profile. [show `results/status.json`]
 6. **What would refute your main hypothesis?** `docs/research/QUESTIONS.md` lists refutation criteria written before results.
 
 ## B. Technical
@@ -29,13 +29,13 @@ benchmark, always with "synthetic, seed 7, tuned on it". Where an answer says [r
 
 ## C. Evaluation and statistics
 21. **Why McNemar?** Paired binary outcomes (same items, two conditions); exact test for small discordant counts.
-22. **Why bootstrap and Holm?** CI of the accuracy difference without distribution assumptions; Holm controls family-wise error over all comparisons I ran (all are reported).
+22. **Why bootstrap and Holm?** CI of the accuracy difference without distribution assumptions; Holm controls the family-wise error over the primary tests named for each question before the run; everything else is labelled secondary.
 23. **What is the oracle KB and why is it not cheating?** It is labelled a mechanism test (perfect coverage by construction); I never present it as coverage.
 24. **Is UICT reliable?** Not yet: 375 AI-drafted items over 168 distinct terms (the unit of analysis), none reviewed, no agreement statistic. After review I report Cohen's kappa. [show `uict_tools.py stats`]
 25. **What is Cohen's kappa and why undefined sometimes?** Chance-corrected agreement; undefined if a rater never varies.
 26. **Why only 168 terms?** Time; items of one term are not independent, so the honest sample size is the number of terms (168 of 375 items, 34 of them re-statements in a browser context), and the statistics resample terms.
-27. **How do you avoid test-on-train?** Frozen test split for real screenshots (not built yet); reviewed-only guard; synthetic seed 7 declared contaminated.
-28. **Threats to validity?** Internal (draft gold, tuning on synthetic), external (two languages, six domains), construct (exact match is strict).
+27. **How do you avoid test-on-train?** Test programs, languages and criteria fixed before each run, and new programs for RQ8; a frozen test split for real screenshots (tooling built, no screenshot yet); reviewed-only guard; synthetic seed 7 declared contaminated.
+28. **Threats to validity?** Internal (draft gold, tuning on synthetic), external (UICT: two languages, six domains; translation files: eight languages, 17 and 6 programs, lists of labels and not real screens), construct (exact match is strict).
 29. **What does the user study do?** Within-subject tool vs manual lookup, SUS, paired Wilcoxon, effect sizes; pilot n >= 3 then n >= 12. [not run]
 30. **Why can a small pilot never be "significant"?** With n non-zero pairs the exact two-sided p cannot go below 2/2^n; the script says so.
 
@@ -56,4 +56,4 @@ benchmark, always with "synthetic, seed 7, tuned on it". Where an answer says [r
 42. **How did you use AI?** See `docs/AI_ASSISTANCE.md` - fill in what you designed, tested and found; do not claim more.
 43. **Which part can you explain best / least?** Be honest; use `docs/CODE_TOUR.md` to close gaps.
 44. **What would you build next?** Real-screenshot OCR evaluation, watch mode measured on real films and games, reviewed UICT >= 300 items, PySide6 migration.
-45. **Why should we believe your numbers?** Every number comes from a script and a data file, regenerated by one command, stamped with commit and environment; the report build refuses draft / stale results.
+45. **Why should we believe your numbers?** Every number in the report comes from a script and a result file stamped with commit and environment; the experiments on translations need the pinned files and, for RQ6 to RQ8, the trained weights; the report build refuses draft / stale results.

@@ -314,7 +314,8 @@ class X2Tests(unittest.TestCase):
             path = x2_tm.execute(1, True, Path(tmp))
             doc = json.loads(path.read_text(encoding="utf-8"))
             self.assertIn("fake engine", doc["limits"])
-            self.assertEqual(doc["banner"], "")                                       # synthetic, but labelled by `limits`
+            self.assertIn("SYNTHETIC", doc["banner"])                                 # so that build_report refuses to quote it
+            self.assertTrue(doc["not_for_reporting"])
 
 
 class RunAllTests(unittest.TestCase):
@@ -323,9 +324,12 @@ class RunAllTests(unittest.TestCase):
             self.assertEqual(run_all.main(["--quick", "--out", tmp]), 0)
             status = json.loads((Path(tmp) / "status.json").read_text(encoding="utf-8"))["experiments"]
             self.assertEqual(status["x1_context"]["status"], "NOT RUN")                # draft data, no flag
-            for key in ("x3_ocr_real_screens", "x4_watch_gating", "x5_windows_profile"):
+            for key in ("x3_ocr_real_screens", "x5_windows_profile"):
                 self.assertEqual(status[key]["status"], "NOT RUN")
                 self.assertTrue(status[key]["reason"])
+            for key in ("x1_natural", "x1_soft", "x1_senses", "x4_watch", "x7_guide", "x8_shortlist", "x9_verify"):
+                self.assertEqual(status[key]["status"], "ran separately", key)         # a tracked result must not be called NOT RUN
+                self.assertTrue((run_all.RESULTS / status[key]["file"]).is_file())
             self.assertEqual(status["x2_translation_memory"]["status"], "ran")
 
 

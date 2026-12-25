@@ -1,7 +1,7 @@
 # Research questions, hypotheses and refutation criteria (E0)
 
-Status: H1 to H5 were written **before any reportable result existed**. The first result on human data is X1 v2 (RQ1b, 2026-12-24, negative). All other
-runs were mechanism checks on `draft_ai` or synthetic data. Edits after the first reportable run must be
+Status: H1 to H5 were written **before any reportable result existed**. Results on human translations exist for RQ1b, RQ1c and RQ1d (no gain shown), RQ6, RQ7 and RQ8 (finding supported, refusing refuted). RQ2 and RQ4 were
+run on synthetic data only and are mechanism checks. RQ1 has no reportable result, because its items are `draft_ai`. RQ3 (real screens) and RQ5 (users) are NOT RUN. Edits after the first reportable run must be
 listed in the "Amendments" table at the end - a hypothesis is never silently rewritten.
 
 ## Problem and contribution under test
@@ -20,9 +20,9 @@ No claim of "state of the art", "outperforms" or "novel" is made anywhere in the
 
 * Headline numbers use `reviewed` UICT items only. `draft_ai` items (drafted by an AI assistant) can be run with
   `--allow-draft`, which stamps every output `NOT FOR REPORTING`.
-* Every number in a document comes from `results/` or `study/results/` through `scripts/build_report.py`, which fails on
-  a missing, stale (input-hash mismatch) or synthetic/draft result.
-* All comparisons that were run are reported (Holm correction over the whole family); none is dropped.
+* Every number in the report comes from `results/` or `study/results/` through `scripts/build_report.py`, which fails on
+  a missing, stale (input-hash mismatch) or synthetic/draft result. The tables in this file are typed; `tests/test_build_report.py` compares their primary results with the result files.
+* All comparisons that were run are in the result files; none is dropped. X1 v1 applies Holm to the whole family; from RQ1b on, Holm covers the primary tests named for each question, and everything else is labelled secondary.
 * Synthetic fixtures (`example_*`) exist only to test scripts and are labelled `SYNTHETIC - NEVER CITE`.
 
 ## RQ1 - Does application context improve terminology accuracy on ambiguous UI terms?
@@ -86,7 +86,7 @@ domain agree 3 to 9 points more often than programs of different domains, so the
 * **Design.** X1 v2 (`experiments/x1_natural.py`), leave one program out. A case is a (held-out program, term) with at least one other program of the same domain
   and one of another domain. Three arms see the same other programs: `frequent` (most used answer, no context), `context` (most used answer inside the
   held-out program's domain, ties broken by overall use) and `wrong` (the same rule with each other domain, averaged). A tie counts as the chance of a random pick.
-* **Analysis set.** `contested` cases: the other programs offer at least two different answers (elsewhere no rule can matter). All cases are reported next to it.
+* **Analysis set.** `contested` cases: the other programs offer at least two different answers (elsewhere no rule can matter). *Corrected after the first run: `contested` is decided per term, over all its programs (fourth entry in the Amendments).* All cases are reported next to it.
 * **Statistics.** Unit: the term (mean difference over its cases, each term counts once). Bootstrap over terms, sign-flip permutation test of the mean difference (the exact sign test is reported next to it), Holm over the two primary tests
   (`context` minus `frequent`, `contested`, one per language). A second bootstrap over held-out programs shows whether the result depends on a few programs.
 * **Refuted** for a language if the Holm-adjusted p >= 0.05, **or** the 95 % CI includes 0, **or** the gain is < 5 points (the threshold of H1), **or** the CI of
@@ -115,7 +115,9 @@ domain agree 3 to 9 points more often than programs of different domains, so the
   the data. The verdict stays "refuted", the claim "context hurts" does not.
 * The domain does carry information: the right domain beats a wrong one, and one program of the same domain is a better guide than one of another domain. It is not
   enough to make up for ignoring all other programs, which the hard rule does.
-* In vi the program-level intervals of all three comparisons include 0, so the vi effects may depend on a few programs.
+* In vi the program-level intervals of all three comparisons include 0, so the vi effects may depend on a few programs. In zh-CN the program-level interval of `context` minus `frequent` lies below 0: [-3.2, -0.6].
+* The sign test, which the design asks to report, points the same way: `frequent` is better on 160 terms and `context` on 86 in vi, 162 and 74 in zh-CN (p < 0.001 each). It counts terms and ignores how large the differences are, and it is
+  not the primary test (second entry in the Amendments).
 * **What this does not say.** Most contested terms differ in style, not in meaning. Whether context helps on truly ambiguous terms (*Branch*, *Pattern*), or with a glossary
   entry that its user wrote for one program, was not tested. No MT / LLM baseline was run.
 
@@ -148,7 +150,7 @@ Six new languages pooled: 775 terms, 10178 cases, 16 programs.
 | Comparison | Rates | Difference, 95 % CI | p |
 | :-- | :-- | --: | --: |
 | **`soft` minus `frequent`** (primary) | 49.1 % / 48.7 % | **+0.4** [-0.5, 1.2] | 0.42 |
-| `soft` minus `soft_wrong` | 49.1 % / 48.5 % | +0.6 [-1.1, 2.2] | 0.52 |
+| `soft` minus `soft_wrong` | 49.1 % / 48.5 % | +0.5 [-1.1, 2.2] | 0.52 |
 | `context` (hard rule) minus `frequent`, replication | 46.1 % / 48.7 % | **-2.6** [-3.8, -1.5] | < 0.001 |
 
 * The gain of 0.8 to 1.5 points on the development languages did not hold on new ones. Alone, no language is significant after Holm; the gain is positive in 5 of 6 (de -0.5).
@@ -201,6 +203,7 @@ with a weaker definition. This is a re-analysis of seen data, not a test on new 
 | `soft` minus `frequent` (secondary, no correction) | 1.8 [0.2, 3.7] | 1.1 [-0.8, 3.0] |
 
 * **The 5 points of H1 are outside both primary intervals.** On this data the lack of a gain is not only a lack of precision.
+* The program-level intervals of the primary comparison lie below 0 on both sets: [-5.1, -1.3] and [-5.9, -1.0]. They weight cases and do not decide the verdict, but they are a sign that the hard rule may be worse, not only useless.
 * The domain carries information here too: the real labels beat random ones. As in RQ1b, following the domain alone loses more, by ignoring the other programs, than it wins.
 * `soft` is above zero on `marked` only. It is one of many uncorrected secondary tests, its weight was tuned on two of the eight languages, and it is far below 5 points: a hint, not a finding.
 * No single language shows a gain (highest: ja on `marked`, 2.4 [-2.7, 8.3]). The contrast set (692 terms in neither set) gives -2.3 [-3.4, -1.1], much like the other two.
@@ -224,6 +227,9 @@ with a weaker definition. This is a re-analysis of seen data, not a test on new 
   (b) Wrong reuse happened: plural agreement outside Russian (`5 fichiers sélectionnés` answers "1 files selected") and value-dependent
   meaning (`Mã thoát 1 (lỗi)` answers "Exit code 0"). The old streams showed a wrong-reuse rate of 0 all the same, so that number was
   not evidence of safety.
+* **Result (synthetic streams, fake engine; `results/x2_translation_memory*`, run again on 2026-12-25).** On the three streams to which H2 applies, none of its refutation criteria is met. Calls to the engine with cache only and with cache plus memory:
+  `templated` 572 and 16 (vi), 38 (ru), 14 (ja); `mixed` 375 and 28, 50, 26; `static` 12 and 12, because nothing is left to save. Agreement is 100 % and the upper bound of the wrong-reuse rate 0.2 %. On `adversarial` every family except `http_error` shows
+  0 wrong reuses; with that family 7.7 to 18.2 % of the answers from the memory are wrong. This says that the mechanism follows the rules of the fake engine, and nothing about real engines.
 * **Still open.** Wording that depends on an arbitrary value ("HTTP 404 (not found)") is reused wrongly for another value. The `http_error` family of the
   `adversarial` stream measures this and shows wrong reuses by design; how often real engines answer like that is NOT MEASURED.
 
@@ -278,6 +284,8 @@ Watch mode re-translates a chosen screen area whenever its text changes (`core/w
 * The 60 texts per minute of `video` are mostly misreadings. The application stops at 30 requests per minute; X4 does not model that limit.
 * The margin of `fade` is thin: its lower bound is -1.9 points and the limit is -2.
 * **Status.** Mechanism check only: nothing has been measured on a real film, game or desktop.
+* **Reproduction.** The first run used code that was not committed yet (`09f66ab+dirty`). On 2026-12-25 the test seeds were run again from the clean published commit `2f6fec7`: apart from the measured cost of the gate in ms, every value is identical.
+  The tracked files are those of the second run. It is not new evidence.
 
 ## RQ5 - Do users complete UI-terminology tasks faster / more accurately with the tool, and rate its usability (SUS)?
 
@@ -348,6 +356,9 @@ The guide in the app (`core/guide.py`) uses the text baseline `translate` descri
   * **H6a is supported** in both languages. The training adds 24.2 (vi) and 15.9 points (zh-CN) to the same encoder as published. With 60 labels the gain stays (+9.3 and +8.8).
   * **H6b is refuted** in both languages. For vi two of three seeds never reach 5 % wrong answers on the calibration programs; for zh-CN the limit holds on the test programs, but fewer than 40 % of the present
     screens get the right answer, not 60 %.
+  * **The trained encoder does not refuse better than the best baseline in vi.** Under the same procedure (secondary, fixed in advance) `translate_embed_nllb` found a limit in vi: 3.2 % wrong among its answers and 12.3 % right on present
+    screens, more than any seed of `tuned`. In zh-CN both Opus-MT baselines exceeded 5 % wrong answers (7.0 and 7.4 %), and both NLLB baselines kept the limit with 23.1 and 19.8 % right, less than `tuned`.
+  * All terms together, seen and unseen, give the same picture: +9.9 (vi) and +8.5 points (zh-CN) over the best baseline. The `seen` terms alone were announced as a secondary result but are not in the result file.
   * The interval over programs rests on four programs, and inkscape and audacity hold 96 % of the vi cases. The threats below apply, above all: lists of strings are not a desktop, and Google was not a baseline.
   * The first start of the run was cut off by a restart of the machine during the translation step, before it computed or printed any score. The same command was started again; translations already made were reused.
   * Encoding one instruction and 30 labels took 0.03 s on 4 CPU cores (median).
@@ -365,7 +376,7 @@ The guide in the app (`core/guide.py`) uses the text baseline `translate` descri
   4. The files were used in RQ1b to RQ1d. Those runs compared answers between programs and did not measure this task, but the data are not new.
   5. Several GNOME programs share translators, so test and training programs are not fully independent.
 * **Related work.** UGIF (arXiv:2211.07615) follows English how-to steps on phone interfaces in other languages; MPR-GUI (arXiv:2512.00756) measures the gap between languages in screen understanding;
-  SafeGround (arXiv:2602.02419) calibrates refusals of models that point at controls. No claim of being first is made.
+  SafeGround (arXiv:2602.02419) calibrates refusals of models that point at controls. That these three exist was checked online on 2026-12-25; the author still has to read them. No claim of being first is made.
 
 ## RQ7 - Does marking up to three places work where a single answer was refuted?
 
@@ -476,7 +487,8 @@ the owner published the criteria and agreed to the download before the run.
   * The support in vi is worth little: the rule counts a seed without a limit as "no answers", not as a failure of H8a. Vietnamese goes from 3 to 14 % right answers.
   * At equal shares of wrong answers (`reach`, uses the solutions) the verifier adds 6 to 12 points. Part of the larger gain of H8a in ko comes from limits that were stricter than necessary for `similarity`.
   * **Limits do not carry over well.** They were set so that the bound stays below 5 % on the calibration programs, yet 7 of the 23 limits of `verified` gave more than 5 % on the new ones; dia and gnucash were the hardest. This is threat 3 of RQ6, now
-    observed.
+    observed. `similarity` had the same problem: 5 of its 22 limits, all in zh-CN and es.
+  * The development numbers above and the count of 9 in 72 runs cannot be checked from the repository: the output of `x9_verify dev` was not kept. They can be produced again with the pinned files and the weights.
   * The expectation written before the run was too optimistic for H8b in ja, fr, de and es and too pessimistic for H8a in vi.
   * The verifier adds 0.02 s per instruction on 4 CPU cores (median).
 * **Consequence.** By the decision rule nothing is built into the guide. The six programs are used up for this question in all eight languages.
@@ -503,6 +515,7 @@ the owner published the criteria and agreed to the download before the run.
 | 2026-12-25, fourteenth entry (**after** the RQ7 result) | RQ7: result added. Hypotheses, bounds and the decision rule are unchanged, although ko and de missed one bound by about 1 point or less. | The run of X8 from commit `071576a`. The four test programs are now used up in all eight languages. |
 | 2026-12-25, fifteenth entry (after the RQ7 result, before any new program was downloaded) | RQ8 / H8a / H8b added: refusing with a verifier that reads both labels together, to be tested on programs that no experiment has used. | Suggested by the refuted H6b and by a look at the wrong answers on the development and calibration programs, so it needs data that did not suggest it. |
 | 2026-12-25, sixteenth entry (**after** the RQ8 result) | RQ8: result added. Hypotheses, bounds and the decision rule are unchanged, although fr missed one bound by half a point. | The run of X9. The six new programs are now used up. |
+| 2026-12-25, seventeenth entry (review of all numbers against `results/`) | No hypothesis, criterion or verdict is changed. One value corrected: `soft` minus `soft_wrong` in RQ1c is +0.5, not +0.6. Added from the existing result files: program-level intervals and sign tests (RQ1b, RQ1d), refusing by the baselines (RQ6), limits of `similarity` (RQ8). RQ2 has a result section; X2 was run again because the tracked files predated the `adversarial` stream. X4 was run again from a clean commit, with identical values. | The results that were left out are mostly unfavourable to the tested idea, so they must be visible next to the others. |
 
 ## Reproduction
 

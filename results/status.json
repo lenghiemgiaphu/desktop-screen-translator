@@ -1,8 +1,47 @@
 {
+  "dataset": {
+    "by_domain": {
+      "academic": 39,
+      "browser": 49,
+      "design": 50,
+      "gaming": 73,
+      "ide": 88,
+      "office": 76
+    },
+    "by_status": {
+      "draft_ai": 375
+    },
+    "file": "data/uict/uict_draft.jsonl",
+    "kb_overlap_seen": {
+      "n_items": 61,
+      "n_terms": 25
+    },
+    "kb_overlap_unseen": {
+      "n_items": 314,
+      "n_terms": 143
+    },
+    "n_items": 375,
+    "n_terms": 168
+  },
   "experiments": {
     "x1_context": {
       "reason": "no reviewed items: draft_ai items cannot be used for headline results (pass --allow-draft to run for debugging; the output will say NOT FOR REPORTING)",
       "status": "NOT RUN"
+    },
+    "x1_natural": {
+      "file": "x1_natural.json",
+      "how": "python -m experiments.x1_natural: needs the pinned translation files",
+      "status": "ran separately"
+    },
+    "x1_senses": {
+      "file": "x1_senses.json",
+      "how": "python -m experiments.x1_senses: needs the pinned translation files",
+      "status": "ran separately"
+    },
+    "x1_soft": {
+      "file": "x1_soft.json",
+      "how": "python -m experiments.x1_soft: needs the pinned translation files",
+      "status": "ran separately"
     },
     "x2_translation_memory": {
       "file": "x2_translation_memory.json",
@@ -10,12 +49,13 @@
       "synthetic_stream_and_fake_engine": true
     },
     "x3_ocr_real_screens": {
-      "reason": "data/screens/ contains no owner-captured, annotated screenshots (tooling not yet built in this release)",
+      "reason": "data/screens/ contains no annotated screenshots (annotate some with scripts/annotate_screens.py)",
       "status": "NOT RUN"
     },
-    "x4_watch_gating": {
-      "reason": "Watch mode (Track P1) is not implemented in this release",
-      "status": "NOT RUN"
+    "x4_watch": {
+      "file": "x4_watch.json",
+      "how": "python -m experiments.x4_watch: synthetic streams, needs Tesseract, several minutes",
+      "status": "ran separately"
     },
     "x5_windows_profile": {
       "reason": "requires a real Windows machine; the owner runs scripts/measure_core.py and docs/MANUAL_QA.md",
@@ -24,23 +64,38 @@
     "x6_error_analysis": {
       "reason": "partial: failure taxonomies of X1 and X2 are in their result files; no real-use error log exists",
       "status": "NOT RUN"
+    },
+    "x7_guide": {
+      "file": "x7_guide.json",
+      "how": "python -m experiments.x7_guide: needs torch, 3.5 GB of pinned models and trained weights",
+      "status": "ran separately"
+    },
+    "x8_shortlist": {
+      "file": "x8_shortlist.json",
+      "how": "python -m experiments.x8_shortlist: needs the models of x7_guide and about two hours",
+      "status": "ran separately"
+    },
+    "x9_verify": {
+      "file": "x9_verify.json",
+      "how": "python -m experiments.x9_verify: needs the encoders of x7_guide, three trained verifiers and the translation files of RQ8",
+      "status": "ran separately"
     }
   },
   "meta": {
-    "app_version": "4.0.0",
-    "commit": "unknown",
-    "cpu_count": 12,
-    "created_utc": "2026-12-09T15:54:06Z",
+    "app_version": "4.2.0",
+    "commit": "98695dff8984",
+    "cpu_count": 4,
+    "created_utc": "2026-12-25T06:56:09Z",
     "input_sha256": {},
     "libraries": {
-      "PIL": "12.3.0",
-      "numpy": "2.5.4",
+      "PIL": "13.0.0",
+      "numpy": "2.5.3",
       "pytesseract": "0.3.13",
-      "rapidfuzz": "3.14.6"
+      "rapidfuzz": "3.14.7"
     },
-    "machine": "AMD64",
-    "platform": "Windows-11",
-    "python": "3.14.6",
+    "machine": "x86_64",
+    "platform": "Linux-6.18.44-fc-v5705-x86_64-with-glibc2.39",
+    "python": "3.13.18",
     "quick": false,
     "seed": 1234
   }

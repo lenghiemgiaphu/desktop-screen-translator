@@ -11,6 +11,8 @@ glossary with application context, engine chain (online / offline / AI), SQLite 
 - Data: human translations from 17 open-source programs, eight languages, pinned by hash. Following the program's domain was compared with taking the most common translation.
 - Contested terms, difference in points with 95 % CI: Vietnamese {{natural.vi.effect}}, Simplified Chinese {{natural.zh_CN.effect}}: **no gain shown**.
 - As a soft weight on six new languages: {{soft.effect}}. On {{senses.marked.n_terms}} terms with several marked meanings: {{senses.marked.effect}}. No gain shown.
+- Finding a named control among 30 labels in another language, trained encoder minus best baseline: Vietnamese {{guide.vi.effect}}, Simplified Chinese {{guide.zh_CN.effect}}: supported. Refusing when the control is missing: **refuted**,
+  also with a second model on six new programs in eight languages. Neither model is in the application. Lists of labels, not real screens.
 - Not run: text recognition on real screenshots, user study. Translation memory and watch mode: checked on synthetic data only.
 
 **Honest limits.** Windows-only features not verified by automated tests; Google default engine is unofficial; few programs per domain;

@@ -1,27 +1,74 @@
 {
-  "banner": "",
+  "banner": "SYNTHETIC STREAMS AND FAKE ENGINE - mechanism check, not evidence about real engines - NOT FOR REPORTING",
   "experiment": "x2_translation_memory",
-  "limits": "The fake engine implements rules written by the experimenter; this measures the memory's mechanism under those rules, not any real engine. Streams are generated (Zipf-weighted templates), not captured from use.",
+  "limits": "The fake engine implements rules written by the experimenter; this measures the memory's mechanism under those rules, not any real engine. Streams are generated (Zipf-weighted templates), not captured from use. The adversarial stream was written together with the fix it checks; its http_error family is a known unsolved case.",
   "meta": {
-    "app_version": "4.0.0",
-    "commit": "unknown",
-    "cpu_count": 12,
-    "created_utc": "2026-12-09T15:54:06Z",
+    "app_version": "4.2.0",
+    "commit": "98695dff8984",
+    "cpu_count": 4,
+    "created_utc": "2026-12-25T06:56:09Z",
     "input_sha256": {},
     "libraries": {
-      "PIL": "12.3.0",
-      "numpy": "2.5.4",
+      "PIL": "13.0.0",
+      "numpy": "2.5.3",
       "pytesseract": "0.3.13",
-      "rapidfuzz": "3.14.6"
+      "rapidfuzz": "3.14.7"
     },
     "lines_per_stream": 2000,
-    "machine": "AMD64",
-    "platform": "Windows-11",
-    "python": "3.14.6",
+    "machine": "x86_64",
+    "platform": "Linux-6.18.44-fc-v5705-x86_64-with-glibc2.39",
+    "python": "3.13.18",
     "quick": false,
     "seed": 1234
   },
-  "not_for_reporting": false,
-  "wrong_reuse_examples": [],
-  "wrong_reuse_taxonomy": {}
+  "not_for_reporting": true,
+  "wrong_reuse_examples": [
+    {
+      "category": "adversarial:http_error",
+      "lang": "vi",
+      "memory": "HTTP 403 (lỗi máy chủ)",
+      "reference": "HTTP 403 (bị cấm)",
+      "source": "HTTP error 403",
+      "stream": "adversarial"
+    },
+    {
+      "category": "adversarial:http_error",
+      "lang": "fr",
+      "memory": "HTTP 403 (erreur du serveur)",
+      "reference": "HTTP 403 (interdit)",
+      "source": "HTTP error 403",
+      "stream": "adversarial"
+    },
+    {
+      "category": "adversarial:http_error",
+      "lang": "ru",
+      "memory": "HTTP 404 (запрещено)",
+      "reference": "HTTP 404 (не найдено)",
+      "source": "HTTP error 404",
+      "stream": "adversarial"
+    },
+    {
+      "category": "adversarial:http_error",
+      "lang": "ja",
+      "memory": "HTTP 403 (サーバーエラー)",
+      "reference": "HTTP 403 (禁止)",
+      "source": "HTTP error 403",
+      "stream": "adversarial"
+    },
+    {
+      "category": "adversarial:http_error",
+      "lang": "ko",
+      "memory": "HTTP 403 (서버 오류)",
+      "reference": "HTTP 403 (금지됨)",
+      "source": "HTTP error 403",
+      "stream": "adversarial"
+    }
+  ],
+  "wrong_reuse_taxonomy": {
+    "adversarial/fr/adversarial:http_error": 292,
+    "adversarial/ja/adversarial:http_error": 292,
+    "adversarial/ko/adversarial:http_error": 292,
+    "adversarial/ru/adversarial:http_error": 152,
+    "adversarial/vi/adversarial:http_error": 292
+  }
 }

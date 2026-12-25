@@ -13,14 +13,14 @@
   "h4_verdict": "supported",
   "limits": "Streams written by the author of the gate: one font family, invented motion, no video compression. The time OCR takes is ignored. Nothing here was measured on a real film, game or desktop.",
   "meta": {
-    "app_version": "4.1.1",
-    "commit": "09f66abfb177+dirty",
+    "app_version": "4.2.0",
+    "commit": "2f6fec75d691",
     "cpu_count": 4,
-    "created_utc": "2026-12-24T12:00:03Z",
+    "created_utc": "2026-12-25T07:02:24Z",
     "input_sha256": {},
     "libraries": {
       "PIL": "13.0.0",
-      "numpy": "2.5.5",
+      "numpy": "2.5.3",
       "pytesseract": "0.3.13",
       "rapidfuzz": "3.14.7"
     },

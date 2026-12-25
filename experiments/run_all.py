@@ -58,6 +58,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         status["x3_ocr_real_screens"] = {"status": "NOT RUN", "reason": x3_reason}
     else:
         status["x3_ocr_real_screens"] = {"status": "ran", "file": x3_path.name, "split": "dev", "not_for_reporting": True}
+    for key, how in cfg["run_separately"].items():
+        done = (RESULTS / f"{key}.json").is_file()
+        status[key] = {"status": "ran separately", "file": f"{key}.json", "how": how} if done else {"status": "NOT RUN", "reason": how}
     for key, reason in cfg["not_run_reasons"].items():
         status[key] = {"status": "NOT RUN", "reason": reason}
 
