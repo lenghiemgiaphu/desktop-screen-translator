@@ -9,7 +9,7 @@ from PyQt5.QtGui import QColor, QFont, QFontMetricsF, QGuiApplication, QPainter
 from PyQt5.QtWidgets import QApplication, QLabel, QWidget
 
 from core.i18n import tr
-from core.lens_layout import LensItem, build_lens_items, hover_region
+from core.lens_layout import LAST_LINE, LINE_HEIGHT, LensItem, build_lens_items, hover_region, text_height
 from ui import zorder
 
 
@@ -65,18 +65,19 @@ class LensOverlay(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
         origin = self.geometry().topLeft()
-        for it in self.items:
-            x, y, w, h = it.box
-            rect = QRect(x - origin.x(), y - origin.y(), w, h)
+        placed = [(it, QRect(*it.box).translated(-origin)) for it in self.items]
+        for it, rect in placed:                              # every background first: close lines may overlap a little
             p.fillRect(rect, QColor(*it.background))
+        for it, rect in placed:
             font = QFont(self._font)
             font.setPixelSize(max(1, int(round(it.size))))
             p.setFont(font)
             p.setPen(QColor(*it.foreground))
-            line_h = it.size * 1.25
-            top = rect.top() + max(0, (h - len(it.lines) * line_h) / 2)
+            line_h = it.size * LINE_HEIGHT
+            spare = max(0, rect.height() - text_height(len(it.lines), it.size))
+            top = rect.top() + (spare - (LINE_HEIGHT - LAST_LINE) * it.size) / 2
             for i, line in enumerate(it.lines):
-                p.drawText(QRect(rect.left() + 2, int(top + i * line_h), max(1, w - 4), int(line_h) + 2),
+                p.drawText(QRect(rect.left() + 2, int(top + i * line_h), max(1, rect.width() - 4), int(line_h) + 2),
                            Qt.AlignLeft | Qt.AlignVCenter, line)
         p.end()
 

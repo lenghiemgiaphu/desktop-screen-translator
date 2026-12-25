@@ -70,11 +70,11 @@ class WrapAndFitTests(unittest.TestCase):
 
     def test_fit_returns_the_largest_size_that_fits(self):
         size, lines = L.fit_font_size("Open the file", 120, 30, measure)
-        self.assertTrue(len(lines) * size * 1.25 <= 30)
+        self.assertLessEqual(L.text_height(len(lines), size), 30)
         bigger, _ = L.fit_font_size("Open the file", 120, 30, lambda s, sz: measure(s, sz))
         too_big = size + 0.5
         lines_big = L.wrap_text("Open the file", 120, lambda s: measure(s, too_big))
-        self.assertTrue(len(lines_big) * too_big * 1.25 > 30 or max(measure(l, too_big) for l in lines_big) > 120.5)
+        self.assertTrue(L.text_height(len(lines_big), too_big) > 30 or max(measure(l, too_big) for l in lines_big) > 120.5)
 
     def test_tiny_box_falls_back_to_the_minimum_size(self):
         size, lines = L.fit_font_size("Something long here", 10, 8, measure)
@@ -87,8 +87,16 @@ class WrapAndFitTests(unittest.TestCase):
         it = items[0]
         self.assertEqual(it.background, (20, 20, 20))
         self.assertEqual(it.foreground, (255, 255, 255))
-        self.assertEqual(it.box[:2], (100 + 6, 50 + 6))
+        self.assertEqual(it.box[:2], (100 + 6 - 2, 50 + 6 - 2))     # 2 px larger than the OCR box on every side
         self.assertGreater(it.size, 6)
+
+    def test_one_line_is_about_as_tall_as_the_text_it_replaces(self):
+        img = Image.new("RGB", (400, 100), "white")
+        # A line at 16 px: the OCR box holds only the letters, 12 px for "Settings" without the g, 15 px with it.
+        for height in (12, 15):
+            it = L.build_lens_items([((10, 10, 300, height), "Cài đặt")], img, (0, 0), 1.0, measure)[0]
+            self.assertGreaterEqual(it.size, 0.8 * 16)
+            self.assertLessEqual(it.size, 1.1 * 16)
 
 
 class HoverTests(unittest.TestCase):

@@ -444,3 +444,18 @@ def test_retry_resends_only_the_failed_lines(qtbot, services):
     failed_card.retry_btn.click()
     assert all(r.ok for r in overlay.results)
     assert sent == ["bad line"]
+
+
+@pytest.mark.parametrize("name", ["Vietnamese", "Chinese (Simplified)"])
+def test_the_language_box_shows_the_whole_name(qtbot, services, name):
+    from ui.overlay import LanguageBox
+    overlay = make(qtbot, services, texts=["Settings"])
+    overlay.show()
+    qtbot.waitExposed(overlay)
+    overlay._commit_language(name)
+    qtbot.wait(10)
+    edit = overlay.lang_combo.lineEdit()
+    assert edit.text() == name and edit.cursorPosition() == 0        # a name that is too long loses its end, not its start
+    needed = edit.fontMetrics().horizontalAdvance(name) + LanguageBox.ARROW_AND_MARGINS
+    assert overlay.lang_combo.width() >= needed
+    assert overlay.lang_combo.geometry().right() < overlay.pin_btn.geometry().left()

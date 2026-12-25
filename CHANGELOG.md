@@ -1,6 +1,12 @@
 # Changelog
 All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Older history: `docs/CHANGES_v2.md`.
 
+## [Unreleased]
+### Fixed
+- **The Lens drew the translation much smaller than the original text** and left specks of the old letters around it. The painted area is now 2 px larger on every side, and a single line is about as tall as the
+  text it replaces, if the translation is not too wide. **Not yet tried on a real desktop.**
+- The language box of the result window cut the first letters of a long name such as *Chinese (Simplified)*.
+
 ## [4.3.0] - "Faster captures and redrawn windows" (2026-12-25)
 This version closes the feature work: from here on only fixes.
 

@@ -10,7 +10,7 @@ import time
 import dataclasses
 from typing import Dict, List, Optional
 
-from PyQt5.QtCore import QPoint, Qt, QTimer, pyqtSignal
+from PyQt5.QtCore import QPoint, QSize, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QGuiApplication, QKeySequence
 from PyQt5.QtWidgets import (QActionGroup, QApplication, QComboBox, QCompleter, QFrame, QHBoxLayout, QLabel, QLineEdit,
                              QMenu, QProgressBar, QPushButton, QScrollArea, QShortcut, QVBoxLayout, QWidget)
@@ -64,6 +64,29 @@ def save_report_text(report: SaveReport) -> str:
     if report.failed:
         return tr("ov.not_saved") if report.failed == 1 else tr("ov.not_saved_n", n=report.failed)
     return tr("popup.already_saved") if report.skipped else tr("ov.save_none")
+
+
+class LanguageBox(QComboBox):
+    """The language box in the header. It is wide enough for the chosen name and shows the name from its first letter.
+
+    Qt does not count the arrow, which is an action inside the line edit. So "Chinese (Simplified)" lost its first letters."""
+
+    ARROW_AND_MARGINS = 44         # arrow with its gap, text margins of the line edit, padding and border of the box
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._name = ""
+
+    def show_name(self, name: str) -> None:
+        self._name = name
+        self.setCurrentText(name)
+        self.lineEdit().setCursorPosition(0)
+        self.updateGeometry()
+
+    def sizeHint(self) -> QSize:
+        hint = super().sizeHint()
+        text = self.lineEdit().fontMetrics().horizontalAdvance(self._name) if self.lineEdit() else 0
+        return QSize(max(hint.width(), text + self.ARROW_AND_MARGINS), hint.height())
 
 
 class MultiLineOverlay(PinnableWindow, QWidget):
@@ -291,14 +314,14 @@ class MultiLineOverlay(PinnableWindow, QWidget):
 
         self._lang_names = {display_name(name): name for name in LANG_MAP}
         shown = list(self._lang_names)
-        self.lang_combo = QComboBox()
+        self.lang_combo = LanguageBox()
         self.lang_combo.setObjectName("LangCombo")
         self.lang_combo.setAccessibleName(tr("ov.translate_to"))
         self.lang_combo.addItems(shown)
         self.lang_combo.setEditable(True)
         self.lang_combo.setInsertPolicy(QComboBox.NoInsert)
         self.lang_combo.lineEdit().setPlaceholderText(tr("ov.search_language"))
-        self.lang_combo.setCurrentText(display_name(self.target_lang))
+        self.lang_combo.show_name(display_name(self.target_lang))
         arrow = self.lang_combo.lineEdit().addAction(icon("chevron_down", self.theme), QLineEdit.TrailingPosition)
         arrow.triggered.connect(self.lang_combo.showPopup)      # the flat combo box draws no arrow of its own
         completer = QCompleter(shown, self)
@@ -960,7 +983,7 @@ class MultiLineOverlay(PinnableWindow, QWidget):
     # ------------------------------------------------------------ language box
     def _set_combo_text(self, name: str) -> None:
         blocked = self.lang_combo.blockSignals(True)
-        self.lang_combo.setCurrentText(display_name(name))
+        self.lang_combo.show_name(display_name(name))
         self.lang_combo.blockSignals(blocked)
 
     def _commit_language(self, text: str) -> None:

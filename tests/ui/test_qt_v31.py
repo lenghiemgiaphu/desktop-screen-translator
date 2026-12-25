@@ -164,6 +164,28 @@ def test_lens_payload_is_none_without_a_capture_rect(qtbot, services):
     assert overlay.lens_payload() is None
 
 
+def test_the_lens_covers_the_old_text_and_close_lines_keep_theirs(qtbot):
+    from PIL import Image
+    from PyQt5.QtGui import QColor
+    from ui.lens import LensOverlay
+    lens = LensOverlay()
+    qtbot.addWidget(lens)
+    # Two lines whose painted areas overlap: the background of the second must not wipe the letters of the first.
+    boxes = [((10, 10, 100, 12), "gggggg"), ((10, 24, 100, 12), "x")]
+    page = Image.new("RGB", (200, 60), "white")
+    lens.show_items(boxes, page, QRect(0, 0, 200, 60))
+
+    def shot():
+        return lens.grab().toImage().scaled(200, 60)
+    both = shot()
+    for x, y in ((8, 8), (111, 8), (8, 37), (111, 37)):              # 2 px outside the OCR boxes
+        assert both.pixelColor(x, y) == QColor("white")
+    lens.items = lens.items[:1]
+    alone = shot()
+    rows = range(8, 24)
+    assert [both.pixel(x, y) for y in rows for x in range(8, 112)] == [alone.pixel(x, y) for y in rows for x in range(8, 112)]
+
+
 # ---------------------------------------------------------------------------------------- settings
 def test_context_page_round_trip_and_test_box(qtbot, config):
     from ui.context_settings import ContextPage

@@ -26,7 +26,7 @@ from typing import Dict, List, Optional
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-CONTROLS = {"QPushButton", "QToolButton", "QLineEdit", "QComboBox", "QCheckBox", "QRadioButton", "QSpinBox", "QSlider",
+CONTROLS = {"QPushButton", "QToolButton", "QLineEdit", "QComboBox", "LanguageBox", "QCheckBox", "QRadioButton", "QSpinBox", "QSlider",
             "QPlainTextEdit", "QTextEdit", "QListWidget", "QTableWidget", "QTreeWidget", "QTabWidget"}
 BUTTONS = {"QPushButton", "QToolButton"}
 HIGH_CONTRAST_MARKERS = ("SPI_GETHIGHCONTRAST", "HIGHCONTRAST", "forced-colors", "forced_colors", "highcontrast")
@@ -79,7 +79,7 @@ def audit_file(path: Path) -> Dict[str, object]:
     icon_only_unnamed = sorted(a for a, c in controls.items()
                                if c["kind"] in BUTTONS and not c["has_text"] and a not in named)
     unnamed_edits = sorted(a for a, c in controls.items()
-                           if c["kind"] in ("QLineEdit", "QComboBox", "QSpinBox", "QPlainTextEdit", "QTextEdit")
+                           if c["kind"] in ("QLineEdit", "QComboBox", "LanguageBox", "QSpinBox", "QPlainTextEdit", "QTextEdit")
                            and a not in named)
     return {"controls": len(controls), "named": len([a for a in controls if a in named]),
             "icon_only_buttons_without_accessible_name": icon_only_unnamed,

@@ -130,9 +130,17 @@ def wrap_text(text: str, max_width: float, measure: Callable[[str], float]) -> L
     return [l for l in lines if l] or [""]
 
 
+LINE_HEIGHT = 1.25              # distance between two lines, in font sizes
+LAST_LINE = 1.15                # the last line needs room for its letters only: accents and descenders, no gap below
+
+
+def text_height(lines: int, size: float) -> float:
+    return ((lines - 1) * LINE_HEIGHT + LAST_LINE) * size
+
+
 def fit_font_size(text: str, box_w: float, box_h: float,
-                  measure: Callable[[str, float], float], line_height: float = 1.25,
-                  min_size: float = 6.0, max_size: float = 40.0) -> Tuple[float, List[str]]:
+                  measure: Callable[[str, float], float], min_size: float = 6.0,
+                  max_size: float = 40.0) -> Tuple[float, List[str]]:
     """Largest font size (0.5 pt steps) whose wrapped text fits the box; falls back to ``min_size``.
 
     ``measure(text, size)`` returns the pixel width of one line at that size."""
@@ -144,7 +152,7 @@ def fit_font_size(text: str, box_w: float, box_h: float,
         def measure_at(s: str, size: float = size) -> float:             # size bound per iteration
             return measure(s, size)
         lines = wrap_text(text, box_w, measure_at)
-        if len(lines) * size * line_height <= box_h and all(measure(l, size) <= box_w + 0.5 for l in lines):
+        if text_height(len(lines), size) <= box_h and all(measure(l, size) <= box_w + 0.5 for l in lines):
             best, lo = (size, lines), mid + 1
         else:
             hi = mid - 1
@@ -156,7 +164,7 @@ def fit_font_size(text: str, box_w: float, box_h: float,
 
 @dataclass(frozen=True)
 class LensItem:
-    box: Rect                      # logical screen coordinates
+    box: Rect                      # logical screen coordinates: the painted area, a little larger than the text
     text: str
     background: RGB
     foreground: RGB
@@ -166,14 +174,18 @@ class LensItem:
 
 def build_lens_items(blocks: Sequence[Tuple[Rect, str]], image, capture_origin: Tuple[int, int], dpr: float,
                      measure: Callable[[str, float], float], pad: int = 2) -> List[LensItem]:
-    """``blocks`` = ``[(ocr box in image pixels, translated text)]`` -> ready-to-paint items."""
+    """``blocks`` = ``[(ocr box in image pixels, translated text)]`` -> ready-to-paint items.
+
+    An OCR box ends at the letters. So the painted area is ``pad`` larger on every side: it covers the soft edges of the old
+    letters, and the new text may be about as tall as the old one."""
     items: List[LensItem] = []
     for box, text in blocks:
         if not text.strip():
             continue
         bg = estimate_background(border_pixels(image, box))
         x, y, w, h = map_box_to_screen(box, capture_origin, dpr)
-        size, lines = fit_font_size(text, max(4, w - 2 * pad), max(4, h - 2 * pad), measure)
+        x, y, w, h = x - pad, y - pad, w + 2 * pad, h + 2 * pad
+        size, lines = fit_font_size(text, max(4, w - 2 * pad), h, measure)
         items.append(LensItem((x, y, w, h), text, bg, readable_text_colour(bg), size, tuple(lines)))
     return items
 
