@@ -7,8 +7,8 @@ The user follows a tutorial in one language while the program is shown in anothe
 * ``find``         - label (original and translated) + candidates -> FOUND, AMBIGUOUS or MISSING.
 
 The guide only ever points at text that was read from the screen, and it prefers "not found" to a wrong place: a wrong
-arrow makes the user click something else. The limits below were set by hand and are not calibrated; the experiment
-that will calibrate them is RQ6 in ``docs/research/QUESTIONS.md``.
+arrow makes the user click something else. The limits below were set by hand and are not calibrated. A trained encoder
+finds labels more often but could not refuse reliably, so it is not used here (RQ6 in ``docs/research/QUESTIONS.md``).
 """
 from __future__ import annotations
 

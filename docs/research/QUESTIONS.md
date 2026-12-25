@@ -289,7 +289,7 @@ Watch mode re-translates a chosen screen area whenever its text changes (`core/w
 
 ## RQ6 - Can a small local model find the control that an English instruction names on a screen in another language?
 
-Written on 2026-12-24, before any model was chosen by its result, before the experiment (X7) was coded, and before any pair was built from the files. **Status: test NOT RUN**; the model is trained and its settings are frozen.
+Written on 2026-12-24, before any model was chosen by its result, before the experiment (X7) was coded, and before any pair was built from the files. **Status: ran once on 2026-12-24. H6a is supported, H6b is refuted, both for vi and zh-CN.**
 The guide in the app (`core/guide.py`) uses the text baseline `translate` described here. Its limits (80, 25, 5) were set by hand and are **not calibrated**.
 
 * **Setting.** A person follows an English tutorial ("click *Merge Down*") while the program is shown in Vietnamese or Chinese. The rule may only choose one of the labels on the screen, or answer
@@ -333,6 +333,30 @@ The guide in the app (`core/guide.py`) uses the text baseline `translate` descri
 
   The baselines on the same program, for orientation (vi / zh-CN): `embed` 60.1 / 75.6 %, `translate_opus` 14.8 / 83.7 %, `translate_embed_opus` 16.1 / 86.4 %, `translate_nllb` 61.6 / 74.5 %,
   `translate_embed_nllb` 72.9 / 79.0 %; the three trained seeds 84.3, 84.4, 85.3 / 92.2, 92.8, 91.8 %. The SHA-256 of the trained weights is in `experiments/configs/x7_guide.json`.
+* **Result** (`results/x7_guide.json`, from the clean commit `7aae326`, which froze the code, settings and weights). Unseen terms on the four test programs.
+
+  | H6a: right label among 30 | terms | best baseline | tuned (3 seeds) | gain [95 % CI] | Holm p | interval over programs |
+  | :-- | --: | --: | --: | --: | --: | --: |
+  | vi | 4620 | 70.7 % (`translate_embed_nllb`) | 79.4 % | +8.7 [7.4, 10.0] | 0.0001 | [5.6, 20.9] |
+  | zh-CN | 4810 | 80.1 % (`translate_embed_opus`) | 88.1 % | +8.0 [6.9, 9.1] | 0.0001 | [7.2, 9.4] |
+
+  | H6b: refusing | seed 1 | seed 2 | seed 3 |
+  | :-- | --: | --: | --: |
+  | vi: wrong among answers / right on present screens | 2.5 / 7.6 % | no limit found | no limit found |
+  | zh-CN: wrong among answers / right on present screens | 3.1 / 36.4 % | 3.8 / 39.8 % | 3.7 / 37.9 % |
+
+  * **H6a is supported** in both languages. The training adds 24.2 (vi) and 15.9 points (zh-CN) to the same encoder as published. With 60 labels the gain stays (+9.3 and +8.8).
+  * **H6b is refuted** in both languages. For vi two of three seeds never reach 5 % wrong answers on the calibration programs; for zh-CN the limit holds on the test programs, but fewer than 40 % of the present
+    screens get the right answer, not 60 %.
+  * The interval over programs rests on four programs, and inkscape and audacity hold 96 % of the vi cases. The threats below apply, above all: lists of strings are not a desktop, and Google was not a baseline.
+  * The first start of the run was cut off by a restart of the machine during the translation step, before it computed or printed any score. The same command was started again; translations already made were reused.
+  * Encoding one instruction and 30 labels took 0.03 s on 4 CPU cores (median).
+* **Why refusing fails (exploratory, `results/x7_errors.json`, looked at after the result).** At 10 % of all cases answered, 92 to 96 % of the wrong answers come from *absent* screens. In the calibration programs the most
+  confident ones are close relatives of the missing control: "Opus audio decoder" for "Opus audio encoder", "Number of columns" for "Number of rows", or a real synonym such as "Rename Folder" for "Rename Directory".
+  The similarity measures how related two labels are, not whether they name the same control. The screens are hard in this respect, because the stand-in is a neighbour in the file. When the target is on the screen it is
+  among the first three labels in 91 % (vi) and 96 % (zh-CN) of the cases, against 84 % and 91 % for the best baseline.
+* **Consequence.** The model is **not** built into the guide, whose rule is to refuse rather than to point at a wrong control. Two follow-ups are possible, each with its own hypothesis fixed first and data that this test did not
+  use: a second model that compares two labels directly and is trained on such pairs, or an answer in the form of up to three marked places from which the user chooses.
 * **Secondary, fixed in advance:** `seen` terms; each arm with the same refusal procedure (answers given at 5 % wrong); 60 labels instead of 30; time per screen on a CPU.
 * **Threats.**
   1. The screens are lists of strings. Icons without text, OCR errors, position and steps that depend on each other are not tested. A result here is not evidence that the guide works on a desktop.
@@ -360,6 +384,7 @@ The guide in the app (`core/guide.py`) uses the text baseline `translate` descri
 | 2026-12-24, ninth entry (before X7 was coded or any pair was built) | RQ6 / H6a / H6b added: finding the control named in an English instruction on a screen in another language, and refusing when it is not there. | The owner chose on-screen guidance as the next direction. |
 | 2026-12-24, tenth entry (after the labels per program were counted, before any arm was scored or a model trained) | The experiment is now called X7: the first text said X5, a name already taken by the Windows profile. RQ6: details that the first text left open (labels, development program, encoder, translation model, refusal score, search for the limit). Two changes make the test harder: the extra baselines (`translate_embed`, a second translation model), and H6b judged on unseen terms with every seed. | A strong and obvious baseline was missing. Taking the lowest limit that passes among many would pick a lucky one; stopping at the first failure avoids that. |
 | 2026-12-24, eleventh entry (after the development program was scored; no calibration or test program had been scored) | RQ6: learning rate, epochs and the three trained models are frozen in `experiments/configs/x7_guide.json`. Hypotheses, margins and refutation criteria are unchanged. The code of the test run was checked from end to end on training programs only. | RQ6 asks for the settings to be fixed before the test. The gain over the best baseline on the development program was about 12 points (vi) and 6 points (zh-CN), so the 5-point margin may well refute H6a for Chinese; it stays. |
+| 2026-12-24, twelfth entry (**after** the RQ6 result) | RQ6: result added; an exploratory look at the wrong answers (`experiments/x7_errors.py`) added and labelled as such. Hypotheses, margins and criteria are unchanged. | The analysis was suggested by the refuted H6b. The four test programs are used up in vi and zh-CN: they cannot confirm an improvement that this result suggested. |
 
 ## Reproduction
 

@@ -1,0 +1,18 @@
+# EXPLORATORY - written after the test result was known
+lang,arm,places,n_cases,rate
+vi,translate_embed_nllb,1,4648,0.7061
+vi,translate_embed_nllb,3,4648,0.8436
+vi,tuned_1,1,4648,0.7945
+vi,tuned_1,3,4648,0.9116
+vi,tuned_2,1,4648,0.7926
+vi,tuned_2,3,4648,0.9114
+vi,tuned_3,1,4648,0.7913
+vi,tuned_3,3,4648,0.9144
+zh_CN,translate_embed_opus,1,4841,0.8007
+zh_CN,translate_embed_opus,3,4841,0.9093
+zh_CN,tuned_1,1,4841,0.8818
+zh_CN,tuned_1,3,4841,0.9556
+zh_CN,tuned_2,1,4841,0.8814
+zh_CN,tuned_2,3,4841,0.9572
+zh_CN,tuned_3,1,4841,0.8798
+zh_CN,tuned_3,3,4841,0.955

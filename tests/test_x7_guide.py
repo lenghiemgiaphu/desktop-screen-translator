@@ -7,6 +7,7 @@ from unittest import mock
 import numpy as np
 
 from experiments import stats
+from experiments import x7_errors
 from experiments import x7_guide as x7
 
 
@@ -168,6 +169,19 @@ class RunTests(unittest.TestCase):
         self.assertEqual(sum(r["primary"] and r["terms"] == "unseen" for r in found["finding"]), 2)
         unseen = next(r for r in found["finding"] if r["terms"] == "unseen" and r["lang"] == "vi")
         self.assertEqual(unseen["n_terms"], 2 * 300 - 1)                   # 't1 5' was seen in training
+
+
+class ErrorTests(unittest.TestCase):
+    def test_first_places(self):
+        similarity = np.array([[.5, .9, .1, 9], [.2, .8, .3, 9], [.9, .8, .1, 9]])               # the stand-in is not on the screen
+        self.assertEqual(x7_errors.in_first(similarity, 1).tolist(), [False, True, False])
+        self.assertEqual(x7_errors.in_first(similarity, 2).tolist(), [True, True, False])
+
+    def test_wrong_answers_by_kind_of_screen(self):
+        cases = x7.Scored(["p"] * 4, list("abab"), np.array([True, True, False, False]), np.array([1., 0, 0, 0]), np.zeros((4, 2)))
+        half, whole = x7_errors.wrong_by_screen(np.array([.9, .1, .8, .2]), cases, (.5, 1))
+        self.assertEqual((half["answers"], half["wrong_share"], half["wrong_on_absent_screens"]), (2, .5, 1))
+        self.assertEqual((whole["wrong_share"], whole["wrong_on_absent_screens"]), (.75, .6667))
 
 
 if __name__ == "__main__":

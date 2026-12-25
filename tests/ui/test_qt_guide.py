@@ -124,3 +124,26 @@ def test_a_failure_is_reported_without_the_screen_text(desk, caplog):
     desk.look()
     assert state(desk) == tr("guide.failed")
     assert "secret" not in caplog.text
+
+
+@pytest.mark.parametrize("broken", ["detect_context", "windows", "ocr_for", "profile_for", "map_box_to_screen"])
+def test_the_card_always_comes_back(desk, qtbot, monkeypatch, caplog, broken):
+    """The card is hidden during a look and holds the only Stop button: an error anywhere must not leave the guide without it."""
+    def fail(*_args):
+        raise RuntimeError("secret text")
+    with monkeypatch.context() as patch:
+        if broken == "windows":
+            patch.setattr(ui_guide, "windows_in", fail)
+            patch.setattr(ui_guide.sys, "platform", "win32")
+        elif broken == "map_box_to_screen":
+            patch.setattr(ui_guide, "map_box_to_screen", fail)
+        else:
+            patch.setattr(desk.guide.extras, broken, fail)
+            patch.setattr(ui_guide.sys, "platform", "linux")
+        desk.begin("Click Layer")
+        desk.look()
+    assert desk.guide.card.isVisible() and state(desk) == tr("guide.failed")
+    assert "secret" not in caplog.text
+    qtbot.mouseClick(desk.guide.card.again, Qt.LeftButton)                # and the next look works
+    desk.look()
+    assert state(desk) == tr("guide.found", seen="VI:Layer")

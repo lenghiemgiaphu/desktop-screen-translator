@@ -253,7 +253,19 @@ class GuideController(QObject):
         self.card.show()
         zorder.set_topmost(self.card, True)
 
+    def _failed(self, error: Exception) -> None:
+        log.warning("guide failed: %s", type(error).__name__)                      # never the message: it may quote the screen
+        self._run += 1                                       # an answer that is still on its way must not replace the notice
+        self._show(tr("guide.failed"))
+
     def _grab(self) -> None:
+        """The card is hidden now, so whatever goes wrong it must come back: it holds the only *Stop* button on the screen."""
+        try:
+            self._read_screen()
+        except Exception as error:
+            self._failed(error)
+
+    def _read_screen(self) -> None:
         from ui.snipper import capture_rect, qimage_to_pil
         windows = windows_in(self.area, self.extras.detect_context) if sys.platform == "win32" else [self.extras.detect_context()]
         if any(w.sensitive for w in windows):
@@ -278,10 +290,14 @@ class GuideController(QObject):
     def _job_done(self, name: str, result) -> None:
         if name != f"guide:{self._run}" or self.card is None:
             return                                           # stopped, or another step was chosen meanwhile
-        if isinstance(result, Exception):
-            log.warning("guide failed: %s", type(result).__name__)                # never the message: it may quote the screen
-            self._show(tr("guide.failed"))
-            return
+        try:
+            if isinstance(result, Exception):
+                raise result
+            self._show_answer(result)
+        except Exception as error:
+            self._failed(error)
+
+    def _show_answer(self, result) -> None:
         answer, translation, ocr = result
         label = self.steps[self.index].label
         shown = f"{label} / {translation.translated}" if translation.ok and translation.translated != label else label

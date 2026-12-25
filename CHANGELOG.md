@@ -7,8 +7,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
   program is shown in another language. It points only at text read from the screen, says so when it finds nothing or several places, and translates only the pasted label. The limits are set by hand,
   icons without text cannot be found, and steps do not advance by themselves. **Not yet tried on a real desktop.**
 - **X7** (`experiments/x7_guide.py`, `experiments/x7_model.py`; RQ6 in `docs/research/QUESTIONS.md`): a small sentence encoder, trained on human translations of nine open-source programs, must find the label
-  that an English instruction names on a Vietnamese or Chinese screen, and must refuse when it is absent. Five baselines, two of them with offline translation models. **The test is NOT RUN**: settings are frozen
-  first, and only the development program has been scored. The models are not part of the application (one of them, NLLB-200, is licensed for non-commercial use only).
+  that an English instruction names on a Vietnamese or Chinese screen, and must refuse when it is absent. **Finding: supported** (vi +8.7, zh-CN +8.0 points over the best of five baselines on four held-out programs). **Refusing: refuted** in both languages, so the
+  model is not part of the application. The trained weights are not in the repository; NLLB-200, one of the baselines, is licensed for non-commercial use only.
 - **Google Cloud engine** (`core/engines/google_cloud.py`): the official Cloud Translation API with your own key, off by default. The default *Google* engine is unchanged and needs no key.
   Hover translate and watch mode never use the paid engine. Setup and prices: `docs/ENGINES.md`. Tested against a local stub server only, **not yet with a real key**.
 - **Watch mode** (`Ctrl+Shift+F11` or the tray menu; `core/watch.py`, `ui/watch.py`): choose an area, and its translation appears next to it and is renewed when the text changes.
@@ -37,6 +37,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
   - stuck requests are limited per engine.
 - When every allowed engine is paused only because the network failed, the next capture asks them again at once. Before, translation could stay off for up to 5 minutes after the network was back.
 ### Fixed
+- **On-screen guide:** an error while the screen was being read could leave the guide running without its card, and so without a *Stop* button. The card now always comes back and says that the screen could not be read.
 - **Sync folder could empty the Glossary.** When the sync folder or its `glossary.json` was missing (drive unplugged, cloud folder not mounted yet, file deleted), the next sync took this for "everything was
   deleted" and removed every entry that was not edited since the last sync. The other direction was affected too: a lost local file could empty the shared copy, and choosing another folder could delete entries.
   Now a missing or empty side never deletes anything, and the last synced state is kept per folder. If entries are missing on your computer, look at `glossary.json.bak1` to `.bak3` and the `backups` folder.
