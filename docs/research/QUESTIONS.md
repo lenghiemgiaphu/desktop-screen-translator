@@ -308,7 +308,7 @@ read and committed them, and must not change after the first participant of the 
 * **What may be claimed.** "The tool helps" only if H5 is supported. *Not shown* must not be written as a trend or as partial support. H5c is reported next to H5 and cannot rescue it. H5 needs both parts, so no
   correction for multiple tests is applied. With fewer than 12 complete participants the verdict is *insufficient data* and only a description is given. The code (`h5_verdict` in `study/analyze.py`) decides, not the reader.
 * **How the numbers were chosen** (judgement, before any data). 20 %: a smaller gain would hardly justify installing a program. 15 points: a little less than one label in six. A limit of 10 points would be nicer but
-  could rarely be shown with the number of people one student can invite. 68: the commonly quoted mean of SUS scores (Sauro and Lewis; **[verify]** in the book before citing). The Vietnamese SUS is not validated, so
+  could rarely be shown with the number of people one student can invite. 68: the mean SUS score of 500 products (Sauro, "10 things to know about the System Usability Scale", MeasuringU, 2013, opened on 2026-12-25). The Vietnamese SUS is not validated, so
   H5c is weak evidence in any case.
 * **Sample.** 24 participants, plus 3 to 5 pilot participants who are never counted. A closing date is written down before the first main session. Recruiting stops at 24 or on that date, whichever comes first, and the analysis is run
   once, after that. Nobody looks at times or scores by condition before.
@@ -560,6 +560,13 @@ the owner published the criteria and agreed to the download before the run.
 | 2026-12-25, sixteenth entry (**after** the RQ8 result) | RQ8: result added. Hypotheses, bounds and the decision rule are unchanged, although fr missed one bound by half a point. | The run of X9. The six new programs are now used up. |
 | 2026-12-25, seventeenth entry (review of all numbers against `results/`) | No hypothesis, criterion or verdict is changed. One value corrected: `soft` minus `soft_wrong` in RQ1c is +0.5, not +0.6. Added from the existing result files: program-level intervals and sign tests (RQ1b, RQ1d), refusing by the baselines (RQ6), limits of `similarity` (RQ8). RQ2 has a result section; X2 was run again because the tracked files predated the `adversarial` stream. X4 was run again from a clean commit, with identical values. | The results that were left out are mostly unfavourable to the tested idea, so they must be visible next to the others. |
 | 2026-12-25, eighteenth entry (before any participant, pilot included) | RQ5: H5 split into H5a (time to a correct answer), H5b (correctness) and H5c (SUS), with margins, three possible verdicts, a sample size, a stopping rule, exclusions, and rules for a sample of relatives and their friends. 12 cards instead of 9; "Problems" is dropped because it is in the bundled database. The verdict is computed by code. | The old rule refuted H5 only if the time showed no gain **and** correctness did not rise at all. In a simulation with 12 people it let a useless tool pass in 45 % of the studies and a fast but misleading one in 86 %. It also counted a fast wrong answer as a gain in time. No data had been seen. |
+| 2026-12-25, nineteenth entry (before any participant) | RQ5: the source of the value 68 is named. The report text for every possible verdict is written down. No hypothesis, margin or criterion is changed. | The value was marked for checking. Text written before the data cannot be coloured by them. |
+
+## What the paper needs (decided on 2026-12-25)
+
+* The final paper needs the result of RQ5. It does not need RQ3: the owner postponed the real-screen test, so the paper states it as a limit and draws no conclusion about recognition on real screens. `build_report.py --final` follows this rule.
+* The sentences for every verdict of RQ5 stand in `REPORT.template.md` and are chosen by the build. They must be committed before the first main session and not be reworded after it.
+* Facts about the sessions that no data file holds (dates, version, pilot, exclusions, kappa, ethics) go into the file `study_record.json` beside the analysis, which the build checks.
 
 ## Reproduction
 
@@ -567,13 +574,11 @@ On 2026-12-24 RQ1b, RQ1c and RQ1d were run again with the same seeds from the cl
 were downloaded afresh and matched their pinned hashes. All values and verdicts are identical to the first runs. This shows that the numbers can be reproduced; it is not new evidence for or
 against a hypothesis, because data, code and seeds are the same.
 
-## References (only items the author is sure exist; verify page numbers before final submission)
+## References
+
+The sources of the paper are in `references.json`, with what was opened to check each one on 2026-12-25 (`text`, `abstract` or only the bibliographic `record`). Others used in this file:
 
 * McNemar, Q. (1947). Note on the sampling error of the difference between correlated proportions or percentages.
   *Psychometrika* 12(2), 153-157.
-* Cohen, J. (1960). A coefficient of agreement for nominal scales. *Educational and Psychological Measurement* 20(1), 37-46.
-* Holm, S. (1979). A simple sequentially rejective multiple test procedure. *Scandinavian Journal of Statistics* 6(2), 65-70.
-* Efron, B. (1979). Bootstrap methods: another look at the jackknife. *The Annals of Statistics* 7(1), 1-26.
 * Gebru, T. et al. (2021). Datasheets for datasets. *Communications of the ACM* 64(12), 86-92 (arXiv:1803.09010).
-* Brooke, J. (1996). SUS: a quick and dirty usability scale. In *Usability Evaluation in Industry*, Taylor & Francis.
 * Smith, R. (2007). An overview of the Tesseract OCR engine. *Proc. ICDAR 2007*.

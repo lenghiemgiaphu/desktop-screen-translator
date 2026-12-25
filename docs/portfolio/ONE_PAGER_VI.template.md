@@ -13,7 +13,25 @@ bảng thuật ngữ theo ứng dụng, chuỗi công cụ dịch (online / offl
 - Dùng làm trọng số mềm trên sáu ngôn ngữ mới: {{soft.effect}}. Trên {{senses.marked.n_terms}} thuật ngữ có nhiều nghĩa được đánh dấu: {{senses.marked.effect}}. Chưa thấy lợi ích.
 - Tìm một nút được nêu tên trong 30 nhãn ở ngôn ngữ khác, bộ mã hoá đã huấn luyện so với phương pháp nền tốt nhất: tiếng Việt {{guide.vi.effect}}, tiếng Trung giản thể {{guide.zh_CN.effect}}: được ủng hộ. Từ chối khi nút không có trên màn hình: **bị bác bỏ**,
   kể cả khi thêm mô hình thứ hai trên sáu chương trình mới ở tám ngôn ngữ. Cả hai mô hình đều không nằm trong ứng dụng. Dữ liệu là danh sách nhãn, không phải màn hình thật.
-- Chưa chạy: nhận dạng chữ trên ảnh chụp màn hình thật, khảo sát người dùng. Bộ nhớ dịch và chế độ theo dõi: chỉ kiểm tra trên dữ liệu tổng hợp.
+<!-- if study != not run -->
+- Khảo sát {{study.n_participants}} người quen, mỗi người 12 nhãn. Kết luận "ứng dụng có ích" (tiết kiệm ít nhất 20 % thời gian để có câu trả lời đúng, không giảm đáng kể số câu đúng), theo tiêu chí chốt trước:
+<!-- end -->
+<!-- if study.H5 = supported -->
+  **được ủng hộ**.
+<!-- end -->
+<!-- if study.H5 = not shown -->
+  **chưa chứng minh được**.
+<!-- end -->
+<!-- if study.H5 = refuted -->
+  **bị bác bỏ**.
+<!-- end -->
+<!-- if study.H5 = insufficient data -->
+  **không đủ dữ liệu để kết luận**.
+<!-- end -->
+<!-- if study = not run -->
+- Chưa chạy: khảo sát người dùng.
+<!-- end -->
+- Chưa chạy: nhận dạng chữ trên ảnh chụp màn hình thật. Bộ nhớ dịch và chế độ theo dõi: chỉ kiểm tra trên dữ liệu tổng hợp.
 
 **Giới hạn trung thực.** Tính năng riêng của Windows chưa được kiểm chứng bằng test tự động; engine Google mặc định là endpoint không chính
 thức; ít chương trình trong mỗi lĩnh vực; việc dùng AI hỗ trợ được nêu trong `docs/AI_ASSISTANCE.md`.

@@ -39,6 +39,9 @@ benchmark, always with "synthetic, seed 7, tuned on it". Where an answer says [r
 29. **What does the user study do?** Within-subject, tool vs usual lookup, 12 labels, target 24 people. The tool must save at least 20 % of the time to a *correct* answer and must not cost correctness; code gives the verdict. Criteria were fixed before any participant. [not run]
 30. **Why can a small pilot never be "significant"?** With n non-zero pairs the exact two-sided p cannot go below 2/2^n; the script says so.
 
+30a. **Has anybody tried this before?** Koneru et al. (2023) gave a translation model a tag of the repository: it helped on applications seen in training and hurt on unseen ones. My study A asks a narrower question (which existing translation to choose) and also finds no gain for a held-out program. Sources: `docs/research/references.json`; read them before you cite them.
+30b. **Why does the final paper not test OCR on real screens?** It was postponed. The paper says so and draws no conclusion about it; in the user study a misread label costs the tool time and correct answers.
+
 ## D. Privacy, security, ethics
 31. **What leaves the computer?** Only text to engines you enabled (Google by default), opt-in numeric telemetry, opt-in update check. Never screenshots. `docs/THREAT_MODEL.md`.
 32. **Is the default Google engine OK?** Unofficial endpoint: it can rate-limit or stop and its terms may not allow automated use; I added an honest note and a one-time hint.

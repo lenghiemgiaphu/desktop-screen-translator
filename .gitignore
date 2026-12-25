@@ -54,6 +54,8 @@ Thumbs.db
 study/data/
 docs/research/REPORT.md
 docs/research/REPORT.pdf
+docs/research/REPORT.html
+docs/research/REPORT.rehearsal.*
 study/results/*
 !study/results/.gitkeep
 results/*

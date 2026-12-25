@@ -13,7 +13,13 @@ glossary with application context, engine chain (online / offline / AI), SQLite 
 - As a soft weight on six new languages: {{soft.effect}}. On {{senses.marked.n_terms}} terms with several marked meanings: {{senses.marked.effect}}. No gain shown.
 - Finding a named control among 30 labels in another language, trained encoder minus best baseline: Vietnamese {{guide.vi.effect}}, Simplified Chinese {{guide.zh_CN.effect}}: supported. Refusing when the control is missing: **refuted**,
   also with a second model on six new programs in eight languages. Neither model is in the application. Lists of labels, not real screens.
-- Not run: text recognition on real screenshots, user study. Translation memory and watch mode: checked on synthetic data only.
+<!-- if study != not run -->
+- Study with {{study.n_participants}} acquaintances, 12 labels each. The application helps (saves at least 20 % of the time to a correct answer, no relevant loss of correct answers): **{{study.H5}}**.
+<!-- end -->
+<!-- if study = not run -->
+- Not run: user study.
+<!-- end -->
+- Not run: text recognition on real screenshots. Translation memory and watch mode: checked on synthetic data only.
 
 **Honest limits.** Windows-only features not verified by automated tests; Google default engine is unofficial; few programs per domain;
 AI assistance disclosed in `docs/AI_ASSISTANCE.md`.

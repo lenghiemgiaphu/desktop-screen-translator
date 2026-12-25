@@ -3,6 +3,12 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+### Research
+- **The paper is ready for the user study.** Method and results of RQ5 are in the report template, with a text for every possible verdict that was written before the study. `build_report.py --final` needs RQ5, but not
+  the test of text recognition on real screens (RQ3); the paper states that as a limit and draws no conclusion about it.
+- The passages that only the author writes are in `docs/research/author_passages.md`, the sources in `docs/research/references.json`. An unknown source, or a typed measurement that no table contains, keeps the paper open.
+- `build_report.py --rehearsal` builds a stamped paper from synthetic study data. `--pdf` uses pandoc and Edge or Chrome instead of LaTeX. **Not yet tried on Windows.**
+
 ## [4.3.1] - "Fixes before the user study" (2026-12-25)
 Only fixes. This is the version for the user study (RQ5).
 

@@ -1,0 +1,164 @@
+{
+  "muntes2012": {
+    "short": "Muntés-Mulero et al., 2012",
+    "entry": "Muntés-Mulero, V., Paladini Adell, P., España-Bonet, C., and Màrquez, L. (2012). Context-aware machine translation for software localization. *Proc. EAMT 2012*, 77-80. https://aclanthology.org/2012.eamt-1.15/",
+    "opened": "text",
+    "says": "A position paper of four pages: software strings such as \"Open\" are ambiguous, and the kind of control (button, column header) should be given to the translation system. It reports no experiment."
+  },
+  "koneru2023": {
+    "short": "Koneru et al., 2023",
+    "entry": "Koneru, S., Huck, M., Exel, M., and Niehues, J. (2023). Analyzing challenges in neural machine translation for software localization. *Proc. EACL 2023*, 2442-2454. https://doi.org/10.18653/v1/2023.eacl-main.179",
+    "opened": "text",
+    "says": "Adds context from PO files (a tag of the repository, neighbouring strings, the source file) to English-German translation. The tag helps on repositories seen in training (BLEU 52.10 against 49.03) and not on unseen ones (44.99 against 47.15). On 95 ambiguous strings accuracy rises from 21 % to 41 % with the tag; the authors note that most of these come from applications seen in training."
+  },
+  "leiva2014": {
+    "short": "Leiva and Alabau, 2014",
+    "entry": "Leiva, L. A., and Alabau, V. (2014). The impact of visual contextualization on UI localization. *Proc. CHI 2014*, 3739-3742. https://doi.org/10.1145/2556288.2556982",
+    "opened": "text",
+    "says": "30 people translated a website from English to Spanish. With a plain list of strings 34.6 % of the text needed editing, when they translated inside the page 10.8 %; the plain list was the fastest."
+  },
+  "mccarthy2004": {
+    "short": "McCarthy et al., 2004",
+    "entry": "McCarthy, D., Koeling, R., Weeds, J., and Carroll, J. (2004). Finding predominant word senses in untagged text. *Proc. ACL 2004*, 279-286. https://doi.org/10.3115/1218955.1218991",
+    "opened": "text",
+    "says": "Always choosing the most frequent sense beats many systems that look at the context. The most frequent sense of a word can change with the domain."
+  },
+  "magnini2002": {
+    "short": "Magnini et al., 2002",
+    "entry": "Magnini, B., Strapparava, C., Pezzulo, G., and Gliozzo, A. (2002). The role of domain information in word sense disambiguation. *Natural Language Engineering* 8(4), 359-373. https://doi.org/10.1017/S1351324902003029",
+    "opened": "abstract",
+    "says": "Domain labels give a high precision in choosing the sense for a subset of words."
+  },
+  "dinu2019": {
+    "short": "Dinu et al., 2019",
+    "entry": "Dinu, G., Mathur, P., Federico, M., and Al-Onaizan, Y. (2019). Training neural machine translation to apply terminology constraints. *Proc. ACL 2019*, 3063-3068. https://doi.org/10.18653/v1/P19-1294",
+    "opened": "abstract",
+    "says": "A translation model learns to use the entries of a glossary that are given with the input. The question of which entry is right is not the subject."
+  },
+  "venkatesh2022": {
+    "short": "Venkatesh et al., 2022",
+    "entry": "Venkatesh, S. G., Talukdar, P., and Narayanan, S. (2022). UGIF: UI grounded instruction following. arXiv:2211.07615. https://arxiv.org/abs/2211.07615",
+    "opened": "text",
+    "says": "Follows English how-to steps on Android screens in eight languages. A published multilingual encoder (LaBSE) compares the step with the labels on the screen; success falls from 48.6 % (English) to 32.1 % (Swahili). A step whose control is missing is a known weakness."
+  },
+  "chen2025": {
+    "short": "Chen et al., 2025",
+    "entry": "Chen, R., Li, Q., Feng, X., et al. (2025). MPR-GUI: Benchmarking and enhancing multilingual perception and reasoning in GUI agents. arXiv:2512.00756. https://arxiv.org/abs/2512.00756",
+    "opened": "text",
+    "says": "The same questions about screens in six languages (Vietnamese is not among them): models answer worse outside English. Multiple choice, not finding a control."
+  },
+  "li2020": {
+    "short": "Li et al., 2020",
+    "entry": "Li, Y., He, J., Zhou, X., Zhang, Y., and Baldridge, J. (2020). Mapping natural language instructions to mobile UI action sequences. *Proc. ACL 2020*, 8198-8210. https://doi.org/10.18653/v1/2020.acl-main.729",
+    "opened": "abstract",
+    "says": "Turns English instructions into actions on English phone screens; 70.59 % of the complete sequences are right."
+  },
+  "wang2026": {
+    "short": "Wang et al., 2026",
+    "entry": "Wang, Q., Fan, Y., and Wang, X. E. (2026). SafeGround: Know when to trust GUI grounding models via uncertainty calibration. arXiv:2602.02419. https://arxiv.org/abs/2602.02419",
+    "opened": "text",
+    "says": "A model that points at controls refuses when it is unsure. The limit comes from the same Clopper-Pearson bound that study B uses. The guarantee needs calibration and test data that are drawn alike; a change of application is not studied."
+  },
+  "geifman2017": {
+    "short": "Geifman and El-Yaniv, 2017",
+    "entry": "Geifman, Y., and El-Yaniv, R. (2017). Selective classification for deep neural networks. *Advances in Neural Information Processing Systems 30*. https://arxiv.org/abs/1705.08500",
+    "opened": "abstract",
+    "says": "The user sets the error that is allowed, and the classifier refuses as often as needed."
+  },
+  "rajpurkar2018": {
+    "short": "Rajpurkar et al., 2018",
+    "entry": "Rajpurkar, P., Jia, R., and Liang, P. (2018). Know what you don't know: Unanswerable questions for SQuAD. *Proc. ACL 2018 (Short Papers)*, 784-789. https://doi.org/10.18653/v1/P18-2124",
+    "opened": "abstract",
+    "says": "Adds more than 50,000 questions without an answer that look like answerable ones. A strong system falls from 86 % to 66 % F1."
+  },
+  "kamath2020": {
+    "short": "Kamath et al., 2020",
+    "entry": "Kamath, A., Jia, R., and Liang, P. (2020). Selective question answering under domain shift. *Proc. ACL 2020*, 5684-5696. https://doi.org/10.18653/v1/2020.acl-main.503",
+    "opened": "abstract",
+    "says": "A model is too sure of itself on data from another domain. A separate calibrator, trained with some data from outside the domain, answers 56 % instead of 48 % of the questions at 80 % accuracy."
+  },
+  "nogueira2019": {
+    "short": "Nogueira and Cho, 2019",
+    "entry": "Nogueira, R., and Cho, K. (2019). Passage re-ranking with BERT. arXiv:1901.04085. https://arxiv.org/abs/1901.04085",
+    "opened": "text",
+    "says": "A second model reads the question and a found passage together and orders the results of a first, faster search anew."
+  },
+  "wang2024": {
+    "short": "Wang et al., 2024",
+    "entry": "Wang, L., Yang, N., Huang, X., Yang, L., Majumder, R., and Wei, F. (2024). Multilingual E5 text embeddings: A technical report. arXiv:2402.05672. https://arxiv.org/abs/2402.05672",
+    "opened": "text",
+    "says": "Describes the encoder that study B starts from. Its training data hold about 160 million translation pairs."
+  },
+  "nllb2022": {
+    "short": "NLLB Team, 2022",
+    "entry": "NLLB Team, Costa-jussà, M. R., Cross, J., Çelebi, O., et al. (2022). No language left behind: Scaling human-centered machine translation. arXiv:2207.04672. https://arxiv.org/abs/2207.04672",
+    "opened": "abstract",
+    "says": "Describes the translation model NLLB-200."
+  },
+  "tiedemann2020": {
+    "short": "Tiedemann and Thottingal, 2020",
+    "entry": "Tiedemann, J., and Thottingal, S. (2020). OPUS-MT - Building open translation services for the World. *Proc. EAMT 2020*, 479-480. https://aclanthology.org/2020.eamt-1.61",
+    "opened": "abstract",
+    "says": "Describes the Opus-MT translation models."
+  },
+  "dror2018": {
+    "short": "Dror et al., 2018",
+    "entry": "Dror, R., Baumer, G., Shlomov, S., and Reichart, R. (2018). The hitchhiker's guide to testing statistical significance in natural language processing. *Proc. ACL 2018*, 1383-1392. https://doi.org/10.18653/v1/P18-1128",
+    "opened": "abstract",
+    "says": "How to choose a significance test for language data, and how often papers leave it out or misuse it."
+  },
+  "holm1979": {
+    "short": "Holm, 1979",
+    "entry": "Holm, S. (1979). A simple sequentially rejective multiple test procedure. *Scandinavian Journal of Statistics* 6(2), 65-70. https://www.jstor.org/stable/4615733",
+    "opened": "record",
+    "says": "The correction for several tests that is used here."
+  },
+  "efron1979": {
+    "short": "Efron, 1979",
+    "entry": "Efron, B. (1979). Bootstrap methods: Another look at the jackknife. *The Annals of Statistics* 7(1), 1-26. https://doi.org/10.1214/aos/1176344552",
+    "opened": "record",
+    "says": "The bootstrap."
+  },
+  "clopper1934": {
+    "short": "Clopper and Pearson, 1934",
+    "entry": "Clopper, C. J., and Pearson, E. S. (1934). The use of confidence or fiducial limits illustrated in the case of the binomial. *Biometrika* 26(4), 404-413. https://doi.org/10.2307/2331986",
+    "opened": "record",
+    "says": "The exact interval for a share, used for the refusal limit."
+  },
+  "cohen1960": {
+    "short": "Cohen, 1960",
+    "entry": "Cohen, J. (1960). A coefficient of agreement for nominal scales. *Educational and Psychological Measurement* 20(1), 37-46. https://doi.org/10.1177/001316446002000104",
+    "opened": "record",
+    "says": "Kappa, the agreement of two scorers."
+  },
+  "brooke1996": {
+    "short": "Brooke, 1996",
+    "entry": "Brooke, J. (1996). SUS: A \"quick and dirty\" usability scale. In P. W. Jordan, B. Thomas, B. A. Weerdmeester, and A. L. McClelland (Eds.), *Usability Evaluation in Industry*. London: Taylor and Francis.",
+    "opened": "record",
+    "says": "The ten statements of the System Usability Scale."
+  },
+  "sauro2013": {
+    "short": "Sauro, 2013",
+    "entry": "Sauro, J. (2013). 10 things to know about the System Usability Scale (SUS). MeasuringU, 18 June 2013. https://measuringu.com/?p=170",
+    "opened": "text",
+    "says": "The mean SUS score of 500 products was 68."
+  },
+  "dell2012": {
+    "short": "Dell et al., 2012",
+    "entry": "Dell, N., Vaidyanathan, V., Medhi, I., Cutrell, E., and Thies, W. (2012). \"Yours is better!\": Participant response bias in HCI. *Proc. CHI 2012*, 1321-1330. https://doi.org/10.1145/2207676.2208589",
+    "opened": "abstract",
+    "says": "In 450 interviews people were about 2.5 times more likely to prefer the version that they believed the interviewer had made, although both were identical."
+  },
+  "tractinsky2000": {
+    "short": "Tractinsky, 2000",
+    "entry": "Tractinsky, N. (2000). A theoretical framework and empirical examination of the effects of foreign and translated interface language. *Behaviour and Information Technology* 19(1), 1-13. https://doi.org/10.1080/014492900118759",
+    "opened": "abstract",
+    "says": "Users did best with a fully translated interface and worst when only the language of the controls was translated and that of the documentation was not."
+  },
+  "guerberof2021": {
+    "short": "Guerberof Arenas et al., 2021",
+    "entry": "Guerberof Arenas, A., Moorkens, J., and O'Brien, S. (2021). The impact of translation modality on user experience: An eye-tracking study of the Microsoft Word user interface. *Machine Translation* 35(2), 205-237. https://doi.org/10.1007/s10590-021-09267-z",
+    "opened": "text",
+    "says": "79 people used Word in English, in a human and in a machine translation. They completed as many tasks with each, but were less efficient and less satisfied with the machine translation."
+  }
+}

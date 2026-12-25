@@ -1,0 +1,22 @@
+/* Look of the PDF made by `python scripts/build_report.py --pdf`: A4, one column, black on white. */
+@page { size: A4; margin: 20mm 19mm; }
+body { font: 10.2pt/1.42 "Cambria", "Georgia", "Times New Roman", serif; color: #000; max-width: 172mm; margin: 0 auto; }
+h1 { font-size: 18pt; line-height: 1.2; margin: 0 0 4mm; }
+h2 { font-size: 13pt; margin: 7mm 0 2mm; }
+h3 { font-size: 11pt; margin: 5mm 0 1.5mm; }
+h1, h2, h3 { break-after: avoid; }
+p { margin: 0 0 2.4mm; }
+a { color: inherit; text-decoration: none; overflow-wrap: anywhere; }
+pre { margin: 0 0 3mm; white-space: pre-wrap; font-size: 9pt; }
+code { font: 0.88em "Consolas", "DejaVu Sans Mono", monospace; overflow-wrap: anywhere; }
+table { border-collapse: collapse; width: 100%; margin: 2mm 0 4mm; font-size: 8.6pt; line-height: 1.3; }
+thead { border-top: 0.8pt solid #000; border-bottom: 0.5pt solid #000; }
+tbody { border-bottom: 0.8pt solid #000; }
+th, td { padding: 0.9mm 1.4mm; vertical-align: top; }
+tr { break-inside: avoid; }
+thead, tbody tr:nth-child(-n+3) { break-after: avoid; }
+figure { margin: 4mm 0 1mm; }
+figcaption { display: none; }
+img { display: block; width: 100%; max-width: 150mm; margin: 0 auto; break-inside: avoid; }
+blockquote { margin: 0 0 4mm; padding: 1mm 3mm; border-left: 2pt solid #b00020; }
+li { margin-bottom: 1.2mm; }
