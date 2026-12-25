@@ -8,20 +8,20 @@ from __future__ import annotations
 from typing import Dict, List, Optional, Sequence
 
 from PyQt5.QtCore import Qt
-from PyQt5.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
+from PyQt5.QtWidgets import (QAbstractItemView, QCheckBox, QDialog, QDialogButtonBox, QFormLayout,
                              QHBoxLayout, QLabel, QLineEdit, QListWidget, QPushButton,
                              QRadioButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QButtonGroup, QHeaderView)
 
 from core import glossary_tools as gt
 from core.context_detector import GENERAL, GLOBAL_CONTEXT, all_domain_choices
 from core.i18n import tr
-from ui.styles import all_qss
+from ui.form_kit import Combo, domain_label, dress
 
 
-def _buttons(dialog: QDialog, ok_text: str = "") -> QDialogButtonBox:
+def _buttons(dialog: QDialog, ok_text: str) -> QDialogButtonBox:
     box = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-    if ok_text:
-        box.button(QDialogButtonBox.Ok).setText(ok_text)
+    box.button(QDialogButtonBox.Ok).setText(ok_text)
+    box.button(QDialogButtonBox.Cancel).setText(tr("cancel"))
     box.accepted.connect(dialog.accept)
     box.rejected.connect(dialog.reject)
     return box
@@ -37,13 +37,14 @@ class DuplicatesDialog(QDialog):
         self._choices: Dict[int, Dict[str, QButtonGroup]] = {}
         self._merge: Dict[int, QCheckBox] = {}
         self.setWindowTitle(tr("mgr.duplicates"))
-        self.setStyleSheet(all_qss(theme))
+        dress(self, theme)
         self.resize(640, 480)
         root = QVBoxLayout(self)
         if not self.groups:
             root.addWidget(QLabel(tr("td.no_duplicates_found")))
             box = QDialogButtonBox(QDialogButtonBox.Close)
             box.rejected.connect(self.reject)
+            box.button(QDialogButtonBox.Close).setText(tr("close"))
             box.button(QDialogButtonBox.Close).clicked.connect(self.reject)
             root.addWidget(box)
             return
@@ -56,8 +57,11 @@ class DuplicatesDialog(QDialog):
         inner = QWidget()
         lay = QVBoxLayout(inner)
         for gi, group in enumerate(self.groups):
-            title = QCheckBox(f"“{group.key}”  ·  {', '.join(sorted(group.contexts)) or 'global'}  ·  "
-                              f"{len(group.entry_ids)} entries" + ("  ·  CONFLICT" if group.has_conflict else ""))
+            parts = [f"“{group.key}”", ", ".join(domain_label(c) for c in sorted(group.contexts)) or tr("gl.global"),
+                     tr("td.entries", n=len(group.entry_ids))]
+            if group.has_conflict:
+                parts.append(tr("td.conflicting"))
+            title = QCheckBox("  ·  ".join(parts))
             title.setChecked(True)
             self._merge[gi] = title
             lay.addWidget(title)
@@ -78,7 +82,7 @@ class DuplicatesDialog(QDialog):
         lay.addStretch()
         scroll.setWidget(inner)
         root.addWidget(scroll, stretch=1)
-        root.addWidget(_buttons(self, "Merge selected"))
+        root.addWidget(_buttons(self, tr("td.merge")))
 
     def result_snapshot(self) -> Dict[str, dict]:
         out = self.snapshot
@@ -99,15 +103,16 @@ class BulkEditDialog(QDialog):
     def __init__(self, count: int, theme: str, parent=None):
         super().__init__(parent)
         self.setWindowTitle(tr("mgr.bulk"))
-        self.setStyleSheet(all_qss(theme))
+        dress(self, theme)
+        self.setMinimumWidth(400)
         form = QFormLayout(self)
         form.addRow(QLabel(tr("td.selected", n=count)))
         self.set_context = QCheckBox(tr("td.set_context"))
-        self.context_combo = QComboBox()
+        self.context_combo = Combo()
         self.context_combo.addItem(tr("gl.global"), GLOBAL_CONTEXT)
         for value, label in all_domain_choices():
             if value and value != GENERAL:
-                self.context_combo.addItem(label, value)
+                self.context_combo.addItem(domain_label(value, label), value)
         form.addRow(self.set_context, self.context_combo)
         self.add_tags = QLineEdit()
         self.add_tags.setPlaceholderText("tag1, tag2")
@@ -115,12 +120,12 @@ class BulkEditDialog(QDialog):
         self.remove_tags.setPlaceholderText("tag1, tag2")
         form.addRow(tr("td.add_tags"), self.add_tags)
         form.addRow(tr("td.remove_tags"), self.remove_tags)
-        self.star = QComboBox()
+        self.star = Combo()
         self.star.addItem(tr("td.leave_stars_as_they"), None)
         self.star.addItem(tr("td.star"), True)
         self.star.addItem(tr("td.unstar"), False)
         form.addRow(tr("td.star"), self.star)
-        form.addRow(_buttons(self, "Apply"))
+        form.addRow(_buttons(self, tr("td.apply")))
 
     @staticmethod
     def _split(text: str) -> List[str]:
@@ -140,7 +145,7 @@ class FindReplaceDialog(QDialog):
         self.snapshot, self.selected_ids = snapshot, list(selected_ids or [])
         self.changes: List[gt.Change] = []
         self.setWindowTitle(tr("mgr.replace"))
-        self.setStyleSheet(all_qss(theme))
+        dress(self, theme)
         self.resize(680, 460)
         root = QVBoxLayout(self)
         form = QFormLayout()
@@ -165,11 +170,11 @@ class FindReplaceDialog(QDialog):
         self.status = QLabel("")
         root.addWidget(self.status)
         self.table = QTableWidget(0, 4)
-        self.table.setHorizontalHeaderLabels(["Apply", "Entry", "Before", "After"])
+        self.table.setHorizontalHeaderLabels([tr("td.apply"), tr("td.entry"), tr("td.before"), tr("td.after")])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Interactive)
         self.table.horizontalHeader().setStretchLastSection(True)
         root.addWidget(self.table, stretch=1)
-        root.addWidget(_buttons(self, "Replace checked"))
+        root.addWidget(_buttons(self, tr("td.replace_checked")))
 
     def preview(self) -> None:
         try:
@@ -202,19 +207,20 @@ class FindReplaceDialog(QDialog):
 class ImportPreviewDialog(QDialog):
     """Per-row report BEFORE committing. Conflicts can be overwritten row by row."""
 
-    STATUS_LABEL = {"new": "New", "duplicate": "Duplicate", "conflict": "Conflict", "invalid": "Invalid"}
+    STATUSES = ("new", "duplicate", "conflict", "invalid")
 
     def __init__(self, rows: Sequence[gt.ImportRow], theme: str, parent=None):
         super().__init__(parent)
         self.rows = list(rows)
         self.setWindowTitle(tr("mgr.import"))
-        self.setStyleSheet(all_qss(theme))
+        dress(self, theme)
         self.resize(760, 480)
         root = QVBoxLayout(self)
-        counts = {k: sum(1 for r in rows if r.status == k) for k in self.STATUS_LABEL}
-        root.addWidget(QLabel("  ·  ".join(f"{self.STATUS_LABEL[k]}: {n}" for k, n in counts.items())))
+        counts = {k: sum(1 for r in rows if r.status == k) for k in self.STATUSES}
+        root.addWidget(QLabel("  ·  ".join(f"{tr(f'td.status_{k}')}: {n}" for k, n in counts.items())))
         self.table = QTableWidget(len(self.rows), 6)
-        self.table.setHorizontalHeaderLabels(["Overwrite", "Status", "Source", "Translation", "Existing", "Note"])
+        self.table.setHorizontalHeaderLabels([tr("td.overwrite"), tr("td.status"), tr("gl.source"), tr("gl.translation"), tr("td.existing"),
+                                              tr("gl.note")])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Interactive)
         self.table.horizontalHeader().setStretchLastSection(True)
         for r, row in enumerate(self.rows):
@@ -225,13 +231,13 @@ class ImportPreviewDialog(QDialog):
             else:
                 check.setFlags(Qt.NoItemFlags)
             self.table.setItem(r, 0, check)
-            for col, text in ((1, self.STATUS_LABEL.get(row.status, row.status)), (2, f"{row.source} [{row.source_lang}]"),
+            for col, text in ((1, tr(f"td.status_{row.status}")), (2, f"{row.source} [{row.source_lang}]"),
                               (3, f"{row.target} [{row.target_lang}]"), (4, row.existing_translation), (5, row.reason)):
                 item = QTableWidgetItem(text)
                 item.setFlags(Qt.ItemIsEnabled)
                 self.table.setItem(r, col, item)
         root.addWidget(self.table, stretch=1)
-        box = _buttons(self, f"Import {counts['new']} new")
+        box = _buttons(self, tr("td.import_new", n=counts["new"]))
         box.button(QDialogButtonBox.Ok).setEnabled(counts["new"] > 0 or counts["conflict"] > 0)
         root.addWidget(box)
 

@@ -27,12 +27,12 @@ from PyQt5.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboB
 import config as cfg_mod
 from config import Config
 from core import exporter
-from core.context_detector import DOMAIN_LABELS, GLOBAL_CONTEXT
+from core.context_detector import GLOBAL_CONTEXT
 from core.glossary import (KIND_DATABASE, KIND_GLOSSARY, UNDETERMINED, Glossary, entry_languages, entry_pair,
                            entry_pinyin, parse_contexts)
 from core.glossary_view import (DEFAULT_PREFER_TARGET, VIEW_AUTO, ViewRow, available_pairs, build_rows, chip_text)
 from core.langguess import detect_source_lang
-from core.languages import LANG_MAP, lang_codes
+from core.languages import LANG_MAP, display_name, lang_codes
 from core.pronunciation import pinyin_available, to_pinyin
 from core.undo import UndoStack
 from ui.pinnable import PinnableWindow
@@ -44,24 +44,29 @@ from PyQt5.QtWidgets import QSplitter
 from core import glossary_tools
 from core.command_palette import Command
 from core.i18n import tr
+from ui.controls import icon_button
 from ui.detail_panel import DetailPanel
+from ui.form_kit import Combo, SearchBox, all_labels, button, domain_label, dress, theme_of
+from ui.icons import icon
 from ui.illustrations import Illustration
 from ui.palette_dialog import CommandPalette
-from ui.styles import components_qss, glossary_qss, menu_label
+from ui.styles import menu_label
 
 log = logging.getLogger(__name__)
 
 DEFAULT_SOURCE_LANG = "en"
 DEFAULT_TARGET_LANG = DEFAULT_PREFER_TARGET
 SEARCH_DEBOUNCE_MS = 150
+ROW_HEIGHT = 34
 REFRESH_POLL_MS = 1000            # fallback: external edits of the JSON file
 AUTO = ""                         # editor source language "Auto-detect"
 
 DEFAULT_PREFER_SOURCE = "en"
-CONTEXT_CHOICES = (("browser", "Browser"), ("ide", "IDE"), ("design", "Design"), ("office", "Office"),
-                   ("gaming", "Gaming"), ("academic", "Academic"))
-COLUMNS = ("ID", "Source", "Translation", "Pair", "Pinyin", "Context", "Added", "Uses", "Starred")
+CONTEXT_CHOICES = ("browser", "ide", "design", "office", "gaming", "academic")
+COLUMN_KEYS = ("gl.col_id", "gl.source", "gl.translation", "gl.col_pair", "gl.pinyin", "gl.col_context", "gl.col_added",
+               "gl.col_uses", "mgr.starred")
 COL_ID, COL_SRC, COL_TGT, COL_PAIR, COL_PINYIN, COL_CTX, COL_ADDED, COL_USES, COL_STAR = range(9)
+HIDDEN_AT_FIRST = (COL_ID, COL_ADDED, COL_USES)        # the side panel shows them; right-click the header to add them
 
 
 def language_choices() -> List[tuple]:
@@ -69,8 +74,8 @@ def language_choices() -> List[tuple]:
     seen: Dict[str, str] = {}
     for name in LANG_MAP:
         seen.setdefault(lang_codes(name)["db"], name)
-    items = [(f"{name} ({code})", code) for code, name in sorted(seen.items(), key=lambda kv: kv[1])]
-    items.append(("Undetermined (?)", UNDETERMINED))
+    items = [(f"{display_name(name)} ({code})", code) for code, name in sorted(seen.items(), key=lambda kv: display_name(kv[1]))]
+    items.append((f"{tr('gl.undetermined')} (?)", UNDETERMINED))
     return items
 
 
@@ -98,17 +103,17 @@ class GlossaryEntryEditor(QDialog):
         self.src_lang, self.tgt_lang = AUTO if not entry_id else DEFAULT_SOURCE_LANG, DEFAULT_TARGET_LANG
         self._extra_langs: Dict[str, str] = {}
         self._original_context = None
-        self.setWindowTitle("Edit entry" if entry_id else "Add entry")
-        self.setStyleSheet(glossary_qss())
-        self.setMinimumWidth(440)
+        self.setWindowTitle(tr("gl.edit_title") if entry_id else tr("gl.add_title"))
+        dress(self, theme_of(parent))
+        self.setMinimumWidth(500)
 
         root = QVBoxLayout(self)
         form = QFormLayout()
         choices = language_choices()
 
-        self.src_combo = QComboBox()
+        self.src_combo = Combo()
         self.src_combo.addItem(tr("gl.auto_detect"), AUTO)
-        self.tgt_combo = QComboBox()
+        self.tgt_combo = Combo()
         for label, code in choices:
             self.src_combo.addItem(label, code)
             if code != UNDETERMINED:
@@ -136,8 +141,8 @@ class GlossaryEntryEditor(QDialog):
 
         self.context_list = QListWidget()                # checkable domains; none checked = Global
         self.context_list.setMaximumHeight(96)
-        for value, label in CONTEXT_CHOICES:
-            self._add_context_item(value, label)
+        for value in CONTEXT_CHOICES:
+            self._add_context_item(value, domain_label(value))
         form.addRow(tr("set.context"), self.context_list)
 
         self.note_edit = QPlainTextEdit()
@@ -151,7 +156,8 @@ class GlossaryEntryEditor(QDialog):
 
         self.all_label = QLabel(tr("gl.all_translations"))
         self.all_table = QTableWidget(0, 2)
-        self.all_table.setHorizontalHeaderLabels(["Language", "Text"])
+        self.all_table.setHorizontalHeaderLabels([tr("gl.col_language"), tr("gl.col_text")])
+        self.all_table.verticalHeader().hide()
         self.all_table.horizontalHeader().setStretchLastSection(True)
         self.all_table.setMaximumHeight(110)
         self.all_table.setEditTriggers(QAbstractItemView.NoEditTriggers)
@@ -161,6 +167,8 @@ class GlossaryEntryEditor(QDialog):
         self.all_table.hide()
 
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        buttons.button(QDialogButtonBox.Ok).setText(tr("fk.save"))
+        buttons.button(QDialogButtonBox.Cancel).setText(tr("cancel"))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         root.addWidget(buttons)
@@ -192,7 +200,7 @@ class GlossaryEntryEditor(QDialog):
         wanted = parse_contexts(raw)
         known = {self.context_list.item(i).data(Qt.UserRole) for i in range(self.context_list.count())}
         for value in sorted(wanted - known):             # e.g. "physics": never silently dropped
-            self._add_context_item(value, DOMAIN_LABELS.get(value, value.title()))
+            self._add_context_item(value, domain_label(value, value.title()))
         for i in range(self.context_list.count()):
             item = self.context_list.item(i)
             item.setCheckState(Qt.Checked if item.data(Qt.UserRole) in wanted else Qt.Unchecked)
@@ -219,7 +227,7 @@ class GlossaryEntryEditor(QDialog):
         if not duplicate:
             created, updated, uses = entry.get("created", ""), entry.get("updated", ""), entry.get("uses", "")
             if created or uses != "":
-                self.meta_label.setText(tr("gl.meta", created=created, updated=updated, uses=uses))
+                self.meta_label.setText(tr("gl.meta", created=str(created)[:10], updated=str(updated)[:10], uses=uses))
         langs = entry_languages(entry)
         self._extra_langs = {k: v for k, v in langs.items() if k not in (self.src_lang, self.tgt_lang)}
         if self._extra_langs and not duplicate:          # more than two languages: show them all
@@ -278,7 +286,7 @@ class DatabasePickerDialog(QDialog):
     def __init__(self, database: Glossary, config: Config, parent=None):
         super().__init__(parent)
         self.setWindowTitle(tr("gl.import_from_database"))
-        self.setStyleSheet(glossary_qss(config.get("theme")))
+        dress(self, config.get("theme"))
         self.setMinimumSize(480, 420)
         root = QVBoxLayout(self)
         self.search_edit = QLineEdit()
@@ -299,6 +307,8 @@ class DatabasePickerDialog(QDialog):
         bottom.addWidget(self.select_all_btn)
         bottom.addStretch()
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        buttons.button(QDialogButtonBox.Ok).setText(tr("gl.import_selected"))
+        buttons.button(QDialogButtonBox.Cancel).setText(tr("cancel"))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         bottom.addWidget(buttons)
@@ -331,14 +341,14 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
         self._rows: List[ViewRow] = []
         self.setObjectName("ManagerWindow")
         self.setAttribute(Qt.WA_StyledBackground, True)
-        name = "Database Manager" if self.mode == KIND_DATABASE else "Glossary Manager"
+        name = tr("mgr.database_title") if self.mode == KIND_DATABASE else tr("mgr.glossary_title")
         self.setWindowTitle(f"{name} \u2013 Contextual UI Screen Translator")
         self.setWindowFlags(Qt.Window | Qt.WindowTitleHint | Qt.WindowSystemMenuHint |
                             Qt.WindowMinimizeButtonHint | Qt.WindowMaximizeButtonHint | Qt.WindowCloseButtonHint)
-        self.setStyleSheet(glossary_qss(config.get("theme")) + components_qss(config.get("theme")))
-        self.setMinimumSize(720, 460)
-        self.resize(900, 560)
+        self.setMinimumSize(780, 480)
+        self.resize(980, 600)
         self._build_ui()
+        self.apply_theme(config.get("theme"))
         self.init_pinnable(config, f"{self.mode}_geometry", self.pin_btn, popup=False)
         self.store_changed.connect(self._refresh_soon)
         self._poll = QTimer(self)
@@ -363,28 +373,35 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
 
     # --------------------------------------------------------------------- UI
     def _build_ui(self) -> None:
+        theme = self.config.get("theme")
         root = QVBoxLayout(self)
+        root.setContentsMargins(12, 12, 12, 8)
         root.setSpacing(8)
 
         top = QHBoxLayout()
-        self.search_edit = QLineEdit()
-        self.search_edit.setPlaceholderText(tr("gl.search_every_language_and"))
+        self.search = SearchBox(tr("gl.search_every_language_and"))
+        self.search_edit = self.search.edit
         self.search_edit.textChanged.connect(lambda _t: self._search_timer.start())
-        self.filter_combo = QComboBox()
-        self.filter_combo.addItem(tr("gl.all_contexts"), "")
-        self.filter_combo.addItem(tr("gl.global"), GLOBAL_CONTEXT)
-        for value, label in CONTEXT_CHOICES:
-            self.filter_combo.addItem(label, value)
-        self.filter_combo.currentIndexChanged.connect(lambda _i: self._refresh())
-        self.view_combo = QComboBox()
-        self.view_combo.setToolTip(tr("gl.view_as_one_row"))
-        self.view_combo.addItem(tr("gl.view_as_auto"), VIEW_AUTO)
-        self.view_combo.currentIndexChanged.connect(lambda _i: self._refresh())
-        self.pin_btn = QPushButton("\U0001F4CC")
-        self.pin_btn.setObjectName("PinBtn")
-        self.pin_btn.setAutoDefault(False)
-        self.pin_btn.setCursor(Qt.PointingHandCursor)
+        self.add_btn = button(tr("mgr.add"), self.add_entry, "Primary", tr("gl.add_tip"))
+        self.tools_btn = button(menu_label(tr("gl.tools")), lambda: None, "Flat")
+        tools = QMenu(self)
+        tools.addAction(tr("mgr.duplicates"), self.find_duplicates)
+        tools.addAction(tr("mgr.bulk"), self.bulk_edit)
+        tools.addAction(tr("mgr.replace"), self.find_replace)
+        tools.addSeparator()
+        self.compact_cb = tools.addAction(tr("mgr.compact"))
+        self.compact_cb.setCheckable(True)
+        self.compact_cb.toggled.connect(self._set_density)
+        tools.addAction(tr("gl.command_palette_ctrl_k"), self.open_palette)
+        self.tools_btn.setMenu(tools)
+        self.pin_btn = icon_button("pin", theme, tr("pin.off"), "PinBtn", height=32)
         self.pin_btn.clicked.connect(lambda: self.set_pinned(not self.pinned))
+        for widget in (self.tools_btn, self.pin_btn, self.add_btn):
+            top.addWidget(widget)
+        top.insertWidget(0, self.search, stretch=1)
+        root.addLayout(top)
+
+        filters = QHBoxLayout()
         self.star_chip = QPushButton(tr("mgr.starred"))
         self.today_chip = QPushButton(tr("mgr.today"))
         for chip in (self.star_chip, self.today_chip):
@@ -392,32 +409,34 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
             chip.setAutoDefault(False)
             chip.setObjectName("FilterChip")
             chip.toggled.connect(lambda _c: self._refresh())
-        self.compact_cb = QCheckBox(tr("mgr.compact"))
-        self.compact_cb.toggled.connect(lambda c: self._set_density(c))
+            filters.addWidget(chip)
+        self.filter_combo = Combo()
+        self.filter_combo.setAccessibleName(tr("gl.col_context"))
+        self.filter_combo.setMinimumWidth(150)
+        self.filter_combo.addItem(tr("gl.all_contexts"), "")
+        self.filter_combo.addItem(tr("gl.global"), GLOBAL_CONTEXT)
+        for value in CONTEXT_CHOICES:
+            self.filter_combo.addItem(domain_label(value), value)
+        self.filter_combo.currentIndexChanged.connect(lambda _i: self._refresh())
+        self.view_combo = Combo()
+        self.view_combo.setToolTip(tr("gl.view_as_one_row"))
+        self.view_combo.setAccessibleName(tr("gl.col_pair"))
+        self.view_combo.setMinimumWidth(190)
+        self.view_combo.addItem(tr("gl.view_as_auto"), VIEW_AUTO)
+        self.view_combo.currentIndexChanged.connect(lambda _i: self._refresh())
+        self.clear_filters_btn = button(tr("gl.reset_filters"), self.clear_filters, "Flat")
         self.details_btn = QPushButton(tr("mgr.details"))
+        self.details_btn.setObjectName("FilterChip")
         self.details_btn.setCheckable(True)
         self.details_btn.setChecked(True)
         self.details_btn.setAutoDefault(False)
         self.details_btn.toggled.connect(lambda on: self.detail.setVisible(on))
-        self.tools_btn = QPushButton(tr("gl.tools"))
-        self.tools_btn.setAutoDefault(False)
-        tools = QMenu(self)
-        tools.addAction(tr("mgr.duplicates"), self.find_duplicates)
-        tools.addAction(tr("mgr.bulk"), self.bulk_edit)
-        tools.addAction(tr("mgr.replace"), self.find_replace)
-        tools.addSeparator()
-        tools.addAction(tr("gl.command_palette_ctrl_k"), self.open_palette)
-        self.tools_btn.setMenu(tools)
-        top.addWidget(self.search_edit, stretch=1)
-        top.addWidget(self.star_chip)
-        top.addWidget(self.today_chip)
-        top.addWidget(self.filter_combo)
-        top.addWidget(self.view_combo)
-        top.addWidget(self.compact_cb)
-        top.addWidget(self.details_btn)
-        top.addWidget(self.tools_btn)
-        top.addWidget(self.pin_btn)
-        root.addLayout(top)
+        filters.addWidget(self.filter_combo)
+        filters.addWidget(self.view_combo)
+        filters.addWidget(self.clear_filters_btn)
+        filters.addStretch()
+        filters.addWidget(self.details_btn)
+        root.addLayout(filters)
 
         self.banner = QLabel("")
         self.banner.setWordWrap(True)
@@ -432,25 +451,32 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
         banner_row.setContentsMargins(0, 0, 0, 0)
         if self.mode == KIND_DATABASE:
             self.banner.setText(tr("mgr.banner_db"))
-            self.banner.setObjectName("Banner")
+            self.banner.setObjectName("Notice")
         self.banner_box.setVisible(self.mode == KIND_DATABASE)
         root.addWidget(self.banner_box)
 
-        self.table = QTableWidget(0, len(COLUMNS))
-        self.table.setHorizontalHeaderLabels(list(COLUMNS))
+        self.table = QTableWidget(0, len(COLUMN_KEYS))
+        self.table.setHorizontalHeaderLabels([tr(key) for key in COLUMN_KEYS])
         header = self.table.horizontalHeader()
+        header.setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        header.setHighlightSections(False)
+        header.setContextMenuPolicy(Qt.CustomContextMenu)
+        header.customContextMenuRequested.connect(self._column_menu)
         header.setSectionResizeMode(QHeaderView.Interactive)       # every column can be resized by hand
         header.setStretchLastSection(True)
         header.setMinimumSectionSize(60)
         header.setSectionsMovable(True)                            # drag to reorder
-        for col, width in ((COL_ID, 80), (COL_SRC, 190), (COL_TGT, 190), (COL_PAIR, 90), (COL_PINYIN, 130),
-                           (COL_CTX, 100), (COL_ADDED, 90), (COL_USES, 60)):
+        for col, width in ((COL_ID, 80), (COL_SRC, 155), (COL_TGT, 165), (COL_PAIR, 85), (COL_PINYIN, 85),
+                           (COL_CTX, 110), (COL_ADDED, 100), (COL_USES, 80), (COL_STAR, 70)):
             self.table.setColumnWidth(col, width)
-        self.table.verticalHeader().setSectionResizeMode(QHeaderView.Interactive)   # row heights too
+        for col in HIDDEN_AT_FIRST:
+            self.table.setColumnHidden(col, True)
+        self.table.verticalHeader().hide()                         # its numbers changed with every sort and meant nothing
+        self.table.verticalHeader().setDefaultSectionSize(ROW_HEIGHT)
+        self.table.setShowGrid(False)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        self.table.setAlternatingRowColors(True)
         # Qt's default sort indicator is DESCENDING on column 0, which listed the newest entry first and
         # made "row 0" mean the last id. Start with the id column ascending (a saved header state
         # still wins: it is restored afterwards).
@@ -460,12 +486,15 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
         self.table.customContextMenuRequested.connect(self._context_menu)
         self.table.itemDoubleClicked.connect(lambda _item: self.edit_selected())
         self.table.itemSelectionChanged.connect(self._on_selection_changed)
-        self.detail = DetailPanel(speak=(lambda text, lang: self.speech.speak(text, lang)) if self.speech else None)
+        self.detail = DetailPanel(speak=(lambda text, lang: self.speech.speak(text, lang)) if self.speech else None,
+                                  theme=theme)
         self.splitter = QSplitter(Qt.Horizontal)
         self.splitter.addWidget(self.table)
         self.splitter.addWidget(self.detail)
-        self.splitter.setStretchFactor(0, 4)
-        self.splitter.setStretchFactor(1, 1)
+        self.splitter.setStretchFactor(0, 1)
+        self.splitter.setStretchFactor(1, 0)
+        self.splitter.setHandleWidth(10)
+        self.splitter.setSizes([705, 235])
         self.splitter.setChildrenCollapsible(True)
         root.addWidget(self.splitter, stretch=1)
         self.empty_box = QWidget()
@@ -476,51 +505,84 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
         self.empty_title.setObjectName("DetailTitle")
         self.empty_hint = QLabel(tr("mgr.empty_hint"))
         self.empty_hint.setObjectName("DetailMeta")
-        self.empty_import = QPushButton(tr("mgr.import_db"))
-        self.empty_import.setAutoDefault(False)
-        self.empty_import.clicked.connect(lambda: self.import_from_database())
+        self.empty_import = button(tr("mgr.import_db"), self.import_from_database, "Primary")
         for w in (self.empty_art, self.empty_title, self.empty_hint, self.empty_import):
             empty_lay.addWidget(w, alignment=Qt.AlignCenter)
         self.empty_box.setVisible(False)
         root.addWidget(self.empty_box, stretch=1)
 
         bar = QHBoxLayout()
+        bar.setSpacing(2)
 
-        def button(text: str, slot: Callable, tip: str = "") -> QPushButton:
-            btn = QPushButton(text)
-            btn.setAutoDefault(False)                              # Enter in the search box must not press it
-            btn.setDefault(False)
-            btn.setToolTip(tip)
-            btn.clicked.connect(lambda: slot())
-            bar.addWidget(btn)
-            return btn
-        self.add_btn = button("Add", self.add_entry)
-        self.edit_btn = button("Edit", self.edit_selected, "Edit (Enter or double-click)")
-        self.dup_btn = button("Duplicate", self.duplicate_selected)
-        self.delete_btn = button("Delete", self.delete_selected, "Delete (Del)")
-        self.delete_btn.setObjectName("DangerBtn")
-        self.undo_btn = button("Undo", self.undo, "Ctrl+Z")
-        self.redo_btn = button("Redo", self.redo, "Ctrl+Y")
-        bar.addStretch()
-        self.import_db_btn = button("Import from Database...", self.import_from_database,
-                                    "Copy selected entries of the bundled database into your glossary")
+        self.status_label = QLabel("")
+        self.status_label.setObjectName("Status")
+        self.edit_btn = button(tr("mgr.edit"), self.edit_selected, "Flat", tr("gl.edit_tip"))
+        self.dup_btn = button(tr("mgr.duplicate"), self.duplicate_selected, "Flat")
+        self.copy_btn = button(tr("popup.copy"), self.copy_selected, "Flat", tr("gl.copy_tip"))
+        self.delete_btn = button(tr("mgr.delete"), self.delete_selected, "Flat", "Del")
+        self.delete_btn.setProperty("danger", True)
+        self.undo_btn = icon_button("undo", theme, f"{tr('mgr.undo')} (Ctrl+Z)", "Flat", height=30)
+        self.redo_btn = icon_button("redo", theme, f"{tr('mgr.redo')} (Ctrl+Y)", "Flat", height=30)
+        self.undo_btn.clicked.connect(lambda: self.undo())
+        self.redo_btn.clicked.connect(lambda: self.redo())
+        self.import_db_btn = button(tr("mgr.import_db"), self.import_from_database, "Flat", tr("gl.import_db_tip"))
         self.import_db_btn.setVisible(self.mode == KIND_GLOSSARY and self.database is not None)
-        self.import_btn = button("Import...", self.import_file)
-        self.export_btn = QPushButton(menu_label("Export"))
+        self.import_btn = button(tr("mgr.import"), self.import_file, "Flat")
+        self.export_btn = button(menu_label(tr("mgr.export")), lambda: None, "Flat", tr("gl.exports_the_selected_rows"))
         self.export_btn.setAccessibleName(tr("popup.export"))
-        self.export_btn.setAutoDefault(False)
-        self.export_btn.setToolTip(tr("gl.exports_the_selected_rows"))
         menu = QMenu(self)
         for label, kind in (("Anki CSV", "csv"), ("Markdown", "md"), ("JSON", "json")):
             menu.addAction(label, lambda k=kind: self.export_rows(k))
         self.export_btn.setMenu(menu)
-        bar.addWidget(self.export_btn)
-        self.copy_btn = button("Copy", self.copy_selected, "Copy the selected rows (Ctrl+C)")
+        for btn in (self.edit_btn, self.dup_btn, self.copy_btn, self.delete_btn, self.undo_btn, self.redo_btn):
+            bar.addWidget(btn)
+        bar.addStretch()
+        for btn in (self.import_db_btn, self.import_btn, self.export_btn):
+            bar.addWidget(btn)
         root.addLayout(bar)
-
-        self.status_label = QLabel("")
-        self.status_label.setObjectName("Status")
         root.addWidget(self.status_label)
+
+    def apply_theme(self, theme: str) -> None:
+        dress(self, theme)
+        self.search.refresh_icon()
+        for btn, name in ((self.pin_btn, "pin"), (self.undo_btn, "undo"), (self.redo_btn, "redo")):
+            btn.setIcon(icon(name, theme))
+        self.detail.set_theme(theme)
+        self.empty_art.set_theme(theme)
+
+    def _column_menu(self, pos) -> None:
+        header = self.table.horizontalHeader()
+        menu = self.build_column_menu()
+        menu.exec_(header.mapToGlobal(pos))
+
+    def build_column_menu(self) -> QMenu:
+        """One entry per column; the source and the translation always stay."""
+        menu = QMenu(self)
+        for col, key in enumerate(COLUMN_KEYS):
+            action = menu.addAction(tr(key))
+            action.setCheckable(True)
+            action.setChecked(not self.table.isColumnHidden(col))
+            action.setEnabled(col not in (COL_SRC, COL_TGT))
+            action.toggled.connect(lambda on, c=col: self._show_column(c, on))
+        return menu
+
+    def _show_column(self, col: int, on: bool) -> None:
+        self.table.setColumnHidden(col, not on)
+        if on and self.table.columnWidth(col) < 60:
+            self.table.setColumnWidth(col, 90)
+        self._header_timer.start()
+
+    def _filtered(self) -> bool:
+        return bool(self.search_edit.text().strip() or self.star_chip.isChecked() or self.today_chip.isChecked()
+                    or self.filter_combo.currentIndex() > 0 or self.view_combo.currentIndex() > 0)
+
+    def clear_filters(self) -> None:
+        self.search_edit.clear()
+        self.star_chip.setChecked(False)
+        self.today_chip.setChecked(False)
+        self.filter_combo.setCurrentIndex(0)
+        self.view_combo.setCurrentIndex(0)
+        self._refresh()
 
     def _shortcuts(self) -> None:
         QShortcut(QKeySequence("Ctrl+K"), self, activated=self.open_palette)
@@ -529,6 +591,8 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
         shortcut(Qt.Key_Return, self.edit_selected, Qt.WidgetShortcut, self.table)
         shortcut(Qt.Key_Enter, self.edit_selected, Qt.WidgetShortcut, self.table)
         shortcut(Qt.Key_Delete, self.delete_selected, Qt.WidgetShortcut, self.table)
+        shortcut("Ctrl+N", self.add_entry)
+        shortcut(QKeySequence.Find, self.search_edit.setFocus)
         shortcut("Ctrl+Z", self.undo)
         shortcut("Ctrl+Y", self.redo)
         shortcut("Ctrl+Shift+Z", self.redo)
@@ -591,7 +655,7 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
         self.table.setSortingEnabled(False)                        # never fill a sorting table
         self.table.setRowCount(len(self._rows))
         for r, row in enumerate(self._rows):
-            cells = (row.entry_id, row.src_text, row.tgt_text, row.pair, row.pinyin, row.context,
+            cells = (row.entry_id, row.src_text, row.tgt_text, row.pair, row.pinyin, self._context_text(row.context),
                      row.created, row.uses, "\u2605" if row.starred else "")
             for col, value in enumerate(cells):
                 item = QTableWidgetItem()
@@ -605,13 +669,26 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
             if row.entry_id in selected:
                 self.table.selectRow(r)
         self.table.setSortingEnabled(True)                         # re-applies the current sort indicator
-        self.status_label.setText(tr("mgr.entries", shown=len(self._rows), total=len(entries)))
+        self.clear_filters_btn.setVisible(self._filtered())
+        self._show_count(len(entries))
         no_entries = not entries and self.mode == KIND_GLOSSARY
         self.splitter.setVisible(not no_entries)
         self.empty_box.setVisible(no_entries)
         self.empty_import.setVisible(self.database is not None)
         self._update_buttons()
         self._update_detail()
+
+    @staticmethod
+    def _context_text(labels: str) -> str:
+        """``ViewRow.context`` ("Browser, IDE") in the UI language."""
+        names = {label: name for name, label in all_labels().items()}
+        return tr("gl.global") if labels == "Global" else ", ".join(domain_label(names.get(label, label.lower()), label) for label in labels.split(", "))
+
+    def _show_count(self, total: int) -> None:
+        text = tr("mgr.entries", shown=len(self._rows), total=total)
+        if total and not self._rows:
+            text = tr("gl.no_match")
+        self.status_label.setText(text)
 
     def _on_selection_changed(self) -> None:
         self._update_buttons()
@@ -622,7 +699,7 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
         self.detail.show_entry(eid, self.glossary.get_entry(eid)) if eid else self.detail.clear()
 
     def _set_density(self, compact: bool) -> None:
-        self.table.verticalHeader().setDefaultSectionSize(22 if compact else 30)
+        self.table.verticalHeader().setDefaultSectionSize(24 if compact else ROW_HEIGHT)
         self.table.setStyleSheet("QTableWidget { font-size: 8.5pt; }" if compact else "")
 
     # ------------------------------------------------------------- power tools
@@ -703,7 +780,7 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
          "replace": self.find_replace, "pin": lambda: self.set_pinned(not self.pinned)}.get(cid, lambda: None)()
 
     def _fill_pairs(self, entries) -> None:
-        wanted = [(f"View as: {chip_text(s)} \u2192 {chip_text(t)}  ({n})", f"{s}>{t}")
+        wanted = [(tr("gl.view_as", source=chip_text(s), target=chip_text(t), n=n), f"{s}>{t}")
                   for s, t, n in available_pairs(entries)]
         current = [(self.view_combo.itemText(i), self.view_combo.itemData(i)) for i in range(1, self.view_combo.count())]
         if current == wanted:
@@ -880,7 +957,7 @@ class GlossaryManagerWindow(PinnableWindow, QWidget):
         names = {"csv": ("glossary_anki.csv", "CSV (*.csv)"), "md": ("glossary_notes.md", "Markdown (*.md)"),
                  "json": ("glossary_export.json", "JSON (*.json)")}
         default, flt = names[kind]
-        path, _ = QFileDialog.getSaveFileName(self, "Export", default, flt)
+        path, _ = QFileDialog.getSaveFileName(self, tr("popup.export"), default, flt)
         if not path:
             return None
         try:

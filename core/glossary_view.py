@@ -10,6 +10,7 @@ from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 from .context_detector import DOMAIN_LABELS, GLOBAL_CONTEXT
 from .glossary import UNDETERMINED, entry_languages, entry_pair, entry_pinyin, parse_contexts
+from .text_search import matches
 
 VIEW_AUTO = "auto"
 DEFAULT_PREFER_TARGET = "vi"        # the bundled database is en / zh / vi: show en -> vi by default
@@ -41,7 +42,7 @@ class ViewRow:
     uses: Optional[int]
     starred: bool
     languages: Tuple[str, ...]
-    haystack: str         # lower-cased text of every language + pinyin + id, for the search box
+    haystack: str         # text of every language + pinyin + id, for the search box
 
     @property
     def pair(self) -> str:
@@ -70,7 +71,7 @@ def _row(entry_id: str, entry: dict, src: str, tgt: str) -> ViewRow:
     raw_created = entry.get("created")
     created = raw_created if isinstance(raw_created, str) else ""
     uses = entry.get("uses")
-    hay = " ".join([entry_id, *langs.values(), entry_pinyin(entry), str(entry.get("note", ""))]).lower()
+    hay = " ".join([entry_id, *langs.values(), entry_pinyin(entry), str(entry.get("note", ""))])
     return ViewRow(
         entry_id=entry_id, src_lang=src, src_text=langs.get(src, ""), tgt_lang=tgt, tgt_text=langs.get(tgt, ""),
         pinyin=entry_pinyin(entry), context=context_label(entry.get("context")),
@@ -86,10 +87,9 @@ def build_rows(entries: Sequence[Tuple[str, dict]], view: str = VIEW_AUTO,
 
     ``view`` is ``"auto"`` (one row per entry, its own pair from :func:`entry_pair`) or
     ``"src>tgt"`` (only entries that have both languages, shown in that direction).
-    ``search`` matches every language, the pinyin, the id and the note; ``context_filter`` is
+    ``search`` (see :func:`core.text_search.matches`) looks in every language, the pinyin, the id and the note; ``context_filter`` is
     ``""`` (all), ``"global"`` or a domain.
     """
-    needle = (search or "").strip().lower()
     rows: List[ViewRow] = []
     for entry_id, entry in entries:
         if not isinstance(entry, dict):
@@ -111,7 +111,7 @@ def build_rows(entries: Sequence[Tuple[str, dict]], view: str = VIEW_AUTO,
                     continue
             elif context_filter not in contexts:
                 continue
-        if needle and needle not in row.haystack:
+        if search and not matches(search, row.haystack):
             continue
         rows.append(row)
     return rows

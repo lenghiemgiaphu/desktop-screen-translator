@@ -78,15 +78,39 @@ class HistoryStore:
             self._write(history[: self.max_entries])
             return True
 
-    def clear(self) -> None:
+    def clear(self) -> bool:
         with self._lock:
-            self._write([])
+            return self._write([])
 
-    def _write(self, data: list) -> None:
+    def remove(self, record: dict) -> Optional[int]:
+        """Delete one record. Returns the place it had (for :meth:`put_back`), or ``None`` when nothing was deleted.
+        The record is found by its content, because a capture may have been added since the caller read the list."""
+        with self._lock:
+            history = self.load()
+            if record not in history:
+                return None
+            place = history.index(record)
+            del history[place]
+            return place if self._write(history) else None
+
+    def put_back(self, place: int, record: dict) -> bool:
+        """Undo of :meth:`remove`. Newer captures stay above it: its place is found again by its time when it has one."""
+        with self._lock:
+            history = self.load()
+            ts = record.get("ts")
+            if isinstance(ts, (int, float)):
+                newer = [i for i, r in enumerate(history) if isinstance(r, dict) and isinstance(r.get("ts"), (int, float)) and r["ts"] > ts]
+                place = max(place, newer[-1] + 1 if newer else 0)
+            history.insert(max(0, min(place, len(history))), record)
+            return self._write(history[: self.max_entries])
+
+    def _write(self, data: list) -> bool:
         try:
             fd, tmp = tempfile.mkstemp(dir=str(self.path.parent), suffix=".tmp")
             with os.fdopen(fd, "w", encoding="utf-8") as fh:
                 json.dump(data, fh, ensure_ascii=False, indent=2)
             os.replace(tmp, self.path)
+            return True
         except OSError as exc:
             log.warning("Could not write history %s: %s", self.path, exc)
+            return False

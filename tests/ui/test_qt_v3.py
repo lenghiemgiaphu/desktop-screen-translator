@@ -391,7 +391,7 @@ def test_detail_panel_follows_the_selection(qtbot, glossary, config):
     window = manager(qtbot, glossary, config)
     window.table.selectRow(0)
     assert window.detail.title.text() == "Open"
-    assert "ide" in window.detail.contexts.text()
+    assert window.detail.contexts.text() == "Programming"
 
 
 def test_star_and_today_filters(qtbot, glossary, config):

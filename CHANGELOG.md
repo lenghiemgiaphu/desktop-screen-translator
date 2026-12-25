@@ -2,6 +2,18 @@
 All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Older history: `docs/CHANGES_v2.md`.
 
 ## [Unreleased]
+### Changed
+- **Settings, history, Glossary and the first-run guide redrawn** in the style of the capture bar (`ui/form_kit.py`), in all four themes and completely in Vietnamese. **Not yet tried on a real desktop.**
+  - *Settings:* a search box (`Ctrl+F`), pictures to choose the theme, one line of explanation where it is needed. Options that have no effect at the moment are disabled.
+  - *History:* a window of its own, by day, with search, language filter, copy, save to the Glossary, and deleting one capture with Undo. It no longer replaces the result on the screen.
+  - *Glossary:* one line for search and *Add*, one for the filters; the ID, date and use count are hidden until chosen (right-click on the header). `Ctrl+N` adds, `Ctrl+F` searches.
+  - *First run:* four new steps. It can look for Tesseract again after the installation, and it refuses a capture key that another function uses.
+- **Search ignores accents** in these windows: `cai dat` finds `Cài đặt`. In the Glossary the words may stand in any order.
+### Fixed
+- *Cancel* in Settings now also takes back an API key that *Test connection* had stored.
+- The entry editor of the Glossary ignored the chosen theme; the context filter showed English names in the Vietnamese interface.
+- The study window had a light background and unreadable labels in the dark themes. Several buttons and headers of the study window and of the Glossary tools (duplicates, bulk edit, replace, import) were still in English.
+- The button *Manage language packs* in Settings did nothing and was removed.
 ### Added
 - **X8** (`experiments/x8_shortlist.py`, `results/x8_shortlist*`; RQ7 in `docs/research/QUESTIONS.md`) was run once on six languages. Finding the named label among the first three: supported in all six. Marking up to
   three places within the bounds fixed before: supported in ja, fr, es and ru, **refuted in ko and de**. The model is still not part of the application.

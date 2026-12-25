@@ -115,6 +115,7 @@ DEFAULTS: Dict[str, object] = {
     "overlay_geometry": {},
     "glossary_geometry": {},
     "database_geometry": {},
+    "history_geometry": {},
     "glossary_header_state": "",      # base64 of QHeaderView.saveState()
     "database_header_state": "",
     # Telemetry (privacy-first, OPT-IN). ``device_uuid`` is a random id generated
@@ -208,7 +209,8 @@ def normalize_theme(value: object) -> Optional[str]:
 
 
 UNPINNED_CHOICES = ("behind", "ontop")
-GEOMETRY_KEYS = ("overlay_geometry", "glossary_geometry", "database_geometry", "study_geometry", "settings_geometry")
+GEOMETRY_KEYS = ("overlay_geometry", "glossary_geometry", "database_geometry", "study_geometry", "settings_geometry",
+                 "history_geometry")
 HEADER_STATE_KEYS = ("glossary_header_state", "database_header_state")
 _BASE64_RE = re.compile(r"^[A-Za-z0-9+/=]*$")
 MAX_GEOMETRY_SCREENS = 8

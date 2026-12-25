@@ -43,6 +43,11 @@ ICONS: Dict[str, str] = {
     "text": '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',
     "stop": '<rect x="6" y="6" width="12" height="12" rx="2" fill="{c}"/>',
     "back": '<path d="M15 6l-6 6 6 6"/>',
+    "palette": '<path d="M12 4a8 8 0 1 0 0 16c1.4 0 1.8-1 1.4-2-.5-1.3.2-2.5 1.6-2.5H17a3 3 0 0 0 3-3C20 7.5 16.5 4 12 4z"/><circle cx="8" cy="11" r="1" fill="{c}"/><circle cx="11.5" cy="8" r="1" fill="{c}"/><circle cx="15.5" cy="9.5" r="1" fill="{c}"/>',
+    "keyboard": '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.1M11 10h.1M15 10h.1M8 14h8"/>',
+    "scan_text": '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 10h8M8 14h5"/>',
+    "shield": '<path d="M12 4l7 3v5c0 4-3 7-7 8.500C8 19 5 16 5 12V7z"/><path d="M9 12l2 2 4-4"/>',
+    "layers": '<path d="M12 4l8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4"/><path d="M4 16l8 4 8-4"/>',
     "wifi_off": '<path d="M3 9a14 14 0 0 1 18 0"/><path d="M6 12.5a9.5 9.5 0 0 1 12 0"/><path d="M9.5 16a5 5 0 0 1 5 0"/><path d="M4 4l16 16"/>',
 }
 

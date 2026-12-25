@@ -23,8 +23,10 @@ from dataclasses import dataclass, fields, replace
 from string import Template
 from typing import Dict, Mapping, Optional, Tuple
 
-from config import (DEFAULT_THEME, THEME_ACADEMIC_LIGHT, THEME_MIDNIGHT_GLASS, THEME_NAMES, THEME_SEPIA_PAPER,
+from config import (BASE_DIR, DEFAULT_THEME, THEME_ACADEMIC_LIGHT, THEME_MIDNIGHT_GLASS, THEME_NAMES, THEME_SEPIA_PAPER,
                     THEME_STUDIO_DARK, THEME_SYSTEM)
+
+PICTURES_DIR = BASE_DIR / "ui" / "pictures"                    # the tick of a check box: a style sheet can only load it from a file
 
 # ------------------------------------------------------------------ design tokens
 SPACING = (4, 8, 12, 16, 24)                                   # 4 px grid
@@ -356,12 +358,14 @@ CONTRAST_PAIRS: Tuple[Tuple[str, str], ...] = (
     ("chip_text", "chip_bg"), ("banner_text", "banner_bg"), ("toast_text", "toast_bg"),
     ("highlight_text", "highlight_bg"), ("grade_again_text", "grade_again_bg"),
     ("grade_good_text", "grade_good_bg"), ("text_hint", "card_bg"), ("text_hint", "input_bg"),
-    ("text_translation", "container_bg"), ("text_source", "container_bg"),
+    ("text_translation", "container_bg"), ("text_source", "container_bg"), ("text_meta", "container_bg"), ("text_meta", "input_bg"),
+    ("btn_text", "container_bg"), ("btn_text", "card_bg"),
+    ("danger_text", "container_bg"), ("danger_text", "card_bg"),
     ("text_pinyin", "container_bg"), ("input_text", "container_bg"),
 )
 # Non-text UI parts need 3:1 (WCAG 1.4.11): the keyboard focus ring against the surfaces it is drawn on
 NON_TEXT_PAIRS: Tuple[Tuple[str, str], ...] = (("focus_ring", "container_bg"), ("focus_ring", "card_bg"),
-                                               ("accent", "container_bg"))
+                                               ("accent", "container_bg"), ("text_meta", "card_bg"))
 WCAG_NON_TEXT = 3.0
 WCAG_AA = 4.5
 
@@ -737,9 +741,109 @@ def capture_bar_qss(theme: str = DEFAULT_THEME) -> str:
     return _render(_CAPTURE_BAR, theme)
 
 
+# The windows (settings, history, glossary, welcome guide): the look of the capture bar and the result window. These rules
+# come last in all_qss(), so they win over the older rules of the same widgets.
+_WINDOWS = """
+QScrollArea#Page, QWidget#PageBody, QWidget#Plain { background-color: transparent; border: none; }
+QFrame#Line { background-color: $divider; border: none; }
+QLabel#PageTitle { color: $text_translation; font-size: 14pt; font-weight: 600; }
+QLabel#GroupTitle { color: $text_header; font-size: ${fs_body}pt; font-weight: 600; }
+QFrame#Group { background-color: $card_bg; border: 1px solid $card_border; border-radius: ${r_card}px; }
+QWidget#SettingRow { background-color: transparent; }
+QFrame#RowLine { background-color: $divider; border: none; }
+QLabel#RowTitle { color: $text_translation; font-size: ${fs_body}pt; }
+QLabel#RowHint { color: $text_meta; font-size: ${fs_caption}pt; }
+QLabel#RowTitle:disabled, QLabel#RowHint:disabled { color: $text_meta; }
+QLabel#Empty { color: $text_hint; font-size: ${fs_body}pt; }
+QLabel#Notice { background-color: $banner_bg; color: $banner_text; border: 1px solid $banner_border;
+                border-radius: ${r_control}px; padding: 7px 10px; font-size: ${fs_caption}pt; }
+QFrame#SearchBox { background-color: $input_bg; border: 1px solid $input_border; border-radius: ${r_control}px; }
+QFrame#SearchBox[focused="true"] { border-color: $focus_ring; }
+QFrame#SearchBox QLineEdit, QFrame#SearchBox QLineEdit:focus { background: transparent; border: none; padding: 5px 2px; }
+QComboBox, QLineEdit, QSpinBox, QLineEdit#KeyCapture { border-radius: ${r_control}px; padding: 5px 9px; }
+QComboBox { padding-right: 26px; }
+QSpinBox { background-color: $input_bg; color: $input_text; border: 1px solid $input_border; padding-right: 24px;
+           font-family: $font_ui; font-size: 9pt; }
+QSpinBox::up-button, QSpinBox::down-button { width: 22px; border: none; background: transparent; }
+QSpinBox::up-arrow, QSpinBox::down-arrow { image: none; width: 0; height: 0; }
+QSpinBox:focus, QPlainTextEdit:focus { border-color: $focus_ring; }
+QComboBox:disabled, QSpinBox:disabled, QLineEdit:disabled { background-color: transparent; color: $text_hint; }
+QPlainTextEdit { background-color: $input_bg; color: $input_text; border: 1px solid $input_border; border-radius: ${r_control}px;
+                 padding: 4px 6px; font-family: $font_ui; font-size: 9pt; selection-background-color: $accent; selection-color: $accent_text; }
+QPushButton { border-radius: ${r_control}px; }
+QPushButton#Primary { background-color: $accent; border-color: $accent; color: $accent_text; font-weight: 600; }
+QPushButton#Primary:hover { background-color: $accent_hover; border-color: $accent_hover; }
+QPushButton#Primary:disabled { background-color: $divider; border-color: $divider; color: $text_meta; }
+QPushButton#Flat { background-color: transparent; border: 1px solid transparent; padding: 5px 9px; font-weight: 600; }
+QPushButton#Flat[iconOnly="true"], QPushButton#PinBtn[iconOnly="true"] { padding: 0; }
+QPushButton#Flat:hover { background-color: $btn_hover_bg; color: $btn_hover_text; }
+QPushButton#Flat:disabled { color: $text_meta; border-color: transparent; }
+QPushButton#Flat[danger="true"] { color: $danger_text; }
+QPushButton#Flat[danger="true"]:hover { background-color: $danger_hover_bg; }
+QPushButton#Flat[danger="true"]:disabled { color: $text_meta; }
+QPushButton#PinBtn { background-color: transparent; border: 1px solid transparent; }
+QPushButton#PinBtn:hover { background-color: $btn_hover_bg; }
+QPushButton#PinBtn[active="true"] { background-color: $accent; border-color: $accent; }
+QPushButton#FilterChip { background-color: transparent; color: $btn_text; border: 1px solid $btn_border; border-radius: 11px;
+                         padding: 4px 12px; font-size: ${fs_caption}pt; }
+QPushButton#FilterChip:hover { background-color: $btn_hover_bg; }
+QPushButton#FilterChip:checked { background-color: $popup_select_bg; color: $popup_text; border-color: $focus_ring; font-weight: 600; }
+QPushButton#Flat:focus, QPushButton#PinBtn:focus, QPushButton#Primary:focus, QPushButton#FilterChip:focus { border: 1px solid $focus_ring; }
+QListWidget { border-radius: ${r_control}px; font-family: $font_ui; font-size: 9pt; }
+QListWidget::item { padding: 5px 6px; border: 1px solid transparent; border-radius: ${r_control}px; }
+QListWidget::item:selected { background-color: $popup_select_bg; color: $popup_text; }
+QListWidget#NavList::item { padding: 8px 10px; border: 1px solid transparent; margin: 1px 0; }
+QListWidget#NavList::item:hover { background-color: $btn_hover_bg; }
+QListWidget#NavList::item:selected { background-color: $popup_select_bg; color: $popup_text; border: 1px solid $focus_ring; }
+QListWidget#HistoryList { background-color: transparent; border: none; }
+QTableWidget { border-radius: ${r_card}px; color: $text_translation; gridline-color: transparent; alternate-background-color: $card_bg;
+               selection-background-color: $popup_select_bg; selection-color: $popup_text; outline: none; }
+QTableWidget::item { padding: 4px 8px; border-bottom: 1px solid $divider; }
+QTableWidget::item:selected { background-color: $popup_select_bg; color: $popup_text; }
+QHeaderView { background-color: transparent; border: none; }
+QHeaderView::section { background-color: transparent; font-family: $font_ui; font-size: ${fs_caption}pt; }
+QTableCornerButton::section { background-color: $card_bg; border: none; }
+QSplitter::handle { background-color: transparent; }
+QWidget#StudyWindow { background-color: $container_bg; }
+QTabWidget::pane { background-color: transparent; border: none; border-top: 1px solid $divider; }
+QTabBar { background-color: transparent; }
+QTabBar::tab { background-color: transparent; color: $text_meta; border: none; border-bottom: 2px solid transparent; padding: 7px 14px;
+               font-family: $font_ui; font-size: 9pt; }
+QTabBar::tab:hover { color: $text_translation; }
+QTabBar::tab:selected { color: $text_translation; border-bottom: 2px solid $focus_ring; }
+QSlider::groove:horizontal { background-color: $progress_bg; height: 4px; border-radius: 2px; }
+QSlider::sub-page:horizontal { background-color: $focus_ring; height: 4px; border-radius: 2px; }
+QSlider::handle:horizontal { background-color: $card_bg; border: 2px solid $focus_ring; width: 12px; height: 12px; margin: -6px 0; border-radius: 8px; }
+QSlider::handle:horizontal:focus { background-color: $focus_ring; }
+QScrollBar:vertical { background: transparent; width: 10px; margin: 2px; }
+QScrollBar:horizontal { background: transparent; height: 10px; margin: 2px; }
+QScrollBar::handle:vertical, QScrollBar::handle:horizontal { background: $scrollbar; border-radius: 3px; min-height: 24px; min-width: 24px; }
+QScrollBar::add-line, QScrollBar::sub-line { width: 0; height: 0; }
+QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
+QToolButton#ThemeTile { background-color: transparent; color: $text_translation; border: 1px solid transparent; border-radius: ${r_card}px;
+                        padding: 6px; font-family: $font_ui; font-size: ${fs_caption}pt; }
+QToolButton#ThemeTile:hover { background-color: $btn_hover_bg; }
+QToolButton#ThemeTile:checked { background-color: $popup_select_bg; border: 1px solid $focus_ring; }
+QToolButton#ThemeTile:focus { border: 1px solid $focus_ring; }
+QCheckBox::indicator, QListWidget::indicator, QTableWidget::indicator { width: 14px; height: 14px; border: 1px solid $text_meta; border-radius: 4px;
+                                                                        background-color: transparent; }
+QCheckBox::indicator:checked, QListWidget::indicator:checked, QTableWidget::indicator:checked { background-color: $accent; border-color: $focus_ring;
+                                                                                                image: url("$check_picture"); }
+QCheckBox::indicator:focus { border-color: $focus_ring; }
+QCheckBox::indicator:disabled { border-color: $copy_trans_off_text; }
+"""
+
+
+def windows_qss(theme: str = DEFAULT_THEME) -> str:
+    """Rules shared by the settings, history, glossary and welcome windows."""
+    white = palette(theme).accent_text.upper() == "#FFFFFF"
+    picture = (PICTURES_DIR / ("check_white.png" if white else "check_black.png")).as_posix()
+    return _render(_WINDOWS.replace("$check_picture", picture.replace("$", "$$")), theme)
+
+
 def all_qss(theme: str = DEFAULT_THEME) -> str:
-    """Everything a top-level window needs: dialog + manager + component rules."""
-    return dialog_qss(theme) + glossary_qss(theme) + components_qss(theme)
+    """Everything a top-level window needs: dialog + manager + component + window rules."""
+    return dialog_qss(theme) + glossary_qss(theme) + components_qss(theme) + windows_qss(theme)
 
 
 def copied_qss(theme: str = DEFAULT_THEME) -> str:

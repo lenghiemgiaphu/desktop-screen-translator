@@ -1,6 +1,6 @@
 # Accessibility: what was checked, and what was not
 
-Status at 4.0.1. This page lists only what a script or a test actually measured. **No screen reader, no keyboard-only walk-through,
+Status after 4.2.0. This page lists only what a script or a test actually measured. **No screen reader, no keyboard-only walk-through,
 no high-contrast session and no user with an impairment was involved**, so the application must not be described as "accessible":
 it has some accessible-by-construction properties and a list of known gaps.
 
@@ -9,17 +9,19 @@ Reproduce every number below: `python scripts/audit_accessibility.py` (static, n
 ## Measured (static analysis and token arithmetic)
 
 <!-- audit:start -->
-* **Colour contrast of the themes:** 172 (text, background) and non-text pairs over 4 themes (`academic_light`, `studio_dark`,
+* **Colour contrast of the themes:** 200 (text, background) and non-text pairs over 4 themes (`academic_light`, `studio_dark`,
   `midnight_glass`, `sepia_paper`), 0 failures against WCAG 2.x AA (4.5:1 for text, 3:1 for non-text); the lowest text ratio is 4.52.
   This is arithmetic on the colour tokens in `ui/styles.py` (also asserted by `tests/test_ui_themes.py`), not a measurement of what
   is drawn on a real screen (anti-aliasing, DWM transparency in `midnight_glass`, user colour profiles are not covered).
-* **Accessible names (`setAccessibleName` / `setAccessibleDescription`):** 115 controls (buttons, inputs, tables ...) are assigned to `self.<attr>`
-  in 35 `ui/` files and 20 of them get an accessible name. 0 icon-only buttons without a name were found; the scan sees only
-  attributes, not controls created in loops or kept in local variables, so these counts are a floor.
-* **Inputs without an accessible name:** 35 line edits, combo boxes, spin boxes and text edits assigned to `self.<attr>` have no
+* **Accessible names (`setAccessibleName` / `setAccessibleDescription`):** 58 controls (buttons, inputs, tables ...) are assigned to `self.<attr>`
+  in 37 `ui/` files and 14 of them get an accessible name. 0 icon-only buttons without a name were found; the scan sees only
+  attributes, not controls created in loops or kept in local variables, so these counts are a floor. Controls made by the helpers of
+  `ui/form_kit.py` are not counted; there a settings row passes its title to its control as the accessible name.
+* **Inputs without an accessible name:** 15 line edits, combo boxes, spin boxes and text edits assigned to `self.<attr>` have no
   `setAccessibleName`. Some are covered by a visible label through `setBuddy` / `QFormLayout.addRow` (the audit does not follow that
-  association): which ones are NOT yet known. Treat all 35 as unreviewed.
-* **Keyboard:** 8 shortcut definitions (overlay: Ctrl+S, Ctrl+K, Ctrl+R, Ctrl+E, Ctrl+M, Ctrl+A; glossary manager: Ctrl+K and a configurable one)
+  association): which ones are NOT yet known. Treat all 15 as unreviewed.
+* **Keyboard:** 12 shortcut definitions (overlay: Ctrl+S, Ctrl+K, Ctrl+R, Ctrl+E, Ctrl+M, Ctrl+A; glossary manager: Ctrl+K and a configurable one;
+  settings: Ctrl+F; history: Ctrl+F, Ctrl+Z, Del)
   and **0** `setTabOrder` calls: the tab order is whatever Qt derives from creation order and has not been reviewed.
 * **System high contrast / forced colours:** the source contains no reference to the Windows high-contrast setting
   (`SPI_GETHIGHCONTRAST`, ...): **the application does not react to it**.

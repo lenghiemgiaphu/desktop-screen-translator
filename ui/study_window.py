@@ -15,7 +15,7 @@ from typing import Callable, Dict, List, Optional
 
 from PyQt5.QtCore import QRectF, Qt
 from PyQt5.QtGui import QColor, QPainter, QPen
-from PyQt5.QtWidgets import (QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton,
+from PyQt5.QtWidgets import (QCheckBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton,
                              QTabWidget, QVBoxLayout, QWidget)
 
 from core.glossary import Glossary
@@ -24,8 +24,11 @@ from core.languages import lang_codes
 from core.srs import StudySession, build_queue, preview_intervals
 from core.study import (MODE_LABELS, ReviewLog, StudyCard, cards_from_entries, compute_stats, face_for, make_quiz,
                         studied_today)
+from ui.controls import icon_button
+from ui.form_kit import Combo, dress
+from ui.icons import icon
 from ui.pinnable import PinnableWindow
-from ui.styles import all_qss, palette
+from ui.styles import palette
 from ui.tts import apply_tts_settings
 
 QUIZ_QUESTIONS = 10
@@ -100,28 +103,32 @@ class StudyWindow(PinnableWindow, QWidget):
         self.setWindowTitle(f"{tr('study.title')} – Contextual UI Screen Translator")
         self.setWindowFlags(Qt.Window | Qt.WindowTitleHint | Qt.WindowSystemMenuHint | Qt.WindowMinimizeButtonHint |
                             Qt.WindowMaximizeButtonHint | Qt.WindowCloseButtonHint)
-        self.setStyleSheet(all_qss(self.theme))
+        dress(self, self.theme)
         self.setMinimumSize(520, 440)
         self.resize(640, 520)
         self._build_ui()
         self.init_pinnable(config, "study_geometry", self.pin_btn, popup=False)
         self.start_session()
 
+    def apply_theme(self, theme: str) -> None:
+        self.theme = self.forecast.theme = self.daily.theme = theme
+        dress(self, theme)
+        self.pin_btn.setIcon(icon("pin", theme))
+
     # ------------------------------------------------------------------ UI
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
         top = QHBoxLayout()
-        self.mode_combo = QComboBox()
+        self.mode_combo = Combo()
         self.mode_combo.setAccessibleName(tr("study.mode"))
-        for key, label in MODE_LABELS.items():
-            self.mode_combo.addItem(label, key)
+        for key in MODE_LABELS:
+            self.mode_combo.addItem(tr(f"study.mode_{key}"), key)
+        self.mode_combo.setMinimumWidth(190)
         self.mode_combo.setCurrentIndex(max(self.mode_combo.findData(self.config.get("study_mode")), 0))
         self.mode_combo.currentIndexChanged.connect(lambda _i: self._show_card())
         self.star_cb = QCheckBox(tr("mgr.starred"))
         self.star_cb.toggled.connect(lambda _c: self.start_session())
-        self.pin_btn = QPushButton("📌")
-        self.pin_btn.setObjectName("PinBtn")
-        self.pin_btn.setAutoDefault(False)
+        self.pin_btn = icon_button("pin", self.theme, tr("pin.off"), "PinBtn", height=32)
         self.pin_btn.clicked.connect(lambda: self.set_pinned(not self.pinned))
         top.addWidget(self.mode_combo)
         top.addWidget(self.star_cb)
@@ -137,6 +144,7 @@ class StudyWindow(PinnableWindow, QWidget):
 
     def _build_review(self) -> QWidget:
         page = QWidget()
+        page.setObjectName("Plain")
         lay = QVBoxLayout(page)
         self.counts = QLabel("")
         self.counts.setObjectName("Status")
@@ -161,7 +169,7 @@ class StudyWindow(PinnableWindow, QWidget):
         self.speak_btn = QPushButton(tr("study.speak"))
         self.speak_btn.setAutoDefault(False)
         self.speak_btn.clicked.connect(lambda: self._speak())
-        self.rate_combo = QComboBox()
+        self.rate_combo = Combo()
         self.rate_combo.setAccessibleName(tr("study.rate"))
         self.rate_combo.setToolTip(tr("study.rate"))
         current = self.config.get("tts_rate")
@@ -207,6 +215,7 @@ class StudyWindow(PinnableWindow, QWidget):
 
     def _build_quiz(self) -> QWidget:
         page = QWidget()
+        page.setObjectName("Plain")
         lay = QVBoxLayout(page)
         self.quiz_status = QLabel("")
         self.quiz_status.setObjectName("Status")
@@ -235,6 +244,7 @@ class StudyWindow(PinnableWindow, QWidget):
 
     def _build_stats(self) -> QWidget:
         page = QWidget()
+        page.setObjectName("Plain")
         lay = QVBoxLayout(page)
         self.stats_grid = QGridLayout()
         self.stat_labels: Dict[str, QLabel] = {}

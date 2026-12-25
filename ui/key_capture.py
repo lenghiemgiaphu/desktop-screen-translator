@@ -28,6 +28,11 @@ def key_name(key: int) -> Optional[str]:
     return _NAMED.get(key)
 
 
+def hotkey_label(key: str) -> str:
+    """Name of a hotkey setting (``config.HOTKEY_KEYS``) in the UI language."""
+    return tr(f"hk.{key}")
+
+
 class KeyCapture(QLineEdit):
     """Click, press the combination. Backspace / Delete clears it (= disabled), Esc leaves the field."""
 

@@ -8,124 +8,111 @@ from __future__ import annotations
 import json
 from typing import Dict, List
 
-from PyQt5.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit,
-                             QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+from PyQt5.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit,
+                             QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from core import context_detector, jsonsafe
 from core import sensitive as sens
 from core import web_context as wc
 from core.i18n import tr
-from core.languages import LANG_MAP
+from core.languages import LANG_MAP, display_name
+from ui.form_kit import Combo, Group, Page, SettingRow, Switch, button, domain_label
 
 KIND_KEYS = {"host": "ctx.kind_host", "title_contains": "ctx.kind_title_contains", "title_starts": "ctx.kind_title_starts"}
 
 
-def _button(text: str, slot) -> QPushButton:
-    btn = QPushButton(text)
-    btn.setAutoDefault(False)
-    btn.clicked.connect(lambda _c=False: slot())
-    return btn
+def _table(titles: List[str], name: str, height: int) -> QTableWidget:
+    table = QTableWidget(0, len(titles))
+    table.setHorizontalHeaderLabels(titles)
+    table.horizontalHeader().setStretchLastSection(True)
+    table.verticalHeader().hide()
+    table.verticalHeader().setDefaultSectionSize(36)
+    table.setSelectionBehavior(QTableWidget.SelectRows)
+    table.setMinimumHeight(height)
+    table.setAccessibleName(name)
+    return table
 
 
-class ContextPage(QWidget):
-    def __init__(self, config, parent=None):
-        super().__init__(parent)
+def _stack(*parts) -> QWidget:
+    """Widgets and layouts under each other, as the control of one row."""
+    box = QWidget()
+    box.setObjectName("Plain")
+    column = QVBoxLayout(box)
+    column.setContentsMargins(0, 0, 0, 0)
+    column.setSpacing(8)
+    for part in parts:
+        column.addWidget(part) if isinstance(part, QWidget) else column.addLayout(part)
+    return box
+
+
+def _bar(*actions) -> QHBoxLayout:
+    bar = QHBoxLayout()
+    for text, slot in actions:
+        bar.addWidget(button(text, slot, "Flat"))
+    bar.addStretch()
+    return bar
+
+
+class ContextPage(Page):
+    def __init__(self, config):
+        super().__init__(tr("set.context"))
         self.config = config
-        root = QVBoxLayout(self)
-        root.setSpacing(8)
+        self._build_rules()
+        self._build_sensitive()
+        self._build_profiles()
 
-        # ------------------------------------------------------------------ website rules
-        title = QLabel(tr("ctx.web_rules"))
-        title.setObjectName("Section")
-        root.addWidget(title)
-        hint = QLabel(tr("ctx.web_rules_hint"))
-        hint.setWordWrap(True)
-        root.addWidget(hint)
-        self.rules = QTableWidget(0, 4)
-        self.rules.setHorizontalHeaderLabels([tr("ctx.col_kind"), tr("ctx.col_pattern"), tr("ctx.col_domain"),
-                                              tr("ctx.col_label")])
-        self.rules.horizontalHeader().setStretchLastSection(True)
-        self.rules.setSelectionBehavior(QTableWidget.SelectRows)
-        self.rules.setMinimumHeight(130)
-        self.rules.setAccessibleName(tr("ctx.web_rules"))
-        root.addWidget(self.rules)
-        for rule in wc.sanitize_web_rules(config.get("web_rules")):
+    def _build_rules(self) -> None:
+        self.rules = _table([tr("ctx.col_kind"), tr("ctx.col_pattern"), tr("ctx.col_domain"), tr("ctx.col_label")],
+                            tr("ctx.web_rules"), 120)
+        for col, width in enumerate((150, 170, 130)):
+            self.rules.setColumnWidth(col, width)
+        for rule in wc.sanitize_web_rules(self.config.get("web_rules")):
             self._add_rule_row(rule)
-        bar = QHBoxLayout()
-        for text, slot in ((tr("ctx.add"), lambda: self._add_rule_row({"kind": "host", "pattern": "", "domain": "ide"})),
-                           (tr("ctx.delete"), lambda: self._delete_rows(self.rules)),
-                           (tr("ctx.up"), lambda: self._move(-1)), (tr("ctx.down"), lambda: self._move(1)),
-                           (tr("ctx.import"), self._import_rules), (tr("ctx.export"), self._export_rules)):
-            bar.addWidget(_button(text, slot))
-        bar.addStretch()
-        root.addLayout(bar)
-        test = QHBoxLayout()
+        bar = _bar((tr("ctx.add"), lambda: self._add_rule_row({"kind": "host", "pattern": "", "domain": "ide"})),
+                   (tr("ctx.delete"), lambda: self._delete_rows(self.rules)),
+                   (tr("ctx.up"), lambda: self._move(-1)), (tr("ctx.down"), lambda: self._move(1)),
+                   (tr("ctx.import"), self._import_rules), (tr("ctx.export"), self._export_rules))
         self.test_edit = QLineEdit()
         self.test_edit.setPlaceholderText(tr("ctx.test_placeholder"))
-        self.test_edit.setAccessibleName(tr("ctx.test"))
         self.test_edit.textChanged.connect(lambda _t: self._run_test())
         self.test_result = QLabel("")
-        self.test_result.setObjectName("Status")
+        self.test_result.setObjectName("RowHint")
         self.test_result.setWordWrap(True)
-        test.addWidget(QLabel(tr("ctx.test")))
-        test.addWidget(self.test_edit, stretch=1)
-        root.addLayout(test)
-        root.addWidget(self.test_result)
+        self.uia_cb = Switch(self.config.get("web_context_uia"))
+        self.share_cb = Switch(self.config.get("share_site_with_ai"))
+        self.add(Group(tr("ctx.web_rules"), (
+            SettingRow("", _stack(self.rules, bar), tr("ctx.web_rules_hint"), below=True, keywords=tr("ctx.web_rules")),
+            SettingRow(tr("fk.test_rules"), _stack(self.test_edit, self.test_result), below=True),
+            SettingRow(tr("fk.read_address"), self.uia_cb, tr("ctx.uia_hint")),
+            SettingRow(tr("fk.share_site"), self.share_cb, tr("fk.share_site_hint")))))
 
-        self.uia_cb = QCheckBox(tr("ctx.uia"))
-        self.uia_cb.setChecked(bool(config.get("web_context_uia")))
-        self.uia_cb.setToolTip(tr("ctx.uia_hint"))
-        self.share_cb = QCheckBox(tr("ctx.share_site"))
-        self.share_cb.setChecked(bool(config.get("share_site_with_ai")))
-        root.addWidget(self.uia_cb)
-        uia_hint = QLabel(tr("ctx.uia_hint"))
-        uia_hint.setWordWrap(True)
-        root.addWidget(uia_hint)
-        root.addWidget(self.share_cb)
+    def _build_sensitive(self) -> None:
+        self.guard_cb = Switch(self.config.get("sensitive_guard"))
+        self.procs_edit = QPlainTextEdit("\n".join(self.config.get("sensitive_processes")))
+        self.titles_edit = QPlainTextEdit("\n".join(self.config.get("sensitive_titles")))
+        lists = QGridLayout()
+        lists.setHorizontalSpacing(12)
+        for col, (name, edit) in enumerate(((tr("ctx.sensitive_procs"), self.procs_edit), (tr("ctx.sensitive_titles"), self.titles_edit))):
+            label = QLabel(name)
+            label.setObjectName("RowHint")
+            edit.setAccessibleName(name)
+            edit.setFixedHeight(110)
+            lists.addWidget(label, 0, col)
+            lists.addWidget(edit, 1, col)
+        self.add(Group(tr("ctx.sensitive"), (
+            SettingRow(tr("fk.guard"), self.guard_cb, tr("ctx.sensitive_guard")),
+            SettingRow("", _stack(lists), below=True, keywords=" ".join((tr("ctx.sensitive_procs"), tr("ctx.sensitive_titles")))))))
 
-        # ------------------------------------------------------------ sensitive applications
-        title = QLabel(tr("ctx.sensitive"))
-        title.setObjectName("Section")
-        root.addWidget(title)
-        self.guard_cb = QCheckBox(tr("ctx.sensitive_guard"))
-        self.guard_cb.setChecked(bool(config.get("sensitive_guard")))
-        root.addWidget(self.guard_cb)
-        lists = QHBoxLayout()
-        self.procs_edit = QPlainTextEdit("\n".join(config.get("sensitive_processes")))
-        self.procs_edit.setAccessibleName(tr("ctx.sensitive_procs"))
-        self.titles_edit = QPlainTextEdit("\n".join(config.get("sensitive_titles")))
-        self.titles_edit.setAccessibleName(tr("ctx.sensitive_titles"))
-        for label, edit in ((tr("ctx.sensitive_procs"), self.procs_edit), (tr("ctx.sensitive_titles"), self.titles_edit)):
-            col = QVBoxLayout()
-            col.addWidget(QLabel(label))
-            edit.setMaximumHeight(90)
-            col.addWidget(edit)
-            lists.addLayout(col)
-        root.addLayout(lists)
-
-        # -------------------------------------------------------------- application profiles
-        title = QLabel(tr("ctx.profiles"))
-        title.setObjectName("Section")
-        root.addWidget(title)
-        hint = QLabel(tr("ctx.profiles_hint"))
-        hint.setWordWrap(True)
-        root.addWidget(hint)
-        self.profiles = QTableWidget(0, 6)
-        self.profiles.setHorizontalHeaderLabels([tr("ctx.col_process"), tr("ctx.col_lang"), tr("ctx.col_engines"),
-                                                 tr("ctx.col_ocr"), tr("ctx.col_compact"), tr("ctx.col_domain")])
-        self.profiles.horizontalHeader().setStretchLastSection(True)
-        self.profiles.setSelectionBehavior(QTableWidget.SelectRows)
-        self.profiles.setMinimumHeight(100)
-        self.profiles.setAccessibleName(tr("ctx.profiles"))
-        root.addWidget(self.profiles)
-        for proc, prof in sens.sanitize_app_profiles(config.get("app_profiles"), self._domains()).items():
+    def _build_profiles(self) -> None:
+        self.profiles = _table([tr("ctx.col_process"), tr("ctx.col_lang"), tr("ctx.col_engines"), tr("ctx.col_ocr"),
+                                tr("ctx.col_compact"), tr("ctx.col_domain")], tr("ctx.profiles"), 120)
+        for col, width in enumerate((115, 130, 95, 90, 50)):
+            self.profiles.setColumnWidth(col, width)
+        for proc, prof in sens.sanitize_app_profiles(self.config.get("app_profiles"), self._domains()).items():
             self._add_profile_row(proc, prof)
-        bar = QHBoxLayout()
-        bar.addWidget(_button(tr("ctx.add"), lambda: self._add_profile_row("", {})))
-        bar.addWidget(_button(tr("ctx.delete"), lambda: self._delete_rows(self.profiles)))
-        bar.addStretch()
-        root.addLayout(bar)
-        root.addStretch()
+        bar = _bar((tr("ctx.add"), lambda: self._add_profile_row("", {})), (tr("ctx.delete"), lambda: self._delete_rows(self.profiles)))
+        self.add(Group(tr("ctx.profiles"), (
+            SettingRow("", _stack(self.profiles, bar), tr("ctx.profiles_hint"), below=True, keywords=tr("ctx.profiles")),)))
 
     # ----------------------------------------------------------------------------- helpers
     @staticmethod
@@ -133,31 +120,27 @@ class ContextPage(QWidget):
         return sorted(set(context_detector.BUILTIN_DOMAIN_NAMES) | set(context_detector.CUSTOM_DOMAINS))
 
     def _combo(self, items, current: str) -> QComboBox:
-        box = QComboBox()
-        for data, label in items:
-            box.addItem(label, data)
-        box.setCurrentIndex(max(box.findData(current), 0))
-        return box
+        return Combo(items, current)
 
     def _add_rule_row(self, rule: Dict[str, str]) -> None:
         row = self.rules.rowCount()
         self.rules.insertRow(row)
         self.rules.setCellWidget(row, 0, self._combo([(k, tr(v)) for k, v in KIND_KEYS.items()], rule.get("kind", "host")))
         self.rules.setItem(row, 1, QTableWidgetItem(rule.get("pattern", "")))
-        self.rules.setCellWidget(row, 2, self._combo([(d, d) for d in self._domains()], rule.get("domain", "ide")))
+        self.rules.setCellWidget(row, 2, self._combo([(d, domain_label(d)) for d in self._domains()], rule.get("domain", "ide")))
         self.rules.setItem(row, 3, QTableWidgetItem(rule.get("label", "")))
 
     def _add_profile_row(self, proc: str, prof: Dict[str, object]) -> None:
         row = self.profiles.rowCount()
         self.profiles.insertRow(row)
         self.profiles.setItem(row, 0, QTableWidgetItem(proc))
-        self.profiles.setCellWidget(row, 1, self._combo([("", "-")] + [(n, n) for n in LANG_MAP], str(prof.get("target_lang", ""))))
+        self.profiles.setCellWidget(row, 1, self._combo([("", "-")] + [(n, display_name(n)) for n in LANG_MAP], str(prof.get("target_lang", ""))))
         self.profiles.setItem(row, 2, QTableWidgetItem(", ".join(prof.get("engines", []))))
         self.profiles.setCellWidget(row, 3, self._combo([("", "-")] + [(o, o) for o in sens.OCR_CHOICES], str(prof.get("ocr_engine", ""))))
         compact = QCheckBox()
         compact.setChecked(bool(prof.get("compact", False)))
         self.profiles.setCellWidget(row, 4, compact)
-        self.profiles.setCellWidget(row, 5, self._combo([("", "-")] + [(d, d) for d in self._domains()], str(prof.get("domain", ""))))
+        self.profiles.setCellWidget(row, 5, self._combo([("", "-")] + [(d, domain_label(d)) for d in self._domains()], str(prof.get("domain", ""))))
 
     @staticmethod
     def _delete_rows(table: QTableWidget) -> None:

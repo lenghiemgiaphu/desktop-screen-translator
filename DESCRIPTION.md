@@ -108,7 +108,7 @@ It started as a single-file prototype (`snipping_tool.py`). This version is a mo
 | **Result rows** | Translation on top, original under it, caption with the source of the answer. Only the active row shows its buttons (read aloud, save, more, copy). With a dedicated reading sub-line under whichever text is CJK (Chinese, Japanese, or Korean). |
 | **Pin (`📌`)** | A pinned overlay stays where it is, ignores `Esc`, and is updated in place by new captures. |
 | **Context domain lock** | A menu behind the application name in the footer (`Auto, Academic, IDE, Office, Browser, Design, Gaming, General`) overrides the detected domain and re-translates immediately, e.g. to read a paper inside Chrome as `Academic`. |
-| **History** | Last 100 translations, searchable, with source and context. Local only; can be switched off in Settings → Privacy. |
+| **History** | Last 100 captures in a window of their own, by day, with search and a target-language filter; copy, save to the Glossary, delete one (with Undo) or all. Local only; can be switched off in Settings → Privacy. |
 | **CJK readings (Pinyin / Romaji / Romanization)** | Shown under whichever side contains CJK script (`reading_side()`). Curated `pinyin` fields are preserved. Otherwise: **Chinese** uses optional `pypinyin`; **Korean** uses pure-Python Revised Romanization (Unicode Hangul decomposition, zero extra dependencies); **Japanese** uses optional lazy-loaded `pykakasi` (strictly gated on Kana so pure Chinese Kanji is not misclassified as Japanese; GPL-3.0 licence note in `requirements-extras.txt`). Stored in the existing `pinyin` field (no schema change). |
 | **Read aloud (`🔊`)** | A speaker button reads the translation aloud (the original: row menu) in a background thread. In v4.0.2, Windows 10/11 supports an optional **WinRT OneCore** backend (`winrt-Windows.Media.SpeechSynthesis`, played via `winsound`) with automatic fallback to **PowerShell SAPI5** (text passed via stdin, never inside a command line; rate passed via `CUT_TTS_RATE`). Configurable `tts_backend` (`auto` / `winrt` / `sapi5`) and speech rate (`0.75x`–`1.25x` in Study & Settings; clamped `0.5`–`2.0`). A new click or closing the window stops previous speech. |
 | **Translation engine chain** (v3.0) | Ordered, optional engines with per-engine pacing, back-off, circuit breaker and automatic fallback: Google (default, only one enabled), MyMemory, LibreTranslate, **offline** (Argos packs), DeepL, Azure, Google Cloud (own key), and a **context-aware AI engine** (Anthropic or any OpenAI-compatible endpoint). The badge names the engine that answered. See section 14.2 and [`docs/ENGINES.md`](docs/ENGINES.md). |
@@ -168,6 +168,8 @@ desktop-screen-translator/
 │   ├── glossary.py             # context-weighted fuzzy matching, term hints, thread-safe persistence (incl. note/tags updates)
 │   ├── glossary_tools.py       # duplicates / conflicts, bulk edit, find & replace, import preview + commit
 │   ├── glossary_view.py        # rows of the manager table: language pair per row, search, filters (Qt-free)
+│   ├── history_view.py         # rows of the history window: search, target language, days (Qt-free)
+│   ├── text_search.py          # search that ignores case and Vietnamese accents ("cai dat" finds "Cài đặt")
 │   ├── translator.py           # glossary -> LRU cache -> engine chain (by default only Google); ja/ko/zh-CN buckets
 │   ├── engines/                # base, chain (breaker, back-off, fallback), registry, google, mymemory, libretranslate,
 │   │                           #   deepl, azure, google_cloud, llm (context-aware prompts), offline (Argos), http, codes, ratelimit
@@ -226,8 +228,11 @@ desktop-screen-translator/
 │   ├── dwm.py                  # DwmSetWindowAttribute: dark title bar, Mica / acrylic backdrop, rounded corners (feature-detected)
 │   ├── workers.py              # QRunnable pipeline job + signals
 │   ├── app_extras.py           # engines, OCR backends, theme state, sync / backup timers, updates, lens, hover, onboarding
-│   ├── settings_dialog.py      # settings with left navigation, engine list, TTS backend/rate, Test connection, key vault
-│   ├── onboarding.py           # first-run guide (4 steps)
+│   ├── form_kit.py             # building blocks of the windows: theme, switch, drop-down list, search box, rows, groups, theme picker
+│   ├── pictures/               # the tick of the check boxes (a style sheet can only load it from a file)
+│   ├── history_window.py       # translation history: captures by day, details, copy, save, delete with undo
+│   ├── settings_dialog.py      # settings with a search box, left navigation, engine list, TTS backend/rate, Test connection, key vault
+│   ├── onboarding.py           # first-run guide (4 steps: language and look, capture key, Tesseract, privacy)
 │   ├── glossary_dialog.py      # Glossary / Database manager (filters, detail panel, tools, palette, import preview)
 │   ├── tools_dialogs.py        # duplicates, bulk edit, find & replace, import preview dialogs
 │   ├── detail_panel.py         # collapsible entry details
@@ -589,7 +594,7 @@ The result is `dist/ContextualUITranslator.exe` plus `dist/SHA256SUMS.txt` (publ
 | `autostart` | `false` | start with Windows (HKCU Run key) |
 | `update_check`, `update_repo` | `false`, project repo | opt-in: ask GitHub for the latest release (never downloads) |
 | `onboarding_done` | `false` | the first-run guide has been shown |
-| `study_geometry`, `settings_geometry` | `{}` | window geometry written by the app |
+| `study_geometry`, `settings_geometry`, `history_geometry` | `{}` | window geometry written by the app |
 
 Invalid or hand-edited values fall back to the defaults.
 

@@ -299,3 +299,11 @@ v3.0 was written in a sandbox without a Windows desktop and without PyQt5. Run `
 - [ ] `python -m experiments.run_all --seed 1234 --quick` finishes; `results/status.json` lists X3-X6 as NOT RUN with reasons.
 - [ ] `python scripts/uict_tools.py validate` prints 0 problems.
 
+## Redrawn windows (written without a Windows desktop - every box is unverified)
+- [ ] Settings, History, Glossary and the first-run guide at 100 %, 150 % and 200 % scaling, in a light and a dark theme: no cut text, the title bar matches the theme, ticks are visible in the check boxes.
+- [ ] Settings: type `phim tat` in the search box; only matching rows stay. Choose another theme picture, then *Cancel*: the old theme is back.
+- [ ] Settings > Engines: enter a wrong key, *Test connection*, then *Cancel*: the key that was stored before still works.
+- [ ] Tray > History with a result on the screen: the result stays. Delete a capture with `Del`, bring it back with `Ctrl+Z`; make a new capture while the window is open and it appears.
+- [ ] Glossary: right-click the header and show the ID column; restart the application: the column is still there.
+- [ ] Settings > Advanced > run the guide again, on a computer without Tesseract: open the page, install, *Look again*: it is found, and a capture works without a restart.
+- [ ] Packaged `.exe`: the ticks of the check boxes are visible (`ui/pictures` is included).

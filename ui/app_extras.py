@@ -13,7 +13,7 @@ import logging
 from dataclasses import replace
 from datetime import date, datetime
 from pathlib import Path
-from typing import Dict, Optional
+from typing import Dict, List, Optional, Tuple
 
 from PyQt5.QtCore import QObject, QRect, QThreadPool, QTimer, QUrl
 from PyQt5.QtGui import QCursor, QDesktopServices
@@ -495,20 +495,28 @@ class AppExtras(QObject):
         box.setText(diagnostics.redact_paths(buf.getvalue()).splitlines()[0] if buf.getvalue() else "")
         box.exec_()
 
-    def run_onboarding(self) -> None:
-        from ui.onboarding import OnboardingWizard
-        tess = cfg_mod.find_tesseract(self.config.get("tesseract_path"))
-        version = ""
-        installed = []
+    @staticmethod
+    def probe_tesseract(configured: str = "") -> Tuple[Optional[str], str, List[str]]:
+        """(path, version, languages) of the Tesseract that would be used; the path is None when there is none that runs."""
+        path = cfg_mod.find_tesseract(configured)
+        if path is None:
+            return None, "", []
         try:
             import pytesseract
-            version = str(pytesseract.get_tesseract_version())
-            installed = list(pytesseract.get_languages(config=""))
-        except Exception:  # noqa: BLE001
-            pass
-        wizard = OnboardingWizard(self.config, tess, version, installed)
-        if wizard.exec_():
+            pytesseract.pytesseract.tesseract_cmd = path
+            return path, str(pytesseract.get_tesseract_version()), list(pytesseract.get_languages(config=""))
+        except Exception:  # noqa: BLE001 - a file that is not Tesseract, or a broken installation
+            return None, "", []
+
+    def run_onboarding(self) -> None:
+        from ui.onboarding import OnboardingWizard
+        wizard = OnboardingWizard(self.config, *self.probe_tesseract(self.config.get("tesseract_path")),
+                                  probe=self.probe_tesseract)
+        finished = bool(wizard.exec_())
+        if finished:
             self.config.update(**wizard.values(), telemetry_prompted=True)
+        self.ctl._apply_ocr_settings()                        # Tesseract may have been installed, or a wrong file tried
+        if finished:
             self.ctl.telemetry.set_enabled(self.config.get("telemetry_enabled"))
             self.on_settings_changed()
             self.ctl.register_hotkey()

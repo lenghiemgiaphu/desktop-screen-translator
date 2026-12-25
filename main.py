@@ -92,6 +92,7 @@ def build_app():
     from ui.overlay import MultiLineOverlay
     from ui.services import AppServices
     from ui.app_extras import AppExtras, build_ocr
+    from ui.history_window import HistoryWindow
     from ui.settings_dialog import SettingsDialog
     from ui.snipper import SnippingWidget, capture_rect, qimage_to_pil
     from ui.styles import palette
@@ -182,6 +183,7 @@ def build_app():
             self._error_notified = False
             self.glossary_window = None           # one Glossary Manager, one Database Manager (single instance)
             self.database_window = None
+            self.history_window = None
             self._tray_click_timer = QTimer(self)
             self._tray_click_timer.setSingleShot(True)
             self._tray_click_timer.timeout.connect(self.open_glossary_manager)
@@ -270,15 +272,11 @@ def build_app():
                 self.tray.showMessage(cfg_mod.APP_NAME, text, QSystemTrayIcon.Information, 4000)
 
         def refresh_theme(self) -> None:
-            from ui.styles import all_qss, glossary_qss, components_qss
             theme = self.config.get("theme")
             self.tray.setIcon(make_icon(theme))
-            for window in (self.glossary_window, self.database_window):
+            for window in (self.glossary_window, self.database_window, self.history_window, self.extras.study_window):
                 if window is not None:
-                    window.setStyleSheet(glossary_qss(theme) + components_qss(theme))
-            study = self.extras.study_window
-            if study is not None:
-                study.setStyleSheet(all_qss(theme))
+                    window.apply_theme(theme)
             self._retitle_tray()
             self.register_hotkey_labels()
 
@@ -753,13 +751,14 @@ def build_app():
                 self.tray.showMessage(cfg_mod.APP_NAME, tr("msg.export_failed", reason=exc), QSystemTrayIcon.Warning, 6000)
 
         def open_history(self) -> None:
-            pinned = self._pinned_overlay()
-            if pinned is not None:
-                pinned.show_history()
-                return
-            if self.overlay is not None:
-                self.overlay.close()
-            self._show_overlay(MultiLineOverlay(self.services, start_in_history=True))
+            """The history in a window of its own, so that looking something up never replaces the result on the screen."""
+            if self.history_window is None:
+                self.history_window = HistoryWindow(self.services)
+                self.history_window.restore_geometry()
+            window = self.history_window
+            window.setWindowState(window.windowState() & ~Qt.WindowMinimized)
+            window.bring_to_front()
+            self.telemetry.emit("feature_events", {"feature": "history_open"})
 
         def open_database_file(self) -> None:
             if self.database.path and self.database.path.exists():

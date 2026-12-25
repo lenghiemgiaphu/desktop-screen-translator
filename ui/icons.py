@@ -39,6 +39,7 @@ def icon(name: str, theme: str, size: int = 16, on_name: str = "") -> QIcon:
     result = QIcon()
     result.addPixmap(_pixmap(name, pal.text_meta, size, dpr), QIcon.Normal, QIcon.Off)
     result.addPixmap(_pixmap(name, pal.text_translation, size, dpr), QIcon.Active, QIcon.Off)
+    result.addPixmap(_pixmap(name, pal.text_translation, size, dpr), QIcon.Selected, QIcon.Off)     # else Qt tints it blue
     result.addPixmap(_pixmap(name, pal.copy_trans_off_text, size, dpr), QIcon.Disabled, QIcon.Off)
     result.addPixmap(_pixmap(on_name or name, pal.accent, size, dpr), QIcon.Normal, QIcon.On)
     result.addPixmap(_pixmap(on_name or name, pal.accent, size, dpr), QIcon.Active, QIcon.On)
