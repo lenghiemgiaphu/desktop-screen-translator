@@ -1,34 +1,42 @@
-# Does the application domain help choose the translation of a UI term? A negative result on 17 open-source programs
+# What can the translations of 17 open-source programs teach a screen translator? Two studies on UI labels
 
 > Template. `python scripts/build_report.py` fills every double-brace placeholder from `results/`; it fails while a result is missing, stale, draft or
-> synthetic. Passages marked *author* are for the author to write in own words; `--final` refuses to build while one is left. Target length: 6 to 8 pages.
+> synthetic. Passages marked *author* are for the author to write in own words; `--final` refuses to build while one is left. Target length: 8 to 10 pages.
 > **No section may state a result that is not produced by the build.** The order of hypotheses, corrections and runs is in `QUESTIONS.md`.
 
 ## Abstract
-*(author: write this last, 150 to 200 words, from the numbers below; name the negative result in the first half.)*
+*(author: write this last, 150 to 200 words, from the numbers below; name the negative results in the first half.)*
 
 ## 1 Introduction
 Text on a screen is short and has no surrounding sentence. "Branch", "Layer" and "Frame" have different translations in a code editor, a drawing program and a
-video player, so it seems natural to let the running application choose the terminology. This report tests that idea against translations that people wrote.
+video player, so it seems natural to let the running application choose the terminology. Study A tests that idea against translations that people wrote.
+Study B uses the same translations for another task: a person follows an English tutorial while the program is shown in another language, and a tool should find the control that a step names, or say that it is not there.
 
 *(author: motivation in own words, and why a screen translator is the setting.)*
 
-**Questions.** Does the domain of the program predict which translation its human translators chose, better than the translation most programs use
+**Questions, study A.** Does the domain of the program predict which translation its human translators chose, better than the translation most programs use
 (RQ1b)? Does it help as a soft weight (RQ1c)? Does it help on terms with several meanings (RQ1d)?
 
-**Contributions.** (1) A leave-one-program-out test on pinned open-source translation files that needs no AI-written gold data. (2) Three answers, all negative, with
-refutation criteria that were written down before each run. (3) An open-source screen translator in which the tested mechanism is used.
+**Questions, study B.** Does a small encoder trained on such translations find the named label better than translation and an untrained encoder, and can it refuse reliably when the label is absent (RQ6)? Is it
+usable when it marks up to three places instead of one (RQ7)?
+
+**Contributions.** (1) A leave-one-program-out test on pinned open-source translation files that needs no AI-written gold data. (2) Three answers of study A, all negative, with
+refutation criteria that were written down before each run. (3) A test, split by program, for finding and refusing a control across languages, and its results. (4) An open-source screen translator in which the tested mechanism is used.
 No claim of novelty or of superiority over general translation engines is made.
 
 ## 2 Related work
-*(author: find, read and cite sources on context-aware machine translation, software localisation and terminology; every citation checked by the author.)*
+*(author: find, read and cite sources on context-aware machine translation, software localisation and terminology, on following instructions on screens in other languages, and on models that refuse to answer; `QUESTIONS.md`, RQ6, lists three candidates; every citation checked by the author.)*
 
 ## 3 System
 A Windows tray application reads a chosen screen region: optical character recognition, then a lookup in glossary, translation memory and engines. The foreground process,
 window title and site give a domain (`core/context_detector.py`, `core/web_context.py`), which raises or lowers glossary entries by a fixed amount
-(`core/glossary.py`). The experiments below test the assumption behind that rule, not the whole application.
+(`core/glossary.py`). Study A tests the assumption behind that rule, not the whole application.
+
+A prototype of an on-screen guide (`core/guide.py`) translates the label that a pasted instruction names and frames the matching text. Study B tests ways to do that matching. The trained model is not part of the
+application.
 
 ## 4 Method
+### 4.1 Study A
 **Data.** Vietnamese, Simplified Chinese, Japanese, Korean, French, German, Spanish and Russian translation files of 17 programs at pinned commits, with recorded hashes. The files are
 under GPL-family licences and are not redistributed; a script fetches them. A term has one to three words. Definitions: `UICT_NATURAL_PILOT.md`.
 
@@ -41,7 +49,18 @@ another domain and shows whether the domain label carries information. `soft` ad
 **Statistics.** The English term is the unit, because cases of one term are not independent. Intervals are 95 % bootstrap intervals over terms; p-values come from a sign-flip permutation
 test, with Holm correction where there are two primary tests. A gain below 5 percentage points (1 point for the soft weight) counts as no useful gain, fixed in advance.
 
-## 5 Results
+### 4.2 Study B
+**Data and split.** The same files, split by program: nine for training, one to choose the learning rate and the number of epochs, three to calibrate limits, four for the test (evince, gitg, inkscape, audacity). A *screen* is a list of
+30 labels that are neighbours in one file; on an *absent* screen the named label is replaced by the next one. The main results use English terms that no training program contains.
+
+**Model.** `multilingual-e5-small` is trained so that an English label lies closer to its translation than to the translations of its neighbours; the word embeddings stay frozen. Three seeds. The baselines are the
+encoder as published, two offline translation models followed by string comparison, and the same translations followed by the published encoder.
+
+**Criteria.** RQ6: a gain of at least 5 points over the best baseline; and with a limit calibrated on other programs at most 5 % wrong answers while at least 60 % of the present screens get the right one. RQ7, written after the result of
+RQ6 and tested on six languages that RQ6 had not scored: the label is among the first three at least 3 points more often than for the best baseline; and it is marked on at least 85 % of the present screens with at most
+2.0 marks on average, while at least 40 % of the absent screens stay empty. Every seed must pass. The statistics are those of study A.
+
+## 5 Results of study A
 ### 5.1 RQ1b: following the domain does not beat the most common translation
 | | Vietnamese | Simplified Chinese |
 | :-- | --: | --: |
@@ -73,26 +92,74 @@ other languages translate them differently) and `divergent` (two programs share 
 
 Verdicts: {{senses.marked.verdict}} (`marked`); {{senses.divergent.verdict}} (`divergent`).
 
-## 6 Discussion
-*(author: what the three answers mean for the design of the application and for other tools, only as far as the numbers go.)*
+## 6 Results of study B
+### 6.1 RQ6: finding one label among 30, and refusing
+| | Vietnamese | Simplified Chinese |
+| :-- | --: | --: |
+| Terms / programs | {{guide.vi.n_terms}} / {{guide.vi.n_programs}} | {{guide.zh_CN.n_terms}} / {{guide.zh_CN.n_programs}} |
+| Encoder as published | {{guide.vi.untrained}} | {{guide.zh_CN.untrained}} |
+| Best baseline | {{guide.vi.rate_a}} (`{{guide.vi.baseline}}`) | {{guide.zh_CN.rate_a}} (`{{guide.zh_CN.baseline}}`) |
+| Trained encoder, mean of three seeds | {{guide.vi.rate_b}} | {{guide.zh_CN.rate_b}} |
+| **Trained minus best baseline**, points | {{guide.vi.effect}}, Holm p {{guide.vi.p_holm}} | {{guide.zh_CN.effect}}, Holm p {{guide.zh_CN.p_holm}} |
+| Interval over programs | {{guide.vi.programs}} | {{guide.zh_CN.programs}} |
+| Refusing: wrong among the answers given, per seed | {{guide.vi.wrong_share}} | {{guide.zh_CN.wrong_share}} |
+| Refusing: present screens answered right, per seed | {{guide.vi.present_right}} | {{guide.zh_CN.present_right}} |
 
-## 7 Threats to validity
+Verdicts on finding: {{guide.vi.verdict_a}} (vi); {{guide.zh_CN.verdict_a}} (zh-CN). Verdicts on refusing: {{guide.vi.verdict_b}} (vi); {{guide.zh_CN.verdict_b}} (zh-CN).
+
+### 6.2 RQ7: marking up to three places
+Is the label among the first three?
+
+| | Terms | Best baseline | Trained | Gain, points | Holm p | Verdict |
+| :-- | --: | --: | --: | --: | --: | :-- |
+| Japanese | {{shortlist.ja.n_terms}} | {{shortlist.ja.rate_a}} (`{{shortlist.ja.baseline}}`) | {{shortlist.ja.rate_b}} | {{shortlist.ja.effect}} | {{shortlist.ja.p_holm}} | {{shortlist.ja.verdict_a}} |
+| Korean | {{shortlist.ko.n_terms}} | {{shortlist.ko.rate_a}} (`{{shortlist.ko.baseline}}`) | {{shortlist.ko.rate_b}} | {{shortlist.ko.effect}} | {{shortlist.ko.p_holm}} | {{shortlist.ko.verdict_a}} |
+| French | {{shortlist.fr.n_terms}} | {{shortlist.fr.rate_a}} (`{{shortlist.fr.baseline}}`) | {{shortlist.fr.rate_b}} | {{shortlist.fr.effect}} | {{shortlist.fr.p_holm}} | {{shortlist.fr.verdict_a}} |
+| German | {{shortlist.de.n_terms}} | {{shortlist.de.rate_a}} (`{{shortlist.de.baseline}}`) | {{shortlist.de.rate_b}} | {{shortlist.de.effect}} | {{shortlist.de.p_holm}} | {{shortlist.de.verdict_a}} |
+| Spanish | {{shortlist.es.n_terms}} | {{shortlist.es.rate_a}} (`{{shortlist.es.baseline}}`) | {{shortlist.es.rate_b}} | {{shortlist.es.effect}} | {{shortlist.es.p_holm}} | {{shortlist.es.verdict_a}} |
+| Russian | {{shortlist.ru.n_terms}} | {{shortlist.ru.rate_a}} (`{{shortlist.ru.baseline}}`) | {{shortlist.ru.rate_b}} | {{shortlist.ru.effect}} | {{shortlist.ru.p_holm}} | {{shortlist.ru.verdict_a}} |
+
+Marks at or above the calibrated limit, one value per seed:
+
+| | Label marked (present) | Marks (present) | Nothing marked (absent) | Verdict |
+| :-- | --: | --: | --: | :-- |
+| Japanese | {{shortlist.ja.shown}} | {{shortlist.ja.places}} | {{shortlist.ja.empty}} | {{shortlist.ja.verdict_b}} |
+| Korean | {{shortlist.ko.shown}} | {{shortlist.ko.places}} | {{shortlist.ko.empty}} | {{shortlist.ko.verdict_b}} |
+| French | {{shortlist.fr.shown}} | {{shortlist.fr.places}} | {{shortlist.fr.empty}} | {{shortlist.fr.verdict_b}} |
+| German | {{shortlist.de.shown}} | {{shortlist.de.places}} | {{shortlist.de.empty}} | {{shortlist.de.verdict_b}} |
+| Spanish | {{shortlist.es.shown}} | {{shortlist.es.places}} | {{shortlist.es.empty}} | {{shortlist.es.verdict_b}} |
+| Russian | {{shortlist.ru.shown}} | {{shortlist.ru.places}} | {{shortlist.ru.empty}} | {{shortlist.ru.verdict_b}} |
+
+## 7 Discussion
+*(author: what the answers of both studies mean for the design of the application and for other tools, only as far as the numbers go.)*
+
+## 8 Threats to validity
+### 8.1 Study A
 * **A corrected analysis.** The first analysis of RQ1b chose its cases in a way that was biased against `context`. An impossible result in the tuning step exposed it; its numbers were withdrawn and the
   experiment was run again (`QUESTIONS.md`, fourth entry of 2026-12-24).
 * **Not blind.** A pilot on the same files had shown the direction before RQ1b was written. RQ1d reuses languages already seen.
 * **Labels.** The domains were assigned by an AI assistant. The meanings in RQ1d were chosen by a rule and checked by no person.
 * **Strict measure.** Exact match counts a synonym as wrong, in every arm.
 * **Few programs per domain.** Several program-level intervals include 0, so the results are not claimed for other programs.
-* **What was not tested.** A glossary that a user wrote for one program; machine translation or language models as baselines; text recognition on real screens (RQ3, not run);
+### 8.2 Study B
+* **Lists, not screens.** Icons, recognition errors and position are missing. Nothing here shows that the guide works on a desktop.
+* **Data seen before.** The published encoder and the translation models may have been trained on these same public translations. Our own split protects only against our own training.
+* **Four test programs.** Two of them hold most of the cases, and GNOME programs share translators. The languages of RQ7 are new to the test; the programs and their English labels are not.
+* **RQ7 follows from RQ6.** It was suggested by a refuted hypothesis and an exploratory look at the errors.
+* **Baselines.** Google, the default engine of the application, was not among them.
+
+### 8.3 Both
+* **What was not tested.** A glossary that a user wrote for one program; machine translation or language models as baselines in study A; text recognition on real screens (RQ3, not run);
   benefit for users (RQ5, not run). The translation memory (RQ2) and watch mode (RQ4) were checked on synthetic data only and are not evidence.
 
-## 8 Ethics and AI assistance
+## 9 Ethics and AI assistance
 No personal data was used. An AI assistant wrote most of the code, the experiment designs and the first draft of this report; details are in `docs/AI_ASSISTANCE.md`.
 *(author: state your own part truthfully and follow the disclosure rules of the venue.)*
 
-## 9 Conclusion
+## 10 Conclusion
 *(author: two or three sentences, only what the numbers support.)*
 
 ## Reproducibility
 Each result file records commit, environment, seed and input hashes. Commands: `python -m experiments.x1_natural --po-dir <dir>`, `python -m experiments.x1_soft test --po-dir <dir>`,
-`python -m experiments.x1_senses run --po-dir <dir>`, `python scripts/build_report.py`.
+`python -m experiments.x1_senses run --po-dir <dir>`, `python -m experiments.x7_guide test --po-dir <dir> --models <dir>`, `python -m experiments.x8_shortlist --po-dir <dir> --models <dir>`,
+`python scripts/build_report.py`. The trained weights are identified by their SHA-256 in `experiments/configs/x7_guide.json`; they are not in the repository.

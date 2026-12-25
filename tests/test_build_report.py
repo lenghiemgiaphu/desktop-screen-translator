@@ -70,7 +70,10 @@ class BuildReportTests(unittest.TestCase):
         reg = br.build_registry(ROOT / "results", self.dir, br.default_input_roots())
         questions = (ROOT / "docs" / "research" / "QUESTIONS.md").read_text(encoding="utf-8")
         for name, written in (("natural.vi", "**-0.9** [-3.3, 1.5]"), ("natural.zh_CN", "**-1.6** [-3.7, 0.6]"), ("soft", "**+0.4** [-0.5, 1.2]"),
-                              ("senses.marked", "**-1.4** [-3.9, 1.3]"), ("senses.divergent", "**-2.2** [-4.8, 0.5]")):
+                              ("senses.marked", "**-1.4** [-3.9, 1.3]"), ("senses.divergent", "**-2.2** [-4.8, 0.5]"),
+                              ("guide.vi", "+8.7 [7.4, 10.0]"), ("guide.zh_CN", "+8.0 [6.9, 9.1]"),
+                              ("shortlist.ja", "+6.3 [5.5, 7.0]"), ("shortlist.ko", "+9.5 [8.6, 10.5]"), ("shortlist.fr", "+4.1 [3.4, 4.7]"),
+                              ("shortlist.de", "+6.4 [5.5, 7.3]"), ("shortlist.es", "+3.9 [3.3, 4.5]"), ("shortlist.ru", "+6.5 [5.7, 7.3]")):
             self.assertIn(written, questions)
             self.assertEqual(reg[name + ".effect"](), written.replace("*", "").replace("+", ""))
 

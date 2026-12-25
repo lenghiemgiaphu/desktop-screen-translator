@@ -36,7 +36,8 @@ Transparency matters for admissions: readers want to know what *you* can explain
   hypotheses and refutation criteria. It was checked with invented screens only.
 * X7, the experiment of RQ6 (2026-12-24): the owner approved the download of the translation files; the assistant chose the encoder, the baselines and the refusal procedure, wrote the code and tests, trained the
   model, chose its settings on the development program, ran the test after the owner had published the frozen version, and wrote the summary and the exploratory error analysis.
-* RQ7, X8 and the guide's suggestions (2026-12-24, overnight): the owner asked for further upgrades in general; the assistant chose this one, and wrote the hypotheses, criteria, code and tests. The experiment has not been run.
+* RQ7, X8 and the guide's suggestions (2026-12-24, overnight): the owner asked for further upgrades in general; the assistant chose this one, and wrote the hypotheses, criteria, code and tests. The owner published the
+  criteria; the assistant then ran the experiment, wrote its summary and drafted the sections of study B in the report template (2026-12-25).
 * Hardening (2026-12-24): the owner asked for further upgrades overnight; the assistant searched for defects in sync, engines, watch mode, hover, updates and shutdown, reproduced them on Linux, and wrote the
   fixes and tests. None of it has been checked on a real Windows desktop.
 * Interface (2026-12-24): the owner asked for proposals and chose one of three mock-ups ("capture bar"). The assistant drew the mock-ups, wrote the result window, the capture bar, the tray menu, the watch

@@ -5,4 +5,5 @@ recorded, so they are a mechanism check and not evidence.
 `654555f` on 2026-12-24, on files downloaded afresh and checked against the pinned hashes: every number equals that of the first runs.
 `x4_watch*` is tracked as well: watch mode gates on SYNTHETIC streams with real Tesseract, a mechanism check (`docs/research/QUESTIONS.md`, RQ4).
 `x7_guide*` is tracked: the one test run of RQ6, from the clean commit `7aae326`. `x7_errors*` is an exploratory look at its wrong answers, made after the result was known; quote it only as such.
+`x8_shortlist*` is tracked: the one test run of RQ7, from the clean commit `071576a`.
 A file whose JSON `banner` or first CSV line says NOT FOR REPORTING / SYNTHETIC must never be quoted.

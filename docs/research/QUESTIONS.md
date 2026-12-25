@@ -369,7 +369,8 @@ The guide in the app (`core/guide.py`) uses the text baseline `translate` descri
 
 ## RQ7 - Does marking up to three places work where a single answer was refuted?
 
-Written on 2026-12-24 after the result of RQ6, before the experiment (X8, `experiments/x8_shortlist.py`) was run on any program. **Status: NOT RUN.** The assistant chose this follow-up while the owner was away.
+Written on 2026-12-24 after the result of RQ6, before the experiment (X8, `experiments/x8_shortlist.py`) was run on any program. **Status: ran once on 2026-12-25. H7a is supported in all six languages, H7b in four of six (refuted in ko and de).**
+The assistant chose this follow-up while the owner was away; the owner published the criteria before the run.
 
 * **Why.** H6b was refuted: a single confident answer is too often a close relative of a missing control. The guide could instead mark up to three places and let the user choose. That is honest only if few places
   are marked and if often nothing is marked when the control is absent; three marks on every screen would help nobody.
@@ -390,6 +391,24 @@ Written on 2026-12-24 after the result of RQ6, before the experiment (X8, `exper
 * **Decision rule.** The model is considered for the guide only if H7a and H7b hold in most (at least four) of the six languages, and then only for suggestions, never for a single answer.
 * **Threats.** Those of RQ6, and: the six files of a program share the English labels with the vi and zh-CN files, so the programs are not new, only the languages; a success says nothing new about vi, the main language of
   the owner; Opus-MT and Google are not among the baselines; whether people choose correctly among three marks is a question for the user study.
+* **Result** (`results/x8_shortlist.json`, from the clean commit `071576a`). Unseen terms on the four test programs. Values of H7b in %, one per seed.
+
+  | | terms | H7a: best baseline | tuned | gain [95 % CI] | target marked (>= 85) | marks (<= 2.0) | absent screens left empty (>= 40) | H7b |
+  | :-- | --: | --: | --: | --: | --: | --: | --: | :-- |
+  | ja | 4770 | 90.9 % (`embed`) | 97.2 % | +6.3 [5.5, 7.0] | 86.1 / 85.9 / 85.4 | 1.33 / 1.31 / 1.30 | 65.9 / 67.0 / 66.9 | yes |
+  | ko | 5183 | 85.9 % (`translate_embed_nllb`) | 95.4 % | +9.5 [8.6, 10.5] | 84.7 / 84.2 / 85.1 | 1.45 / 1.41 / 1.43 | 58.0 / 59.7 / 58.7 | **no** |
+  | fr | 4669 | 92.6 % (`embed`) | 96.7 % | +4.1 [3.4, 4.7] | 86.3 / 86.3 / 86.0 | 1.33 / 1.33 / 1.31 | 65.0 / 65.1 / 65.8 | yes |
+  | de | 4573 | 88.6 % (`translate_embed_nllb`) | 95.0 % | +6.4 [5.5, 7.3] | 84.9 / 84.5 / 84.5 | 1.38 / 1.39 / 1.37 | 61.5 / 61.1 / 61.8 | **no** |
+  | es | 5238 | 94.0 % (`translate_embed_nllb`) | 98.0 % | +3.9 [3.3, 4.5] | 90.4 / 89.6 / 89.7 | 1.36 / 1.34 / 1.33 | 65.7 / 66.8 / 67.1 | yes |
+  | ru | 5247 | 89.1 % (`translate_embed_nllb`) | 95.6 % | +6.5 [5.7, 7.3] | 85.5 / 86.1 / 85.6 | 1.41 / 1.43 / 1.41 | 59.1 / 58.7 / 59.8 | yes |
+
+  * **H7a is supported** in all six languages (Holm p = 0.0003 each); every interval over the four programs lies above 0.
+  * **H7b is supported** in ja, fr, es and ru and **refuted** in ko and de, where two (ko) and all three (de) seeds mark the target on slightly fewer than 85 % of the present screens. ja and ru pass by about 1 point or
+    less, so the line between the languages should not be read as a real difference.
+  * On 33 to 42 % of the screens without the control something is marked all the same.
+  * The limits keep 90 % of the targets of the calibration programs, but 84 to 90 % were marked on the test programs: a promise calibrated on other programs does not carry over exactly to a new one.
+  * **Decision rule:** both hypotheses hold in four of six languages, the least that was required. The model **may be considered** for suggestions, not for a single answer. Vietnamese and Chinese were not part of this
+    test, and the calibration look above suggests that Vietnamese would miss the bound for empty screens. Nothing in the application has changed.
 * **In the app.** The guide has a prototype of the display (off by default): when nothing is found, up to three whole texts that resemble the label are marked with dashed, numbered frames. It compares **strings** and uses
   a limit set by hand (60). It does not contain the model, and X8 does not test it.
 
@@ -412,6 +431,7 @@ Written on 2026-12-24 after the result of RQ6, before the experiment (X8, `exper
 | 2026-12-24, eleventh entry (after the development program was scored; no calibration or test program had been scored) | RQ6: learning rate, epochs and the three trained models are frozen in `experiments/configs/x7_guide.json`. Hypotheses, margins and refutation criteria are unchanged. The code of the test run was checked from end to end on training programs only. | RQ6 asks for the settings to be fixed before the test. The gain over the best baseline on the development program was about 12 points (vi) and 6 points (zh-CN), so the 5-point margin may well refute H6a for Chinese; it stays. |
 | 2026-12-24, twelfth entry (**after** the RQ6 result) | RQ6: result added; an exploratory look at the wrong answers (`experiments/x7_errors.py`) added and labelled as such. Hypotheses, margins and criteria are unchanged. | The analysis was suggested by the refuted H6b. The four test programs are used up in vi and zh-CN: they cannot confirm an improvement that this result suggested. |
 | 2026-12-24, thirteenth entry (after the RQ6 result, before X8 was run on any program) | RQ7 / H7a / H7b added: marking up to three places, to be tested in six languages that X7 did not score. | Suggested by the refuted H6b and an exploratory number, so it needs data that did not suggest it. |
+| 2026-12-25, fourteenth entry (**after** the RQ7 result) | RQ7: result added. Hypotheses, bounds and the decision rule are unchanged, although ko and de missed one bound by about 1 point or less. | The run of X8 from commit `071576a`. The four test programs are now used up in all eight languages. |
 
 ## Reproduction
 

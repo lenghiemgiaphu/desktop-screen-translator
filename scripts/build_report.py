@@ -80,7 +80,8 @@ def p_value(x) -> str:
     return "< 0.001" if float(x) < 0.001 else f"= {float(x):.{3 if float(x) < 0.1 else 2}f}"
 
 
-REPORTED = ("x1_natural", "x1_soft", "x1_senses")          # experiments on human translations; everything else is not quoted
+REPORTED = ("x1_natural", "x1_soft", "x1_senses", "x7_guide", "x8_shortlist")          # experiments on human translations; everything else is not quoted
+SHORTLIST_LANGS = ("ja", "ko", "fr", "de", "es", "ru")
 Registry = Dict[str, Callable[[], str]]
 
 
@@ -89,8 +90,12 @@ def build_registry(results: Path, study_results: Path, input_roots: Dict[str, Di
     def doc(name: str) -> dict:
         return load_result(results / f"{name}.json", input_roots.get(name))
 
-    def row(name: str, **where: str) -> dict:
-        return _pick([{k: str(v) if k in where else v for k, v in r.items()} for r in doc(name)["comparisons"]], **where)
+    def row(name: str, table: str = "comparisons", **where: str) -> dict:
+        return _pick([{k: str(v) if k in where else v for k, v in r.items()} for r in doc(name)[table]], **where)
+
+    def seeds(name: str, table: str, key: str, fmt: Callable = pct, **where: str) -> Callable[[], str]:
+        """The value of every training seed, because the criteria apply to each of them."""
+        return lambda: " / ".join("no limit" if v is None else fmt(v) for v in (row(name, table, arm=f"tuned_{s}", **where)[key] for s in (1, 2, 3)))
 
     def study() -> dict:
         return load_result(study_results / "study_analysis.json")
@@ -124,6 +129,23 @@ def build_registry(results: Path, study_results: Path, input_roots: Dict[str, Di
         add(f"senses.{terms}.wrong", "x1_senses", set=terms, lang="pooled", a="wrong", b="context")
         reg[f"senses.{terms}.ceiling"] = lambda terms=terms: pct(doc("x1_senses")["summary"][terms]["ceiling"])
         reg[f"senses.{terms}.verdict"] = lambda terms=terms: str(doc("x1_senses")["summary"][terms]["verdict"])
+    for lang in ("vi", "zh_CN", *SHORTLIST_LANGS):
+        guide = lang in ("vi", "zh_CN")
+        prefix, name, where = (f"guide.{lang}", "x7_guide", {"terms": "unseen"}) if guide else (f"shortlist.{lang}", "x8_shortlist", {})
+        where = {"table": "finding", "lang": lang, "primary": "True", **where}
+        add(prefix, name, **where)
+        reg[f"{prefix}.baseline"] = lambda name=name, where=where: str(row(name, **where)["a"])
+        reg[f"{prefix}.programs"] = lambda name=name, where=where: "[{}, {}]".format(*(points(row(name, **where)[f"program_ci95_{e}"]) for e in ("lo", "hi")))
+        for h in "ab":
+            key = f"H{6 if guide else 7}{h} {lang}"
+            reg[f"{prefix}.verdict_{h}"] = lambda name=name, key=key: str(doc(name)["verdicts"][key])
+        if guide:
+            for key in ("wrong_share", "present_right"):
+                reg[f"{prefix}.{key}"] = seeds(name, "refusing", key, lang=lang, terms="unseen")
+            reg[f"{prefix}.untrained"] = lambda lang=lang: pct(row("x7_guide", "finding", lang=lang, terms="unseen", a="embed")["rate_a"])
+        else:
+            for key, fmt in (("shown", pct), ("places", lambda v: f"{v:.2f}"), ("empty", pct)):
+                reg[f"{prefix}.{key}"] = seeds(name, "marking", key, fmt, lang=lang)
     return reg
 
 
@@ -131,9 +153,12 @@ def default_input_roots() -> Dict[str, Dict[str, Path]]:
     """The same input name means different files in different experiments, so the map is per result."""
     natural = ROOT / "data" / "uict_natural"
     config = ROOT / "experiments" / "configs" / "x1_soft.json"
+    encoder = ROOT / "experiments" / "configs" / "x7_guide.json"
     return {"x1_natural": {"sources": natural / "sources.json"},
             "x1_soft": {"sources": natural / "sources_heldout.json", "config": config},
-            "x1_senses": {"sources": natural / "sources.json", "sources_heldout": natural / "sources_heldout.json", "config": config}}
+            "x1_senses": {"sources": natural / "sources.json", "sources_heldout": natural / "sources_heldout.json", "config": config},
+            "x7_guide": {"sources": natural / "sources.json", "sources_heldout": natural / "sources_heldout.json", "config": encoder},
+            "x8_shortlist": {"sources_heldout": natural / "sources_heldout.json", "config": encoder}}
 
 
 AUTHOR_NOTE = re.compile(r"\*\(author: (.+?)\)\*", re.DOTALL)

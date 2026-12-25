@@ -12,7 +12,7 @@
   "not_run_reasons": {
     "x4_watch_gating": "not part of run_all: run python -m experiments.x4_watch (synthetic streams, needs Tesseract, several minutes)",
     "x7_guide": "not part of run_all: experiments.x7_guide needs torch, 3.5 GB of pinned models and trained weights",
-    "x8_shortlist": "NOT RUN: hypotheses fixed in docs/research/QUESTIONS.md (RQ7); needs the models of x7_guide",
+    "x8_shortlist": "not part of run_all: experiments.x8_shortlist needs the models of x7_guide and about two hours",
     "x5_windows_profile": "requires a real Windows machine; the owner runs scripts/measure_core.py and docs/MANUAL_QA.md",
     "x6_error_analysis": "partial: failure taxonomies of X1 and X2 are in their result files; no real-use error log exists"
   }

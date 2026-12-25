@@ -2,6 +2,11 @@
 All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Older history: `docs/CHANGES_v2.md`.
 
 ## [Unreleased]
+### Added
+- **X8** (`experiments/x8_shortlist.py`, `results/x8_shortlist*`; RQ7 in `docs/research/QUESTIONS.md`) was run once on six languages. Finding the named label among the first three: supported in all six. Marking up to
+  three places within the bounds fixed before: supported in ja, fr, es and ru, **refuted in ko and de**. The model is still not part of the application.
+### Tests and tooling
+- **Report** (`docs/research/REPORT.template.md`, `scripts/build_report.py`): a second study with RQ6 and RQ7, filled from the result files. The passages marked *author* are still for the author to write.
 
 ## [4.2.0] - "Capture bar, watch mode and a safer glossary sync" (2026-12-25)
 **Update recommended if you use a sync folder:** up to 4.1.1, a missing sync folder (drive unplugged, cloud folder not ready) could empty the Glossary.
