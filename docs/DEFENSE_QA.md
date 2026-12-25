@@ -36,7 +36,7 @@ benchmark, always with "synthetic, seed 7, tuned on it". Where an answer says [r
 26. **Why only 168 terms?** Time; items of one term are not independent, so the honest sample size is the number of terms (168 of 375 items, 34 of them re-statements in a browser context), and the statistics resample terms.
 27. **How do you avoid test-on-train?** Test programs, languages and criteria fixed before each run, and new programs for RQ8; a frozen test split for real screenshots (tooling built, no screenshot yet); reviewed-only guard; synthetic seed 7 declared contaminated.
 28. **Threats to validity?** Internal (draft gold, tuning on synthetic), external (UICT: two languages, six domains; translation files: eight languages, 17 and 6 programs, lists of labels and not real screens), construct (exact match is strict).
-29. **What does the user study do?** Within-subject tool vs manual lookup, SUS, paired Wilcoxon, effect sizes; pilot n >= 3 then n >= 12. [not run]
+29. **What does the user study do?** Within-subject, tool vs usual lookup, 12 labels, target 24 people. The tool must save at least 20 % of the time to a *correct* answer and must not cost correctness; code gives the verdict. Criteria were fixed before any participant. [not run]
 30. **Why can a small pilot never be "significant"?** With n non-zero pairs the exact two-sided p cannot go below 2/2^n; the script says so.
 
 ## D. Privacy, security, ethics

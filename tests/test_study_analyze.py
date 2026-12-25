@@ -162,8 +162,8 @@ class AnalyseTests(unittest.TestCase):
     def test_small_pilot_gets_an_honesty_note(self):
         rows = []
         for p in ("a", "b", "c"):
-            for cond, t in (("tool", 30), ("manual", 60)):
-                rows.append({"participant_id": p, "task_id": "T1", "condition": cond, "time_s": str(t), "score": "2"})
+            for task, cond, t in (("T1", "tool", 30), ("T2", "manual", 60)):
+                rows.append({"participant_id": p, "task_id": task, "condition": cond, "time_s": str(t), "score": "2"})
         res = sa.analyse(rows, [])
         self.assertTrue(any("cannot be below" in n for n in res["notes"]))
         self.assertTrue(any("pilot" in n for n in res["notes"]))

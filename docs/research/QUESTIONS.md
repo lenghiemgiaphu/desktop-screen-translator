@@ -289,11 +289,54 @@ Watch mode re-translates a chosen screen area whenever its text changes (`core/w
 
 ## RQ5 - Do users complete UI-terminology tasks faster / more accurately with the tool, and rate its usability (SUS)?
 
-* **Hypothesis H5.** Within-subject: median task time lower and success rate higher with the tool than with manual
-  lookup; SUS above 68 (the commonly quoted benchmark mean - [verify] source before citing).
-* **Design.** `study/PROTOCOL.md`; analysis `study/analyze.py` (paired Wilcoxon signed-rank, bootstrap CI, effect size).
-* **Refuted if** the paired CI of the time difference includes 0 and the success-rate difference is <= 0.
-* **Status.** `NOT RUN`: the owner runs the study (pilot n >= 3, then n >= 12). No participant data exist in the repo.
+**Status: `NOT RUN`.** No participant has taken part and no participant data exist. The criteria below were proposed by the assistant on 2026-12-25 at the owner's request; they are in force once the owner has
+read and committed them, and must not change after the first participant of the main study.
+
+* **Setting.** Within-subject: each participant explains 12 labels of three programs in Vietnamese, 6 with the tool and 6 with their usual way of looking things up (`study/PROTOCOL.md`). Four sequences cross the
+  order of the conditions with the set of labels.
+* **Primary measure of time: time to a correct answer.** Seconds from seeing the label to finishing the answer, at most 180. An answer that is not fully correct (score 0 or 1) counts as 180 seconds, so a tool that makes people
+  fast and wrong cannot win. Per participant: mean of the log times with the tool minus mean without it. The result is read as a ratio, tool / usual way.
+* **Interval.** 95 % t interval over participants. The unit is the participant, not the task.
+
+| Part | Supported if | Refuted if | Otherwise |
+| :-- | :-- | :-- | :-- |
+| **H5a (time)** the tool saves at least 20 % | the interval of the ratio lies below 1 **and** the estimate is at most 0.80 | the interval lies above 0.80 | not shown |
+| **H5b (correctness)** nothing relevant is lost | the interval of the difference in the share of correct answers lies above -15 points | the interval lies below 0 (checked first) | not shown |
+| **H5 (both)** | H5a **and** H5b are supported | H5a **or** H5b is refuted | not shown |
+| **H5c (usability)** SUS above 68 | the interval of the mean lies above 68 | the interval lies below 68 | not shown |
+
+* **What may be claimed.** "The tool helps" only if H5 is supported. *Not shown* must not be written as a trend or as partial support. H5c is reported next to H5 and cannot rescue it. H5 needs both parts, so no
+  correction for multiple tests is applied. With fewer than 12 complete participants the verdict is *insufficient data* and only a description is given. The code (`h5_verdict` in `study/analyze.py`) decides, not the reader.
+* **How the numbers were chosen** (judgement, before any data). 20 %: a smaller gain would hardly justify installing a program. 15 points: a little less than one label in six. A limit of 10 points would be nicer but
+  could rarely be shown with the number of people one student can invite. 68: the commonly quoted mean of SUS scores (Sauro and Lewis; **[verify]** in the book before citing). The Vietnamese SUS is not validated, so
+  H5c is weak evidence in any case.
+* **Sample.** 24 participants, plus 3 to 5 pilot participants who are never counted. A closing date is written down before the first main session. Recruiting stops at 24 or on that date, whichever comes first, and the analysis is run
+  once, after that. Nobody looks at times or scores by condition before.
+  Participants are relatives of the owner and their friends (planned for the Tet holiday of 2027), at most 4 per household or circle of friends, all using a computer at least weekly. The paper must call this a sample of acquaintances.
+* **What this design can show.** Simulated people, assumed effects (`python study/plan.py size`); this describes the design and is not a result. Share of simulated studies in which H5 is supported / refuted:
+
+  | Assumed truth | n = 12 | n = 16 | n = 24 | n = 32 |
+  | :-- | --: | --: | --: | --: |
+  | no effect | 1 / 30 % | 1 / 39 % | 1 / 55 % | 0 / 70 % |
+  | 30 % faster, same correctness | 33 / 2 % | 43 / 2 % | 64 / 2 % | 70 / 2 % |
+  | 40 % faster, same correctness | 47 / 2 % | 62 / 3 % | 83 / 2 % | 92 / 2 % |
+  | 30 % faster, more correct | 72 / 0 % | 86 / 0 % | 98 / 0 % | 99 / 0 % |
+  | 40 % faster, but less correct | 2 / 41 % | 3 / 55 % | 4 / 74 % | 3 / 86 % |
+
+  With 12 people a real gain is more likely than not to be missed unless the tool also makes answers more correct.
+* **Exclusions, fixed in advance.** Left out: a participant with fewer than 4 finished tasks in one condition, a participant who had been told the labels beforehand, and a single task interrupted from outside (a phone call, a power cut). All are counted in the report. **Not** left out:
+  slow or poor participants, wrong answers, and failures of the tool. If the tool crashes or reads the label wrongly, the time runs on.
+* **Secondary, fixed in advance, never part of the verdict:** the ratio with an interval over tasks (if it includes 1, nothing is claimed for other labels); the ratio without the penalty for wrong answers; the ratio on labels that
+  the participant did not know before; correctness when partly right counts; time and correctness with an interval over groups (households or circles of friends) instead of persons, with the numbers by age band and computer use; median times and Wilcoxon tests as planned in 4.0.
+* **Threats.**
+  1. The developer wrote the cards and runs the sessions. Blind scoring and a fixed script reduce this; they do not remove it. People may rate a tool more kindly when its author is in the room.
+  2. Twelve labels of three programs stand for all labels. The interval over tasks shows how fragile this is, but 12 is few.
+  3. None of the labels is in the bundled `database.json` (`tests/test_study_plan.py` checks this), so the test is about the tool as it meets an unknown label, not about its hand-made entries.
+  4. The usual way may include an AI chat or the same online translator that the tool calls. That is the honest comparison, and it can make the gain small.
+  5. A convenience sample of acquaintances. They may want to please the author, which affects SUS most and effort with the tool too; H5c from such a sample must not be quoted without this remark.
+  6. People of one household resemble each other and can tell each other the labels, so they are not fully independent and the interval over persons may be too narrow. If the interval over groups includes a time ratio of 1, the
+     paper says that the result rests on a few groups. The simulation above does not model groups.
+  7. Ages and computer skills differ widely. Each person is compared with themselves, which removes the difference in level, but a mean may hide that the tool helps one age group only; 24 people are too few to test that.
 
 ## RQ6 - Can a small local model find the control that an English instruction names on a screen in another language?
 
@@ -516,6 +559,7 @@ the owner published the criteria and agreed to the download before the run.
 | 2026-12-25, fifteenth entry (after the RQ7 result, before any new program was downloaded) | RQ8 / H8a / H8b added: refusing with a verifier that reads both labels together, to be tested on programs that no experiment has used. | Suggested by the refuted H6b and by a look at the wrong answers on the development and calibration programs, so it needs data that did not suggest it. |
 | 2026-12-25, sixteenth entry (**after** the RQ8 result) | RQ8: result added. Hypotheses, bounds and the decision rule are unchanged, although fr missed one bound by half a point. | The run of X9. The six new programs are now used up. |
 | 2026-12-25, seventeenth entry (review of all numbers against `results/`) | No hypothesis, criterion or verdict is changed. One value corrected: `soft` minus `soft_wrong` in RQ1c is +0.5, not +0.6. Added from the existing result files: program-level intervals and sign tests (RQ1b, RQ1d), refusing by the baselines (RQ6), limits of `similarity` (RQ8). RQ2 has a result section; X2 was run again because the tracked files predated the `adversarial` stream. X4 was run again from a clean commit, with identical values. | The results that were left out are mostly unfavourable to the tested idea, so they must be visible next to the others. |
+| 2026-12-25, eighteenth entry (before any participant, pilot included) | RQ5: H5 split into H5a (time to a correct answer), H5b (correctness) and H5c (SUS), with margins, three possible verdicts, a sample size, a stopping rule, exclusions, and rules for a sample of relatives and their friends. 12 cards instead of 9; "Problems" is dropped because it is in the bundled database. The verdict is computed by code. | The old rule refuted H5 only if the time showed no gain **and** correctness did not rise at all. In a simulation with 12 people it let a useless tool pass in 45 % of the studies and a fast but misleading one in 86 %. It also counted a fast wrong answer as a gain in time. No data had been seen. |
 
 ## Reproduction
 

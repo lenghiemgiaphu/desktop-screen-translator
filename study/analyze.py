@@ -6,6 +6,7 @@
 Inputs (CSV, UTF-8; schemas in study/PROTOCOL.md, section 7):
   tasks.csv  participant_id, task_id, condition (tool|manual), time_s, score        (score 0 / 1 / 2 = wrong / partly / correct)
   sus.csv    participant_id, q1 ... q10 (1-5)
+  participants.csv (optional)  participant_id, group, age_band, computer_use   (group = household or circle of friends)
 
 Outputs: results printed + study/results/study_analysis.json (stamped with the data hash, n, and a `synthetic` flag that
 scripts/build_report.py refuses).
@@ -21,6 +22,9 @@ and its paired difference (exact Wilcoxon + bootstrap CI of the mean difference)
 reports the order counterbalancing (which condition each participant did first, if `order` is recorded) and whether every
 task was done under both conditions across participants (a task done in only one condition confounds difficulty with
 condition).
+
+Verdict on H5 (`h5_verdict`): the criteria of docs/research/QUESTIONS.md, RQ5, applied by code so that nobody has to interpret
+the numbers after seeing them. Everything else in the output is secondary.
 """
 from __future__ import annotations
 
@@ -28,15 +32,25 @@ import argparse
 import csv
 import hashlib
 import json
+import math
 import random
 import statistics
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
+from functools import lru_cache
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 ROOT = Path(__file__).resolve().parent.parent
 BANNER_SYNTH = "SYNTHETIC - NEVER CITE"
+
+# Criteria of RQ5. Fixed before any participant; a change needs a row in the Amendments table of docs/research/QUESTIONS.md.
+TIME_CAP_S = 180.0          # a task stops here, and a wrong or partly right answer counts as this long
+MAX_TIME_RATIO = 0.80       # H5a: the tool must save at least 20 % of the time to a correct answer
+MAX_SUCCESS_LOSS = 0.15     # H5b: losing one task in six (0.167) would already be too much
+SUS_BENCHMARK = 68.0        # H5c
+MIN_PARTICIPANTS = 12       # below this no verdict is given
+MIN_TASKS_PER_CONDITION = 4  # of 6; a participant with fewer is left out of the verdict and counted
 
 
 # ----------------------------------------------------------------------------------------------- SUS
@@ -150,6 +164,149 @@ def task_balance(tasks: Sequence[dict]) -> Dict[str, object]:
                                                 "their difficulty is confounded with the condition"}
 
 
+# ------------------------------------------------------------------------------------- verdict on H5
+@lru_cache(maxsize=None)
+def t_critical(df: int, level: float = 0.95) -> float:
+    """Two-sided critical value of Student's t (Simpson integration and bisection, so that no SciPy is needed)."""
+    scale = math.exp(math.lgamma((df + 1) / 2) - math.lgamma(df / 2)) / math.sqrt(df * math.pi)
+
+    def central_area(t: float, steps: int = 2000) -> float:
+        h = t / steps
+        total = sum((1 if i in (0, steps) else 4 if i % 2 else 2) * (1 + (i * h) ** 2 / df) ** (-(df + 1) / 2)
+                    for i in range(steps + 1))
+        return 2 * scale * total * h / 3
+
+    lo, hi = 0.0, 20.0                                              # 20 is enough for df >= 2 at 95 %
+    for _ in range(40):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if central_area(mid) < level else (lo, mid)
+    return (lo + hi) / 2
+
+
+def t_interval(values: Sequence[float]) -> Optional[Tuple[float, float, float]]:
+    """(mean, lower, upper) of the 95 % t interval, or None with fewer than 3 values."""
+    if len(values) < 3:
+        return None
+    mean = statistics.fmean(values)
+    half = t_critical(len(values) - 1) * statistics.stdev(values) / math.sqrt(len(values))
+    return mean, mean - half, mean + half
+
+
+def is_correct(row: dict) -> float:
+    return 1.0 if row["score"] == "2" else 0.0
+
+
+def log_time_to_correct(row: dict) -> float:
+    """Log seconds; an answer that is not fully correct counts as the cap, so a fast wrong answer is never an advantage."""
+    return math.log(min(float(row["time_s"]), TIME_CAP_S) if row["score"] == "2" else TIME_CAP_S)
+
+
+def paired_differences(tasks: Sequence[dict], value: Callable[[dict], float], unit: str = "participant_id",
+                       min_rows: int = 1) -> List[float]:
+    """Mean with the tool minus mean without it, one number per unit that has enough rows in both conditions."""
+    cells: Dict[str, Dict[str, List[float]]] = defaultdict(lambda: {"tool": [], "manual": []})
+    for r in tasks:
+        cells[r[unit]][r["condition"]].append(value(r))
+    return [statistics.fmean(c["tool"]) - statistics.fmean(c["manual"]) for _, c in sorted(cells.items())
+            if min(len(c["tool"]), len(c["manual"])) >= min_rows]
+
+
+def judge_time(interval: Tuple[float, float, float]) -> str:
+    """H5a, on the log scale."""
+    mean, lo, hi = interval
+    if hi < 0 and mean <= math.log(MAX_TIME_RATIO):
+        return "supported"
+    return "refuted" if lo > math.log(MAX_TIME_RATIO) else "not shown"
+
+
+def judge_success(interval: Tuple[float, float, float]) -> str:
+    """H5b. A loss that is certain refutes it even when the loss is small, so this is checked first."""
+    _, lo, hi = interval
+    if hi < 0:
+        return "refuted"
+    return "supported" if lo > -MAX_SUCCESS_LOSS else "not shown"
+
+
+def judge_sus(interval: Tuple[float, float, float]) -> str:
+    """H5c."""
+    _, lo, hi = interval
+    return "supported" if lo > SUS_BENCHMARK else "refuted" if hi < SUS_BENCHMARK else "not shown"
+
+
+def combine(time_verdict: str, success_verdict: str) -> str:
+    """H5 needs both parts, so no correction for multiple tests is needed; one refuted part refutes it."""
+    parts = (time_verdict, success_verdict)
+    return "refuted" if "refuted" in parts else "supported" if parts == ("supported", "supported") else "not shown"
+
+
+def ratio_with_interval(diffs: Sequence[float]) -> Optional[List[float]]:
+    interval = t_interval(diffs)
+    return None if interval is None else [math.exp(x) for x in interval]
+
+
+def h5_verdict(tasks: Sequence[dict], sus_by_participant: Dict[str, float]) -> Dict[str, object]:
+    """Apply the criteria of RQ5. Intervals are [estimate, lower, upper]; time ratios are tool / manual."""
+    counts = Counter((r["participant_id"], r["condition"]) for r in tasks)
+    everyone = sorted({r["participant_id"] for r in tasks})
+    included = [p for p in everyone if min(counts[(p, "tool")], counts[(p, "manual")]) >= MIN_TASKS_PER_CONDITION]
+    rows = [r for r in tasks if r["participant_id"] in included]
+    out: Dict[str, object] = {"n_included": len(included), "excluded_too_few_tasks": sorted(set(everyone) - set(included))}
+    if len(included) < MIN_PARTICIPANTS:
+        out["H5"] = out["H5a_time"] = out["H5b_success"] = out["H5c_sus"] = "insufficient data"
+        return out
+
+    time_diffs = paired_differences(rows, log_time_to_correct)
+    success_diffs = paired_differences(rows, is_correct)
+    time_interval, success_interval = t_interval(time_diffs), t_interval(success_diffs)
+    assert time_interval is not None and success_interval is not None       # guaranteed by MIN_PARTICIPANTS
+    out["H5a_time"], out["H5b_success"] = judge_time(time_interval), judge_success(success_interval)
+    out["H5"] = combine(str(out["H5a_time"]), str(out["H5b_success"]))
+    out["time_ratio"] = [math.exp(x) for x in time_interval]
+    out["success_difference"] = list(success_interval)
+
+    sus = [sus_by_participant[p] for p in included if p in sus_by_participant]
+    sus_interval = t_interval(sus) if len(sus) >= MIN_PARTICIPANTS else None
+    out["H5c_sus"] = judge_sus(sus_interval) if sus_interval else "insufficient data"
+    out["sus_mean"] = list(sus_interval) if sus_interval else None
+
+    return out
+
+
+def secondary_results(tasks: Sequence[dict]) -> Dict[str, object]:
+    """Announced in advance, never part of the verdict. Intervals are [estimate, lower, upper]."""
+    known_recorded = bool(tasks) and all(str(r.get("known_before") or "").strip() in ("0", "1") for r in tasks)
+    new_labels = [r for r in tasks if r["known_before"].strip() == "0"] if known_recorded else []
+    return {
+        "time_ratio_over_tasks": ratio_with_interval(paired_differences(tasks, log_time_to_correct, unit="task_id")),
+        "time_ratio_wrong_answers_not_penalised": ratio_with_interval(
+            paired_differences(tasks, lambda r: math.log(min(float(r["time_s"]), TIME_CAP_S)))),
+        "time_ratio_without_known_labels": ratio_with_interval(paired_differences(new_labels, log_time_to_correct)),
+        "known_before_recorded": known_recorded,
+        "success_difference_partly_right_counts": t_interval(
+            paired_differences(tasks, lambda r: 0.0 if r["score"] == "0" else 1.0)),
+    }
+
+
+def sample_report(tasks: Sequence[dict], people: Sequence[dict]) -> Dict[str, object]:
+    """Who took part, and the two primary measures with the group as the unit: people of one household are not independent."""
+    info = {r["participant_id"]: r for r in people}
+    ids = {r["participant_id"] for r in tasks}
+    if not info:
+        return {"recorded": False, "note": "participants.csv is missing: groups of acquaintances cannot be checked"}
+    if len(info) != len(people):
+        raise ValueError("participants.csv has more than one row for a participant")
+    missing = sorted(p for p in ids if not str(info.get(p, {}).get("group") or "").strip())
+    if missing:
+        raise ValueError("participants.csv has no group for " + ", ".join(missing))
+    rows = [dict(r, group=info[r["participant_id"]]["group"].strip()) for r in tasks]
+    sizes = Counter(info[p]["group"].strip() for p in ids)
+    return {"recorded": True, "note": "", "group_sizes": dict(sizes),
+            "age_band": dict(Counter(info[p].get("age_band") or "not recorded" for p in ids)),
+            "computer_use": dict(Counter(info[p].get("computer_use") or "not recorded" for p in ids)),
+            "time_ratio_over_groups": ratio_with_interval(paired_differences(rows, log_time_to_correct, unit="group")),
+            "success_difference_over_groups": t_interval(paired_differences(rows, is_correct, unit="group"))}
+
+
 # ------------------------------------------------------------------------------------------------ io
 def read_csv(path: Path) -> List[dict]:
     with path.open(encoding="utf-8", newline="") as fh:
@@ -165,14 +322,17 @@ def sha256_dir(files: Sequence[Path]) -> str:
     return h.hexdigest()
 
 
-def analyse(tasks: List[dict], sus_rows: List[dict], seed: int = 1234) -> Dict[str, object]:
+def analyse(tasks: List[dict], sus_rows: List[dict], seed: int = 1234, people: Sequence[dict] = ()) -> Dict[str, object]:
     for row in tasks:
         if row["condition"] not in ("tool", "manual"):
             raise ValueError(f"unknown condition {row['condition']!r}")
         if row["score"] not in ("0", "1", "2"):
             raise ValueError(f"score must be 0, 1 or 2, not {row['score']!r}")
-        if float(row["time_s"]) < 0:
-            raise ValueError("negative time")
+        if not float(row["time_s"]) > 0:
+            raise ValueError("time_s must be above 0")
+    for (pid, task), count in Counter((r["participant_id"], r["task_id"]) for r in tasks).items():
+        if count > 1:
+            raise ValueError(f"participant {pid} has {count} rows for task {task}")
     per: Dict[Tuple[str, str], List[float]] = defaultdict(list)
     success: Dict[str, List[int]] = defaultdict(list)
     for r in tasks:
@@ -190,10 +350,16 @@ def analyse(tasks: List[dict], sus_rows: List[dict], seed: int = 1234) -> Dict[s
     rate_diffs = [float(r["rate_tool_minus_manual"]) for r in paired_rates]       # positive = tool better
     rate_wil = wilcoxon_signed_rank_exact(rate_diffs)
     rlo, rhi = bootstrap_mean_diff(rate_diffs, seed)
-    sus_scores = []
+    sus_by_participant: Dict[str, float] = {}
     for r in sus_rows:
-        sus_scores.append(sus_score([int(r[f"q{i}"]) for i in range(1, 11)]))
+        if r["participant_id"] in sus_by_participant:
+            raise ValueError(f"participant {r['participant_id']} has more than one SUS row")
+        sus_by_participant[r["participant_id"]] = sus_score([int(r[f"q{i}"]) for i in range(1, 11)])
+    sus_scores = list(sus_by_participant.values())
     out = {
+        "verdict": h5_verdict(tasks, sus_by_participant),
+        "secondary": secondary_results(tasks),
+        "sample": sample_report(tasks, people),
         "n_participants": len(participants), "n_complete_pairs": len(complete),
         "median_time_s": {"tool": statistics.median(med_tool) if med_tool else None,
                           "manual": statistics.median(med_manual) if med_manual else None},
@@ -222,7 +388,7 @@ def analyse(tasks: List[dict], sus_rows: List[dict], seed: int = 1234) -> Dict[s
     if rate_wil["n_nonzero"] and rate_wil["min_possible_p"] >= 0.05:
         out["notes"].append(f"success rate: with {rate_wil['n_nonzero']} participants whose rate differs the exact p cannot be "
                             f"below {rate_wil['min_possible_p']:.3f}: no significance can be claimed")
-    for key in ("order", "task_balance"):
+    for key in ("order", "task_balance", "sample"):
         if out[key].get("note"):
             out["notes"].append(out[key]["note"])
     if len(complete) < 12:
@@ -245,12 +411,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if not tasks_f.exists() or not sus_f.exists():
         print(f"no study data in {args.data} (expected tasks.csv and sus.csv). The study has not been run.", file=sys.stderr)
         return 1
+    people_f = args.data / "participants.csv"
     try:
-        result = analyse(read_csv(tasks_f), read_csv(sus_f), args.seed)
+        result = analyse(read_csv(tasks_f), read_csv(sus_f), args.seed, read_csv(people_f) if people_f.exists() else [])
     except (ValueError, KeyError) as exc:
         print(f"invalid data: {exc}", file=sys.stderr)
         return 1
-    result["data_sha256"] = sha256_dir([tasks_f, sus_f])
+    result["data_sha256"] = sha256_dir([f for f in (tasks_f, sus_f, people_f) if f.exists()])
     result["synthetic"] = synthetic
     result["banner"] = BANNER_SYNTH if synthetic else ""
     args.out.mkdir(parents=True, exist_ok=True)
@@ -258,7 +425,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     target.write_text(json.dumps(result, indent=2, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
     if synthetic:
         print(BANNER_SYNTH)
-    print(json.dumps({k: result[k] for k in ("n_participants", "median_time_s", "success_rate", "success_rate_per_participant",
+    print(json.dumps({k: result[k] for k in ("verdict", "n_participants", "median_time_s", "success_rate", "success_rate_per_participant",
                                              "wilcoxon", "order", "notes")}, indent=2))
     print("SUS mean:", result["sus"]["mean"])
     return 0

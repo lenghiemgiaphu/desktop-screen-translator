@@ -1,19 +1,24 @@
-# Task cards (9) - DRAFT, to be validated by the owner on the installed versions
+# Task cards (12) - DRAFT, to be validated by the owner on the installed versions
 
-For each card: open the application, find the target, and write in Vietnamese what the label means *in that application* (one line).
-Paths below were drafted from general knowledge: **[verify each path in your installed version before the study]**.
+For each card the facilitator opens the program so that the label is visible. The participant writes in Vietnamese what the label
+means or does *in that program* (one line).
+Labels and paths were drafted from general knowledge: **[verify each one in your installed version before the pilot]**.
+If a label is missing or named differently, replace it before the pilot and change the answer key too.
 
-| Card | Application | Target (English label) | Where to find it | Question |
-| :-- | :-- | :-- | :-- | :-- |
-| T1 | VS Code | Stage Changes | Source Control view, a changed file | What does this action do? |
-| T2 | VS Code | Stash | Source Control view, "..." menu | What does this action do? |
-| T3 | VS Code | Problems | Panel tabs | What is shown in this tab? |
-| T4 | LibreOffice Writer | Mail Merge (or "Merge") | Tools menu | What is it used for? |
-| T5 | LibreOffice Calc | Freeze Rows and Columns | View menu | What does it do to the sheet? |
-| T6 | LibreOffice Writer | Styles (sidebar) | View / Sidebar | What do "Styles" control? |
-| T7 | Krita | Mask (e.g. "Transparency Mask") | Layers docker, add layer | What is it for? |
-| T8 | Krita | Filter Layer / Filter menu | Layers docker | What does a filter layer do? |
-| T9 | Krita | Clone Layer | Layers docker | What does it create? |
+| Card | Set | Program | Label | Where it is |
+| :-- | --: | :-- | :-- | :-- |
+| T1 | 1 | VS Code | Stage Changes | Source Control view, context menu of a changed file |
+| T2 | 1 | VS Code | Word Wrap | View menu |
+| T3 | 2 | VS Code | Stash | Source Control view, "..." menu |
+| T4 | 2 | VS Code | Breakpoints | Run and Debug view, section title |
+| T5 | 1 | LibreOffice Writer | Mail Merge Wizard | Tools menu |
+| T6 | 1 | LibreOffice Writer | Styles | Sidebar, panel title |
+| T7 | 2 | LibreOffice Calc | Freeze Rows and Columns | View menu |
+| T8 | 2 | LibreOffice Calc | Validity | Data menu |
+| T9 | 1 | Krita | Transparency Mask | Layers docker, arrow beside "add layer" |
+| T10 | 1 | Krita | Flatten Image | Layer menu |
+| T11 | 2 | Krita | Filter Layer | Layers docker, arrow beside "add layer" |
+| T12 | 2 | Krita | Clone Layer | Layers docker, arrow beside "add layer" |
 
-Assignment: tasks T1, T2, T4, T5, T7 with the tool for group A and with manual lookup for group B; T3, T6, T8, T9 the other way
-round (keeps 5/4 split balanced across the two groups; adjust if you recruit an odd number).
+Each set has two cards per program. `study/plan.py` decides who does which set with the tool, and in which order.
+None of the labels is an entry of the bundled `database.json`; a replacement must not be one either (a test checks this).
