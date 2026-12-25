@@ -1,4 +1,4 @@
-"""One result in the popup (``ResultCard``) and the bar that offers to keep a correction (``CorrectionBar``).
+"""One result row in the popup (``ResultCard``) and the bar that offers to keep a correction (``CorrectionBar``).
 
 The cards only show a result and emit signals; ``ui/overlay.py`` owns the results and does the work.
 """
@@ -7,8 +7,8 @@ from __future__ import annotations
 from typing import Callable, List, Optional
 
 from PyQt5.QtCore import Qt, QTimer, QUrl, pyqtSignal
-from PyQt5.QtGui import QDesktopServices
-from PyQt5.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QLineEdit,
+from PyQt5.QtGui import QDesktopServices, QFont, QFontMetrics
+from PyQt5.QtWidgets import (QApplication, QHBoxLayout, QLabel, QLineEdit,
                              QMenu, QPushButton, QScrollArea, QVBoxLayout, QWidget)
 
 from config import DEFAULT_THEME
@@ -16,10 +16,18 @@ from core.i18n import tr
 from core.pronunciation import guess_tts_lang
 from core.text_utils import reading_side
 from core.translator import Source, TranslationResult
+from ui.controls import ICON_SIZE, icon_button
 from ui.effects import alive
-from ui.styles import badge_qss, card_qss, copied_qss, saved_qss
+from ui.icons import blank_icon, tinted
+from ui.styles import FONT_UI, TYPE_PT, card_qss, copied_qss, palette, saved_qss
 
 BADGE_KIND = {Source.GLOSSARY: "local", Source.GOOGLE: "google", Source.CACHE: "cache", Source.ERROR: "error"}
+# A row is one line of text beside its buttons. A wider text gets the full width and the buttons go below it.
+BESIDE_BUTTONS_PX = 200
+BUTTON_HEIGHT = 26
+# First words of ``TranslationResult.badge``. The badge itself stays English because it is stored in the history and in exports.
+BADGE_WORDS = (("Glossary", "badge.glossary"), ("Pack", "badge.pack"), ("Local DB", "badge.database"),
+               ("Memory", "badge.memory"), ("Edited", "badge.edited"), ("Cached", "badge.cached"))
 
 
 def badge_kind_from_text(text: str) -> str:
@@ -31,13 +39,23 @@ def badge_kind_from_text(text: str) -> str:
     return "history"
 
 
-class ResultCard(QWidget):
-    """One translated line, laid out in three bands (all colours come from the active theme):
+def badge_caption(text: str) -> str:
+    """The badge as shown in a row: where the answer comes from and how well it matched, in the UI language."""
+    short = " \u2022 ".join(text.split(" \u2022 ")[:2])                 # the third part (the domain) is in the tooltip
+    for prefix, key in BADGE_WORDS:
+        if short.startswith(prefix):
+            return tr(key) + short[len(prefix):]
+    return short
 
-    1. metadata pill bar - source badge, context badge, ``+ Save``
-    2. source text row   - original text (+ Pinyin when the source is Chinese) and ``Copy``
-    3. divider, then the translation (+ Pinyin when the translation is Chinese) and ``Copy``
+
+class ResultCard(QWidget):
+    """One translated line: the translation on top, the original under it, and at the right the buttons of the row
+    with a quiet caption that says where the answer comes from. All colours come from the active theme.
+
+    Only the active row shows its buttons (``set_active``). The others keep the space, so nothing moves under the
+    mouse, and their buttons stay reachable with Tab: keyboard focus makes a row active too.
     """
+    activated = pyqtSignal(object)           # (card): the mouse or the keyboard focus entered this row
     save_requested = pyqtSignal(object)      # emits the TranslationResult to store
     save_with_meta_requested = pyqtSignal(object, str, list)   # (result, note, tags) from the inline editor
     speak_requested = pyqtSignal(str, str, str)   # text, voice language, "source" | "target"
@@ -56,6 +74,7 @@ class ResultCard(QWidget):
         self.compact = compact
         self.hover_actions = hover_actions
         self.selected = False
+        self.active = True
         self.more_btn: Optional[QPushButton] = None
         self.raw_text = raw_text
         self.translated_text = translated_text
@@ -63,8 +82,8 @@ class ResultCard(QWidget):
         self.theme = theme
         self.tts_enabled = tts_enabled              # False when no speech engine is available
         self.tts_target_lang = tts_target_lang      # voice language of the translation (e.g. "zh-CN")
-        self.btn_speak_raw: Optional[QPushButton] = None
         self.btn_speak_trans: Optional[QPushButton] = None
+        self._blank_icon = blank_icon()
         self.save_btn: Optional[QPushButton] = None
         self.retry_btn: Optional[QPushButton] = None
         self.pinyin_label: Optional[QLabel] = None
@@ -79,8 +98,8 @@ class ResultCard(QWidget):
         self.setStyleSheet(card_qss(theme))
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(11, 8, 10, 9)
-        layout.setSpacing(6)
+        layout.setContentsMargins(11, 7, 8, 7)
+        layout.setSpacing(4)
 
         side = reading_side(raw_text, translated_text, pinyin)
         if compact:
@@ -89,25 +108,23 @@ class ResultCard(QWidget):
             if saved:
                 self.mark_saved()
         else:
-            self._build_meta_band(layout, meta_tag, badge_text, badge_kind, context_text, can_save, can_retry)
+            self._build_row(layout, translated_text, error_text, pinyin, side == "source",
+                            " \u2022 ".join(t for t in (meta_tag, context_text) if t), badge_text, badge_kind, can_save, can_retry)
             if saved:
                 self.mark_saved()
-            self._build_source_band(layout, raw_text, pinyin if side == "source" else "")
-            layout.addWidget(self._divider())
-            self._build_translation_band(layout, translated_text, error_text, pinyin if side == "translation" else "")
         if result is not None and result.source is Source.GLOSSARY and getattr(self, "trans_label", None) is not None:
-            self.trans_label.setProperty("hit", True)           # the matched stored term gets a subtle highlight
+            self.trans_label.setProperty("hit", True)           # a stored term; the caption of the row says which kind
             self.trans_label.setToolTip(tr("ov.card_tip", badge=result.badge,
                                                   context=result.entry_context or tr("gl.global").lower()))
+        for btn in self.findChildren(QPushButton):
+            btn.installEventFilter(self)                        # keyboard focus reveals the buttons too
         if hover_actions:
-            self._set_actions_idle(True)
-            for btn in self.findChildren(QPushButton):
-                btn.installEventFilter(self)                    # keyboard focus reveals the actions too
+            self.set_active(False)
 
     # ------------------------------------------------------------ compact / selection / actions
     def _build_compact(self, layout: QVBoxLayout, raw_text: str, translated_text: str, error_text: str,
                        can_save: bool) -> None:
-        """One line: ``source -> translation`` with Copy (and + Save) at the right."""
+        """One line: ``source -> translation`` with Save and Copy at the right."""
         row = QHBoxLayout()
         row.setSpacing(8)
         self.raw_label = self._text_label("SourceText", raw_text)
@@ -119,32 +136,23 @@ class ResultCard(QWidget):
         else:
             self.trans_label = self._text_label("TransText", translated_text)
         self.trans_label.setTextInteractionFlags(Qt.NoTextInteraction)
-        self.btn_copy_trans = self._copy_button("CopyTransBtn", 23, "Copy translation", translated_text)
-        self.btn_copy_trans.setEnabled(bool(translated_text) and not error_text)
         row.addWidget(self.raw_label, stretch=2)
         row.addWidget(arrow)
         row.addWidget(self.trans_label, stretch=3)
         if can_save:
-            self.save_btn = QPushButton("+")
-            self.save_btn.setObjectName("SaveBtn")
-            self.save_btn.setFixedSize(24, 23)
-            self.save_btn.setToolTip(tr("ov.save_this_translation_to"))
-            self.save_btn.clicked.connect(lambda: self.save_requested.emit(self.result))
-            row.addWidget(self.save_btn)
-        row.addWidget(self.btn_copy_trans)
+            row.addWidget(self._make_save_button())
+        row.addWidget(self._make_copy_button(translated_text, error_text, with_text=False))
         layout.addLayout(row)
 
     def _build_more_menu(self) -> QPushButton:
-        btn = QPushButton("\u22ef")
-        btn.setObjectName("MoreBtn")
-        btn.setFixedHeight(20)
-        btn.setCursor(Qt.PointingHandCursor)
-        btn.setToolTip(tr("popup.more"))
-        btn.setAccessibleName(tr("popup.more"))
+        btn = icon_button("more", self.theme, tr("popup.more"), "RowBtn", height=BUTTON_HEIGHT)
         menu = QMenu(btn)
         menu.addAction(tr("popup.copy_source"), lambda: QApplication.clipboard().setText(self.raw_text))
         menu.addAction(tr("popup.copy_both"),
                        lambda: QApplication.clipboard().setText(f"{self.raw_text}\t{self.translated_text}"))
+        if self.tts_enabled and self.raw_text.strip():
+            menu.addAction(tr("card.speak_source"),
+                           lambda: self.speak_requested.emit(self.raw_text, guess_tts_lang(self.raw_text), "source"))
         menu.addAction(tr("popup.search_web"), lambda: QDesktopServices.openUrl(
             QUrl("https://www.google.com/search?q=" + QUrl.toPercentEncoding(self.raw_text).data().decode("ascii"))))
         if self.result is not None and self.result.ok:
@@ -257,6 +265,7 @@ class ResultCard(QWidget):
         undo = QPushButton(tr("card.undo"))
         undo.setObjectName("SaveBtn")
         undo.setFixedHeight(20)
+        undo.setProperty("always", True)
         undo.setCursor(Qt.PointingHandCursor)
         undo.clicked.connect(lambda: self.undo_ocr_requested.emit(self))
         lay.addWidget(label)
@@ -276,20 +285,43 @@ class ResultCard(QWidget):
             self.clicked.emit(self, event.modifiers())
         super().mousePressEvent(event)
 
+    def set_active(self, active: bool) -> None:
+        """Show (or blank) the buttons of this row and give it the look of a card."""
+        self.active = bool(active)
+        self.setProperty("active", self.active)
+        self.style().unpolish(self)
+        self.style().polish(self)
+        self._set_actions_idle(not self.active)
+
     def _set_actions_idle(self, idle: bool) -> None:
         for btn in self.findChildren(QPushButton):
+            if btn.property("always"):                          # Retry, Undo and a finished Save are information too
+                continue
             btn.setProperty("idle", bool(idle))
+            # A blank button must not react to a tap: the first touch only makes the row active.
+            btn.setAttribute(Qt.WA_TransparentForMouseEvents, bool(idle))
+            shown = btn.property("shownIcon")
+            if idle and shown is None:
+                btn.setProperty("shownIcon", btn.icon())
+                btn.setIcon(self._blank_icon)                   # same size, so the row does not move
+            elif not idle and shown is not None:
+                btn.setIcon(shown)
+                btn.setProperty("shownIcon", None)
             btn.style().unpolish(btn)
             btn.style().polish(btn)
 
+    def _activate(self) -> None:
+        if not self.active:
+            self.set_active(True)
+        self.activated.emit(self)
+
     def enterEvent(self, event) -> None:
-        if self.hover_actions:
-            self._set_actions_idle(False)
+        self._activate()
         super().enterEvent(event)
 
     def leaveEvent(self, event) -> None:
         if self.hover_actions and not any(b.hasFocus() for b in self.findChildren(QPushButton)):
-            self._set_actions_idle(True)
+            self.set_active(False)
         super().leaveEvent(event)
 
     def eventFilter(self, obj, event) -> bool:
@@ -301,95 +333,93 @@ class ResultCard(QWidget):
                 and event.type() == QEvent.KeyPress and event.key() == Qt.Key_Escape:
             self.end_note_edit()
             return True
-        if self.hover_actions and event.type() == QEvent.FocusIn:
-            self._set_actions_idle(False)
+        if event.type() == QEvent.FocusIn:
+            self._activate()
         return super().eventFilter(obj, event)
 
-    # ---------------------------------------------------------------- bands
-    def _build_meta_band(self, layout: QVBoxLayout, meta_tag: str, badge_text: str, badge_kind: str,
-                         context_text: str, can_save: bool, can_retry: bool = False) -> None:
-        if meta_tag:
-            meta = QLabel(meta_tag)
-            meta.setObjectName("MetaTag")
-            layout.addWidget(meta)
-        if not (badge_text or context_text or can_save or can_retry):
-            return
-        pills = QHBoxLayout()
-        pills.setSpacing(6)
-        if badge_text:
-            badge = QLabel(badge_text)
-            badge.setWordWrap(True)
-            badge.setStyleSheet(badge_qss(badge_kind, self.theme))
-            pills.addWidget(badge)
-        if context_text:
-            ctx = QLabel(context_text)
-            ctx.setWordWrap(True)
-            ctx.setStyleSheet(badge_qss("context", self.theme))
-            pills.addWidget(ctx)
-        pills.addStretch()
-        if can_save:
-            self.save_btn = QPushButton(tr("ov.save"))
-            self.save_btn.setObjectName("SaveBtn")
-            self.save_btn.setFixedHeight(20)
-            self.save_btn.setCursor(Qt.PointingHandCursor)
-            self.save_btn.setToolTip(tr("ov.save_this_translation_to"))
-            self.save_btn.clicked.connect(lambda: self.save_requested.emit(self.result))
-            pills.addWidget(self.save_btn)
-        if can_retry:
-            self.retry_btn = QPushButton(tr("popup.retry"))
-            self.retry_btn.setObjectName("SaveBtn")
-            self.retry_btn.setFixedHeight(20)
-            self.retry_btn.setCursor(Qt.PointingHandCursor)
-            self.retry_btn.setToolTip(tr("ov.translate_the_lines_that"))
-            self.retry_btn.clicked.connect(lambda: self.retry_requested.emit())
-            pills.addWidget(self.retry_btn)
-        if self.result is not None and self.result.ok:
-            self.more_btn = self._build_more_menu()
-            pills.addWidget(self.more_btn)
-        layout.addLayout(pills)
-
-    def _build_source_band(self, layout: QVBoxLayout, raw_text: str, pinyin: str) -> None:
-        row = QHBoxLayout()
-        row.setSpacing(8)
-        self.raw_label = self._text_label("SourceText", raw_text)
-        self.btn_copy_raw = self._copy_button("CopyRawBtn", 22, "Copy original text", raw_text)
-        row.addLayout(self._text_column(self.raw_label, pinyin), stretch=1)
-        if self.tts_enabled:
-            self.btn_speak_raw = self._speak_button("SpeakRawBtn", 22, "Read the original text aloud",
-                                                    raw_text, guess_tts_lang(raw_text), "source")
-            self.btn_speak_raw.setEnabled(bool(raw_text.strip()))
-            row.addWidget(self.btn_speak_raw, alignment=Qt.AlignTop)
-        row.addWidget(self.btn_copy_raw, alignment=Qt.AlignTop)
-        layout.addLayout(row)
-
-    def _build_translation_band(self, layout: QVBoxLayout, translated_text: str, error_text: str,
-                                pinyin: str) -> None:
-        row = QHBoxLayout()
-        row.setSpacing(8)
+    # ------------------------------------------------------------------ row
+    def _build_row(self, layout: QVBoxLayout, translated_text: str, error_text: str, pinyin: str, pinyin_is_source: bool,
+                   details: str, badge_text: str, badge_kind: str, can_save: bool, can_retry: bool) -> None:
         if error_text:
             self.trans_label = self._text_label("ErrorText", "\u26a0 " + error_text)
             self.trans_label.setToolTip(error_text)
-            pinyin = ""
+            pinyin = pinyin if pinyin_is_source else ""
         else:
             self.trans_label = self._text_label("TransText", translated_text)
-        self.btn_copy_trans = self._copy_button("CopyTransBtn", 23, "Copy translation", translated_text)
-        self.btn_copy_trans.setEnabled(bool(translated_text) and not error_text)
-        row.addLayout(self._text_column(self.trans_label, pinyin), stretch=1)
-        if self.tts_enabled:
-            self.btn_speak_trans = self._speak_button("SpeakTransBtn", 23, "Read the translation aloud",
-                                                      translated_text, self.tts_target_lang, "target")
-            self.btn_speak_trans.setEnabled(bool(translated_text) and not error_text)
-            row.addWidget(self.btn_speak_trans, alignment=Qt.AlignTop)
-        row.addWidget(self.btn_copy_trans, alignment=Qt.AlignTop)
+        self.raw_label = self._text_label("SourceText", self.raw_text)
+        column = QVBoxLayout()
+        column.setSpacing(1)
+        column.addWidget(self.trans_label)
+        if pinyin and not pinyin_is_source:
+            column.addWidget(self._pinyin(pinyin))
+        column.addWidget(self.raw_label)
+        if pinyin and pinyin_is_source:
+            column.addWidget(self._pinyin(pinyin))
+        if details:
+            meta = self._text_label("MetaTag", details)
+            meta.setTextInteractionFlags(Qt.NoTextInteraction)
+            column.addWidget(meta)
+
+        buttons = QHBoxLayout()
+        buttons.setSpacing(2)
+        if can_retry:
+            self.retry_btn = icon_button("rescan", self.theme, tr("ov.translate_the_lines_that"), "SaveBtn",
+                                         tr("popup.retry"), BUTTON_HEIGHT)
+            self.retry_btn.setProperty("always", True)
+            self.retry_btn.clicked.connect(lambda: self.retry_requested.emit())
+            buttons.addWidget(self.retry_btn)
+        elif translated_text:
+            if self.tts_enabled:
+                self.btn_speak_trans = icon_button("speaker", self.theme, tr("card.speak_translation"), "RowBtn",
+                                                   height=BUTTON_HEIGHT)
+                self.btn_speak_trans.clicked.connect(
+                    lambda: self.speak_requested.emit(translated_text, self.tts_target_lang, "target"))
+                buttons.addWidget(self.btn_speak_trans)
+            if can_save:
+                buttons.addWidget(self._make_save_button())
+            if self.result is not None and self.result.ok:
+                self.more_btn = self._build_more_menu()
+                buttons.addWidget(self.more_btn)
+            buttons.addSpacing(4)
+            buttons.addWidget(self._make_copy_button(translated_text, error_text))
+
+        caption = QLabel(badge_caption(badge_text) if not can_retry else "")
+        caption.setObjectName("SourceTag")
+        caption.setProperty("kind", badge_kind)
+        caption.setToolTip(badge_text)
+        caption.setVisible(bool(caption.text()))
+        if self._needs_full_width(error_text or translated_text, self.raw_text):
+            layout.addLayout(column)
+            strip = QHBoxLayout()
+            strip.addWidget(caption)
+            strip.addStretch()
+            strip.addLayout(buttons)
+            layout.addLayout(strip)
+            return
+        side = QVBoxLayout()
+        side.setSpacing(1)
+        side.addLayout(buttons)
+        side.addWidget(caption, alignment=Qt.AlignRight)
+        side.addStretch()
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        row.addLayout(column, stretch=1)
+        row.addLayout(side)
         layout.addLayout(row)
 
+    @staticmethod
+    def _needs_full_width(shown: str, source: str) -> bool:
+        big = QFont(FONT_UI[-1])
+        big.setPointSizeF(TYPE_PT["translation"])
+        big.setWeight(QFont.DemiBold)
+        small = QFont(FONT_UI[-1])
+        small.setPointSizeF(9)
+        return max(QFontMetrics(big).horizontalAdvance(shown), QFontMetrics(small).horizontalAdvance(source)) > BESIDE_BUTTONS_PX
+
     # -------------------------------------------------------------- widgets
-    def _divider(self) -> QFrame:
-        line = QFrame()
-        line.setObjectName("CardDivider")
-        line.setFrameShape(QFrame.NoFrame)
-        line.setFixedHeight(1)
-        return line
+    def _pinyin(self, pinyin: str) -> QLabel:
+        self.pinyin_label = self._text_label("PinyinText", pinyin)
+        return self.pinyin_label
 
     def _text_label(self, object_name: str, text: str) -> QLabel:
         label = QLabel(text)
@@ -397,17 +427,6 @@ class ResultCard(QWidget):
         label.setWordWrap(True)
         label.setTextInteractionFlags(Qt.TextSelectableByMouse)
         return label
-
-    def _text_column(self, label: QLabel, pinyin: str) -> QVBoxLayout:
-        """The text with its dedicated Pinyin sub-line underneath (when there is one)."""
-        column = QVBoxLayout()
-        column.setContentsMargins(0, 0, 0, 0)
-        column.setSpacing(1)
-        column.addWidget(label)
-        if pinyin:
-            self.pinyin_label = self._text_label("PinyinText", pinyin)
-            column.addWidget(self.pinyin_label)
-        return column
 
     @classmethod
     def from_result(cls, result: TranslationResult, context_label: str = "",
@@ -417,47 +436,62 @@ class ResultCard(QWidget):
         failed = result.source is Source.ERROR
         return cls(result.source_text, result.translated, pinyin=result.pinyin, badge_text=result.badge,
                    badge_kind=BADGE_KIND.get(result.source, "history"),
-                   context_text=f"Context: {context_label}" if context_label else "",
+                   context_text="",                           # one line for all rows: the footer of the popup names it
                    error_text=((result.error_message if result.error_kind else result.error) or "error") if failed else "",
                    result=result, can_save=result.ok, saved=saved, can_retry=failed, theme=theme,
                    tts_enabled=tts_enabled, tts_target_lang=tts_target_lang, compact=compact,
                    hover_actions=hover_actions)
 
-    def _speak_button(self, name: str, height: int, tip: str, text: str, lang: str, kind: str) -> QPushButton:
-        """A compact speaker button; it only emits a signal, the overlay owns the speech engine."""
-        btn = QPushButton("\U0001F50A")
-        btn.setObjectName(name)
-        btn.setFixedSize(max(46, btn.fontMetrics().horizontalAdvance(btn.text()) + 14), height)
-        btn.setCursor(Qt.PointingHandCursor)
-        btn.setToolTip(tip)
-        btn.clicked.connect(lambda: self.speak_requested.emit(text, lang, kind))
-        return btn
-
-    def _copy_button(self, name: str, height: int, tip: str, text: str) -> QPushButton:
-        btn = QPushButton(tr("popup.copy"))
-        btn.setObjectName(name)
-        btn.setFixedSize(46, height)
-        btn.setCursor(Qt.PointingHandCursor)
-        btn.setToolTip(tip)
+    def _make_copy_button(self, text: str, error_text: str, with_text: bool = True) -> QPushButton:
+        btn = icon_button("copy", self.theme, tr("card.copy_translation"), "CopyTransBtn",
+                          tr("popup.copy") if with_text else "", BUTTON_HEIGHT)
+        btn.setIcon(tinted("copy", palette(self.theme).copy_trans_text, ICON_SIZE))
+        btn.setEnabled(bool(text) and not error_text)
         btn.clicked.connect(lambda: self._copy(text, btn))
+        self.btn_copy_trans = btn
         return btn
 
     def _copy(self, text: str, btn: QPushButton) -> None:
         QApplication.clipboard().setText(text)
-        btn.setText("\u2713")
+        btn.setIcon(tinted("check", palette(self.theme).badges["local"][1], ICON_SIZE))
         btn.setStyleSheet(copied_qss(self.theme))
-        QTimer.singleShot(1000, lambda: (btn.setText(tr("popup.copy")), btn.setStyleSheet("")) if alive(btn) else None)
 
-    def mark_saved(self, label: str = "\u2713 Saved") -> None:
+        def restore() -> None:
+            if alive(btn):
+                shown = tinted("copy", palette(self.theme).copy_trans_text, ICON_SIZE)
+                if btn.property("idle"):                        # the mouse has moved on to another row
+                    btn.setProperty("shownIcon", shown)
+                    btn.setIcon(self._blank_icon)
+                else:
+                    btn.setIcon(shown)
+                btn.setStyleSheet("")
+        QTimer.singleShot(1000, restore)
+
+    def _make_save_button(self) -> QPushButton:
+        self.save_btn = icon_button("save", self.theme, tr("ov.save_this_translation_to"), "RowBtn", height=BUTTON_HEIGHT)
+        self.save_btn.setAccessibleName(tr("popup.save"))
+        self.save_btn.clicked.connect(lambda: self.save_requested.emit(self.result))
+        return self.save_btn
+
+    def mark_saved(self, already: bool = False) -> None:
+        """A green check that stays visible on every row; the words are the tooltip and the accessible name."""
         if self.save_btn:
-            self.save_btn.setText(label)
-            self.save_btn.setStyleSheet(saved_qss(self.theme))
+            words = tr("popup.already_saved") if already else tr("card.saved")
+            self.save_btn.setAccessibleName(words)
+            self.save_btn.setToolTip(words)
+            self.save_btn.setProperty("always", True)
+            self.save_btn.setProperty("idle", False)
+            self.save_btn.setAttribute(Qt.WA_TransparentForMouseEvents, False)
+            self.save_btn.setProperty("shownIcon", None)
+            self.save_btn.setIcon(tinted("check", palette(self.theme).badges["local"][1], ICON_SIZE))
+            self.save_btn.setStyleSheet(saved_qss(self.theme) + "padding: 0;")
             self.save_btn.setEnabled(False)
 
     def mark_save_failed(self, reason: str) -> None:
         if self.save_btn:
-            self.save_btn.setText(tr("ov.not_saved"))
+            self.save_btn.setAccessibleName(tr("ov.not_saved"))
             self.save_btn.setToolTip(reason)
+            self.save_btn.setIcon(tinted("alert", palette(self.theme).text_warn, ICON_SIZE))
 
 
 class CorrectionBar(QWidget):

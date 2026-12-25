@@ -117,10 +117,10 @@ class AcademicDaylightSpecTests(unittest.TestCase):
 
     def test_structural_elements_exist(self):
         card = card_qss(LIGHT)
-        for selector in ("QFrame#CardDivider", "QLabel#MetaTag", "QLabel#ErrorText", "QPushButton#CopyRawBtn"):
+        for selector in ("QLabel#SourceTag", "QLabel#MetaTag", "QLabel#ErrorText", "QPushButton#RowBtn"):
             self.assertIn(selector, card)
         overlay = overlay_qss(LIGHT)
-        for selector in ("QPushButton#PinBtn", "QComboBox#DomainCombo", "QToolTip"):
+        for selector in ("QPushButton#PinBtn", "QPushButton#ContextBtn", "QFrame#Divider", "QToolTip"):
             self.assertIn(selector, overlay)
 
 
@@ -214,44 +214,26 @@ class WcagContrastTests(unittest.TestCase):
             self.assertIn(bg, tokens)
 
 
-class SpeakButtonStyleTests(unittest.TestCase):
-    """The 🔊 buttons are styled only through the Copy-button tokens, so both themes keep their audit."""
+class RowButtonStyleTests(unittest.TestCase):
+    """The icon buttons of a row are styled only through palette tokens, so every theme keeps its audit."""
 
-    RULE = r"QPushButton#%s(?::hover|:disabled)? \{[^}]*\}"
-
-    def rules(self, theme, name):
-        return re.findall(self.RULE % name, card_qss(theme))
-
-    def test_selectors_exist_for_every_state_in_both_themes(self):
-        for theme in THEMES:
-            for name in ("SpeakRawBtn", "SpeakTransBtn"):
-                self.assertEqual(len(self.rules(theme, name)), 3, (theme, name))      # normal, hover, disabled
+    def rules(self, theme):
+        return re.findall(r"QPushButton#RowBtn(?::hover)? \{[^}]*\}", card_qss(theme))
 
     def test_colours_come_only_from_palette_tokens(self):
         for theme, palette_ in THEMES.items():
             allowed = {v.upper() for v in palette_.tokens().values() if isinstance(v, str) and v.startswith("#")}
-            for name in ("SpeakRawBtn", "SpeakTransBtn"):
-                for rule in self.rules(theme, name):
-                    for colour in re.findall(r"#[0-9A-Fa-f]{6}\b", rule):
-                        self.assertIn(colour.upper(), allowed, f"{theme} {name}: {colour}")
+            self.assertEqual(len(self.rules(theme)), 2, theme)                         # normal, hover
+            for rule in self.rules(theme):
+                for colour in re.findall(r"#[0-9A-Fa-f]{6}\b", rule):
+                    self.assertIn(colour.upper(), allowed, f"{theme}: {colour}")
 
-    def test_speak_buttons_match_the_copy_buttons(self):
+    def test_row_text_and_icons_are_readable_on_active_and_inactive_rows(self):
         for theme, palette_ in THEMES.items():
             t = palette_.tokens()
-            raw = " ".join(self.rules(theme, "SpeakRawBtn"))
-            trans = " ".join(self.rules(theme, "SpeakTransBtn"))
-            for token in ("copy_raw_bg", "copy_raw_text", "copy_raw_border", "copy_raw_hover_bg", "copy_raw_hover_text"):
-                self.assertIn(t[token], raw, (theme, token))
-            for token in ("copy_trans_bg", "copy_trans_text", "copy_trans_hover_bg", "copy_trans_hover_text"):
-                self.assertIn(t[token], trans, (theme, token))
-
-    def test_every_speak_state_meets_wcag_aa_in_both_themes(self):
-        pairs = (("copy_raw_text", "copy_raw_bg"), ("copy_raw_hover_text", "copy_raw_hover_bg"),
-                 ("copy_trans_text", "copy_trans_bg"), ("copy_trans_hover_text", "copy_trans_hover_bg"))
-        for theme, palette_ in THEMES.items():
-            t = palette_.tokens()
-            for fg, bg in pairs:
-                self.assertGreaterEqual(contrast_ratio(t[fg], t[bg]), WCAG_AA, f"{theme}: {fg} on {bg}")
+            for surface in ("card_bg", "card_hover_bg", "container_bg"):              # active, hovered, inactive (transparent)
+                for text in ("text_meta", "text_source", "text_translation", "text_pinyin"):
+                    self.assertGreaterEqual(contrast_ratio(t[text], t[surface]), WCAG_AA, f"{theme}: {text} on {surface}")
 
     def test_overlay_module_still_has_no_hard_coded_hex(self):
         from pathlib import Path

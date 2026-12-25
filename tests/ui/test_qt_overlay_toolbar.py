@@ -1,12 +1,11 @@
 """Popup toolbar (WP2), pin / z-order / resize (WP4), Re-scan (WP5), Retry (WP6)."""
 import pytest
-import math
 
 pytest.importorskip("PyQt5.QtWidgets")
 
 from PIL import Image, ImageDraw  # noqa: E402
 from PyQt5.QtCore import QEvent, QPoint, QPointF, Qt  # noqa: E402
-from PyQt5.QtGui import QGuiApplication, QMouseEvent  # noqa: E402
+from PyQt5.QtGui import QFocusEvent, QGuiApplication, QMouseEvent  # noqa: E402
 from PyQt5.QtTest import QTest  # noqa: E402
 from PyQt5.QtWidgets import QApplication  # noqa: E402
 
@@ -40,13 +39,13 @@ def test_toolbar_is_one_row_and_save_is_right_aligned(qtbot, services, monkeypat
         monkeypatch.setattr(overlay.windowHandle(), "startSystemResize", lambda _edges: False)
     overlay.resize(445,300)
     bar = overlay.action_toolbar
-    buttons = [overlay.rescan_btn, overlay.export_btn, overlay.glossary_btn, overlay.save_all_btn]
+    buttons = [overlay.ctx_pill, overlay.rescan_btn, overlay.save_all_btn]
     centers = [b.mapTo(bar, b.rect().center()).y() for b in buttons]
     assert max(centers) - min(centers) <= 3                              # one row
     lefts = [b.mapTo(bar, QPoint(0, 0)).x() for b in buttons]
-    assert lefts == sorted(lefts)                                        # Re-scan, Export, Glossary, Save
+    assert lefts == sorted(lefts)                                        # where it comes from, Re-scan, Save
     save_right = overlay.save_all_btn.mapTo(bar, QPoint(overlay.save_all_btn.width(), 0)).x()
-    assert save_right >= bar.width() - 2                                 # flush with the right edge
+    assert bar.width() - 16 <= save_right <= bar.width() - 10            # right edge, clear of the resize corner
     assert overlay.save_all_btn.objectName() == "SaveAllBtn"
 
 
@@ -60,38 +59,75 @@ def test_toolbar_fits_at_the_minimum_width_in_both_themes(qtbot, services, confi
     assert overlay.width() == 360                                        # the toolbar did not force growth
     bar = overlay.action_toolbar
     assert bar.minimumSizeHint().width() <= bar.width()
-    for b in (overlay.rescan_btn, overlay.rescan_arrow, overlay.export_btn, overlay.glossary_btn, overlay.save_all_btn):
+    for b in (overlay.ctx_pill, overlay.rescan_btn, overlay.save_all_btn):
         right = b.mapTo(bar, QPoint(b.width(), 0)).x()
         assert 0 <= b.mapTo(bar, QPoint(0, 0)).x() and right <= bar.width()
 
 
-@pytest.mark.parametrize("theme", list(THEMES))
-def test_export_arrow_sits_inside_the_button_on_the_label_line(qtbot, services, config, theme):
-    """Regression: Qt drew the menu indicator at the bottom right, under the label and over the border."""
-    config.update(theme=theme)
-    overlay = make(qtbot, services, texts=["Settings"])
-    overlay.resize(360, 300)                                             # MIN_POPUP_SIZE width
+def test_the_first_translation_starts_near_the_top(qtbot, services):
+    """The point of the 4.2 layout: one header line, then the result (it used to start 199 px down)."""
+    overlay = make(qtbot, services, texts=["Settings", "hello world"], context=AppContext(domain="browser"))
     overlay.show()
     qtbot.waitExposed(overlay)
-    btn = overlay.export_btn
-    assert btn.text() == "Export \u25be" and btn.accessibleName() == "Export"
-    assert btn.sizeHint().width() <= btn.width()                         # label (with arrow) is not clipped
-    assert abs(btn.height() - overlay.glossary_btn.height()) <= 1        # the indicator no longer changes the height
-    image = btn.grab().toImage()
-    w, h = image.width(), image.height()
-    dpr = image.devicePixelRatio()
-    edge = math.ceil(3 * dpr)
-    background = image.pixelColor(edge, h // 2)
-    rows, cols = [], []
-    for y in range(edge, h - edge):                                            # skip the 1 px border and rounded corners
-        for x in range(edge, w - edge):
-            c = image.pixelColor(x, y)
-            if abs(c.red() - background.red()) + abs(c.green() - background.green()) + abs(c.blue() - background.blue()) > 120:
-                rows.append(y)
-                cols.append(x)
-    assert rows, "nothing drawn inside the button"
-    assert abs((min(rows) + max(rows)) / 2 - h / 2) <= 3 * dpr                # ink (label + arrow) is vertically centred
-    assert max(cols) <= w - math.ceil(5 * dpr)                                           # the arrow is inside the right edge
+    assert overlay._cards()[0].trans_label.mapTo(overlay, QPoint(0, 0)).y() <= 70
+    assert not overlay.status_line.isVisible()                           # no room is kept for an empty status
+    overlay.show_status("hello")
+    assert overlay.status_line.isVisible()
+
+
+def test_only_one_row_shows_its_buttons_and_focus_moves_it(qtbot, services):
+    overlay = make(qtbot, services, texts=["Settings", "hello world"])
+    overlay.show()
+    qtbot.waitExposed(overlay)
+    first, second = overlay._cards()
+    assert (first.active, second.active) == (True, False)
+    assert second.btn_copy_trans.testAttribute(Qt.WA_TransparentForMouseEvents)       # a blank button cannot be hit by a tap
+    height, width = second.height(), second.btn_copy_trans.width()
+    QApplication.sendEvent(second.btn_copy_trans, QFocusEvent(QEvent.FocusIn, Qt.TabFocusReason))
+    assert (first.active, second.active) == (False, True)
+    assert not second.btn_copy_trans.testAttribute(Qt.WA_TransparentForMouseEvents)
+    QApplication.processEvents()
+    assert (second.height(), second.btn_copy_trans.width()) == (height, width)        # nothing moves under the mouse
+
+
+def test_the_saved_mark_stays_visible_on_an_inactive_row(qtbot, services):
+    overlay = make(qtbot, services, texts=["Settings", "hello world"])
+    first, second = overlay._cards()
+    first.save_btn.click()
+    second.set_active(True)
+    overlay._on_card_activated(second)
+    assert not first.active and first.save_btn.property("idle") is False
+
+
+def test_nothing_was_lost_with_the_old_toolbar(qtbot, services):
+    """Export, history, glossary, domain and the other ways to re-scan are in the header menu."""
+    overlay = make(qtbot, services, texts=["Settings"])
+    submenus = [a.menu() for a in overlay.menu.actions() if a.menu()]
+    assert submenus == [overlay.rescan_menu, overlay.export_menu, overlay.domain_menu]
+    assert [a.text() for a in overlay.rescan_menu.actions()] == [
+        "Re-scan same snapshot (re-run OCR)", "Re-scan live screen", "Select a new area..."]
+    assert {"History", "Glossary", "Compact view", "Open Settings"} <= {a.text() for a in overlay.menu.actions()}
+    ide = next(a for a in overlay.domain_menu.actions() if a.data() == "ide")
+    ide.trigger()
+    assert overlay.domain_override == "ide" and ide.isChecked()
+    overlay.act_history.trigger()
+    assert overlay.history_mode and not overlay.history_btn.isHidden()
+    overlay.history_btn.click()
+    assert not overlay.history_mode
+
+
+def test_language_names_follow_the_ui_language_and_english_still_works(qtbot, services, config):
+    from core import i18n
+    i18n.set_language("vi")
+    try:
+        overlay = make(qtbot, services, texts=["Settings"])
+        assert overlay.lang_combo.currentText() == "Tiếng Việt"
+        overlay._commit_language("Tiếng Nhật")
+        assert (overlay.target_lang, config.get("last_target_lang")) == ("Japanese", "Japanese")   # stored in English
+        overlay._commit_language("kor")
+        assert (overlay.target_lang, overlay.lang_combo.currentText()) == ("Korean", "Tiếng Hàn")
+    finally:
+        i18n.set_language("en")
 
 
 def test_save_twice_does_not_duplicate_and_reports_already_saved(qtbot, services, glossary):
@@ -129,7 +165,7 @@ def test_save_is_disabled_while_loading_in_history_and_without_results(qtbot, se
     services.translator.backend = lambda t, s, g: (_ for _ in ()).throw(ConnectionError("down"))
     overlay = make(qtbot, services, texts=["hello world"])
     assert not overlay.save_all_btn.isEnabled()                          # only an error card
-    assert not overlay.export_btn.isEnabled()
+    assert not overlay.export_menu.isEnabled()
     history = make(qtbot, services, start_in_history=True)
     assert not history.save_all_btn.isEnabled()
 
@@ -140,9 +176,9 @@ def test_every_successful_card_has_a_save_button_and_errors_do_not(qtbot, servic
     cards = overlay._cards()
     assert [c.result.source for c in cards] == [Source.GLOSSARY, Source.GLOSSARY, Source.GOOGLE]
     assert all(c.save_btn is not None for c in cards)
-    assert cards[0].save_btn.text() == "\u2713 Saved"                    # already in the Glossary at render time
+    assert cards[0].save_btn.accessibleName() == "Saved"                    # already in the Glossary at render time
     cards[1].save_btn.click()                                            # a Local DB card
-    assert cards[1].save_btn.text() == "\u2713 Saved"
+    assert cards[1].save_btn.accessibleName() == "Saved"
     assert glossary.contains("en", "Settings", "vi", "global")
 
 
@@ -179,10 +215,10 @@ def test_export_menu_has_the_four_choices(qtbot, services):
         "Anki / Quizlet CSV", "Markdown vocabulary sheet", "JSON (full fields)", "Copy all as table (tab-separated)"]
 
 
-def test_glossary_button_emits_a_signal_without_a_bool(qtbot, services):
+def test_glossary_entry_emits_a_signal_without_a_bool(qtbot, services):
     overlay = make(qtbot, services, texts=["Settings"])
     with qtbot.waitSignal(overlay.glossary_requested, timeout=1000):
-        overlay.glossary_btn.click()
+        overlay.act_glossary.trigger()
 
 
 def test_construction_does_not_emit_pin_telemetry(qtbot, services, recording_telemetry, fake_zorder):

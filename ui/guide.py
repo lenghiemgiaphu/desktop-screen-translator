@@ -12,7 +12,7 @@ from typing import List, Optional, Tuple
 
 from PyQt5.QtCore import QObject, QRect, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QFont, QGuiApplication, QPainter, QPen
-from PyQt5.QtWidgets import (QApplication, QComboBox, QDialog, QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton,
+from PyQt5.QtWidgets import (QApplication, QComboBox, QDialog, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton,
                              QVBoxLayout, QWidget)
 
 from core import guide as rules
@@ -20,6 +20,7 @@ from core.i18n import tr
 from core.languages import LANG_MAP, OCR_PACKS
 from core.lens_layout import map_box_to_screen
 from ui import zorder
+from ui.controls import RoundCard, icon_button
 from ui.jobs import FuncJob, JobSignals
 from ui.styles import all_qss, components_qss, dialog_qss, palette
 from ui.watch import windows_in
@@ -28,6 +29,7 @@ log = logging.getLogger(__name__)
 HIDE_DELAY_MS = 150             # let our own windows disappear from the screen before it is grabbed
 CARD_WIDTH = 340
 FRAME_MARGIN = 5
+MAX_DOTS = 12                   # one dot per step; for a longer tutorial the words "Step 3 of 20" are enough
 OVERLAY_FLAGS = Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.WindowDoesNotAcceptFocus
 
 
@@ -112,7 +114,7 @@ class GuideFrames(QWidget):
         painter.end()
 
 
-class GuideCard(QFrame):
+class GuideCard(RoundCard):
     """The current step and the buttons. It never takes the keyboard focus away from the program."""
 
     def __init__(self, theme: str):
@@ -127,18 +129,49 @@ class GuideCard(QFrame):
             label.setObjectName(name)
             label.setTextFormat(Qt.PlainText)                # pasted text and screen text must never be read as HTML
             label.setWordWrap(True)
-        self.back, self.again, self.next, self.stop = (QPushButton(tr(f"guide.{k}")) for k in ("back", "again", "next", "stop"))
+        self.back, self.again, self.next = (QPushButton(tr(f"guide.{k}")) for k in ("back", "again", "next"))
+        self.stop = icon_button("close", theme, tr("guide.stop"), "CardBtn", height=24)
+        self._dots: List[QLabel] = []
+        self._dot_row = QHBoxLayout()
+        self._dot_row.setSpacing(4)
+        head = QHBoxLayout()
+        head.setSpacing(8)
+        head.addLayout(self._dot_row)
+        head.addWidget(self.count, stretch=1)
+        head.addWidget(self.stop)
         buttons = QHBoxLayout()
+        buttons.setSpacing(6)
+        for button, name in ((self.back, "CardBtn"), (self.again, "CardBtn"), (self.next, "GuideNext")):
+            button.setObjectName(name)
+            button.setFixedHeight(28)
+            button.setCursor(Qt.PointingHandCursor)
         for button in (self.back, self.again, self.next, self.stop):
-            button.setObjectName("GuideButton")
             button.setFocusPolicy(Qt.NoFocus)
-            buttons.addWidget(button)
+        buttons.addWidget(self.back)
+        buttons.addWidget(self.again)
+        buttons.addStretch(1)
+        buttons.addWidget(self.next)                         # the usual next move stays at the same place in every step
         box = QVBoxLayout(self)
-        box.setContentsMargins(10, 8, 10, 8)
+        box.setContentsMargins(14, 8, 10, 10)
         box.setSpacing(6)
-        for widget in (self.count, self.text, self.state):
-            box.addWidget(widget)
+        box.addLayout(head)
+        box.addWidget(self.text)
+        box.addWidget(self.state)
         box.addLayout(buttons)
+
+    def set_step(self, index: int, total: int) -> None:
+        """Step ``index`` (from 0) of ``total``: the words, and a row of dots filled up to this step."""
+        self.count.setText(tr("guide.step", n=index + 1, total=total))
+        while len(self._dots) < total <= MAX_DOTS:
+            dot = QLabel()
+            dot.setObjectName("StepDot")
+            dot.setFixedSize(7, 7)
+            self._dots.append(dot)
+            self._dot_row.addWidget(dot)
+        for number, dot in enumerate(self._dots):
+            dot.setProperty("done", number <= index)
+            dot.style().unpolish(dot)
+            dot.style().polish(dot)
 
     def place(self, screen: QRect, boxes: List[QRect]) -> None:
         """Fit the height to the text and move to a corner where the card hides none of the ``boxes``."""
@@ -221,7 +254,7 @@ class GuideController(QObject):
             return
         self.index = index
         step = self.steps[index]
-        self.card.count.setText(tr("guide.step", n=index + 1, total=len(self.steps)))
+        self.card.set_step(index, len(self.steps))
         self.card.text.setText(step.text)
         self.card.back.setEnabled(index > 0)
         self.card.next.setEnabled(index + 1 < len(self.steps))

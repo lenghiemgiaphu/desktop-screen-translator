@@ -5,7 +5,6 @@ from types import SimpleNamespace
 import pytest
 from PIL import Image, ImageDraw
 from PyQt5.QtCore import QRect, Qt
-from PyQt5.QtWidgets import QPushButton
 
 from core import watch as rules
 from core.context_detector import AppContext
@@ -212,7 +211,7 @@ def test_the_card_stays_beside_the_area_takes_no_focus_and_shows_plain_text(desk
     assert not card.geometry().intersects(AREA)
     assert card.windowFlags() & Qt.WindowDoesNotAcceptFocus
     assert card.text.textFormat() == Qt.PlainText and "<b>" in shown(desk)
-    qtbot.mouseClick(card.findChild(QPushButton), Qt.LeftButton)
+    qtbot.mouseClick(card.stop_btn, Qt.LeftButton)
     assert not desk.controller.active
 
 
@@ -294,3 +293,35 @@ def test_a_new_target_language_translates_the_same_text_again(desk, config, serv
     config.update(last_target_lang="Japanese")
     desk.tick(10)
     assert asked[1:] == ["Japanese"] and shown(desk) == "Japanese"
+
+
+def test_the_corner_marks_are_outside_the_watched_area(desk):
+    desk.controller.start(AREA)
+    corners = desk.controller.corners
+    region = corners.mask().translated(corners.geometry().topLeft())
+    assert not region.intersects(AREA) and corners.geometry().contains(AREA)     # never in the picture that is read
+    assert corners.windowFlags() & Qt.WindowTransparentForInput
+    desk.controller.stop()
+    assert desk.controller.corners is None
+
+
+def test_change_area_asks_for_a_new_one_and_keeps_watching_until_then(desk, monkeypatch):
+    desk.controller.start(AREA)
+    asked = []
+    monkeypatch.setattr(desk.controller.extras.ctl, "choose_area", asked.append, raising=False)
+    desk.controller.card.area_btn.click()
+    assert asked == [desk.controller] and desk.controller.active
+
+
+def test_a_paused_watch_is_shown_in_words_and_colour_and_nothing_is_clipped(qtbot):
+    for width in (260, 500):
+        card = ui_watch.WatchCard("academic_light")
+        qtbot.addWidget(card)
+        card.place("below", QRect(0, 0, width, 300))
+        card.set_text("Hello")
+        card.set_state(tr("watch.paused_window"))
+        assert card.dot.property("kind") == "waiting"
+        card.show()
+        qtbot.waitExposed(card)
+        assert card.state.height() >= card.state.heightForWidth(card.state.width())
+        assert card.grab().toImage().pixelColor(width // 2, 4).alpha() == 255        # round corners, but a solid inside

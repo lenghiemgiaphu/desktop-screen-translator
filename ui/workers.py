@@ -8,6 +8,7 @@ from typing import List, Optional
 from PyQt5.QtCore import QObject, QRunnable, pyqtSignal
 
 from core.context_detector import AppContext
+from core.i18n import tr
 from core.pipeline_events import translation_event
 from ui.services import AppServices
 
@@ -53,7 +54,7 @@ class PipelineJob(QRunnable):
             texts = self.texts
             ocr = None
             if self.image is not None:
-                self.signals.stage.emit(self.job_id, "Recognizing text\u2026")
+                self.signals.stage.emit(self.job_id, tr("popup.recognizing"))
                 t0 = time.monotonic()
                 ocr = self.services.ocr.recognize(self.image)
                 ocr_ms = int((time.monotonic() - t0) * 1000)
@@ -64,7 +65,7 @@ class PipelineJob(QRunnable):
                     texts = [fixed for fixed, _original in corrections.apply_ocr_fixes(list(texts))]
             results = []
             if texts:
-                self.signals.stage.emit(self.job_id, "Translating\u2026")
+                self.signals.stage.emit(self.job_id, tr("popup.translating"))
                 t1 = time.monotonic()
                 results = self.services.translator.translate_texts(texts, self.target_lang, self.context,
                                                                 use_failure_cache=self.use_failure_cache,

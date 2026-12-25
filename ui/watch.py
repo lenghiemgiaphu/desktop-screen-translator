@@ -13,8 +13,8 @@ import time
 from typing import Callable, List, Optional, Sequence, Tuple
 
 from PyQt5.QtCore import QObject, QRect, Qt, QTimer, pyqtSignal
-from PyQt5.QtGui import QGuiApplication
-from PyQt5.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
+from PyQt5.QtGui import QColor, QGuiApplication, QPainter, QPen, QRegion
+from PyQt5.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from core import context_detector
 from core import watch as rules
@@ -23,8 +23,9 @@ from core.hover import CHEAP_ENGINES, MinuteCap, restrict
 from core.i18n import tr
 from core.translator import BLOCKED_PROFILE
 from ui import zorder
+from ui.controls import RoundCard, icon_button
 from ui.jobs import FuncJob, JobSignals
-from ui.styles import components_qss, dialog_qss
+from ui.styles import components_qss, dialog_qss, palette
 
 log = logging.getLogger(__name__)
 START_DELAY_MS = 300            # let the selection overlay disappear from the screen first
@@ -33,6 +34,8 @@ MAX_GRAB_FAILURES = 5            # grabs in a row while no screen shows the area
 NO_SCREEN_POLL_S = 1.0          # the screen exists but cannot be captured: a permission prompt, a change of resolution
 MAX_NO_SCREEN = 120
 ERROR_POLL_S = 5.0
+NARROW_CARD = 380               # below this width "Change area" is an icon only
+CORNER_PX, CORNER_WIDTH, CORNER_GAP = 16, 3, 3
 
 
 def _tuple(rect: QRect) -> rules.Rect:
@@ -54,10 +57,41 @@ def windows_in(area: QRect, detect: Callable[[int], AppContext]) -> List[AppCont
     return [detect(h) if h else AppContext() for h in handles]
 
 
-class WatchCard(QFrame):
+class WatchCorners(QWidget):
+    """Four corner marks around the watched area. They are drawn outside it, and the window has no pixels anywhere else, so
+    it is neither in the picture that is read nor under the points where :func:`windows_in` looks for other windows."""
+
+    def __init__(self, theme: str, area: QRect):
+        super().__init__()
+        self._colour = QColor(palette(theme).teal)
+        self.setWindowFlags(Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.WindowDoesNotAcceptFocus
+                            | Qt.WindowTransparentForInput)
+        self.setAttribute(Qt.WA_TranslucentBackground, True)
+        self.setAttribute(Qt.WA_ShowWithoutActivating, True)
+        self.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        margin = CORNER_GAP + CORNER_WIDTH
+        outer = area.adjusted(-margin, -margin, margin, margin)
+        self.setGeometry(outer)
+        inside = QRect(margin, margin, area.width(), area.height())
+        self.setMask(QRegion(self.rect()).subtracted(QRegion(inside)))
+
+    def paintEvent(self, _event) -> None:
+        painter = QPainter(self)
+        painter.setPen(QPen(self._colour, CORNER_WIDTH))
+        half = CORNER_WIDTH // 2
+        frame = self.rect().adjusted(half, half, -half, -half)
+        arm = min(CORNER_PX, frame.width() // 2, frame.height() // 2)
+        for corner, dx, dy in ((frame.topLeft(), 1, 1), (frame.topRight(), -1, 1), (frame.bottomLeft(), 1, -1), (frame.bottomRight(), -1, -1)):
+            painter.drawLine(corner.x(), corner.y(), corner.x() + dx * arm, corner.y())
+            painter.drawLine(corner.x(), corner.y(), corner.x(), corner.y() + dy * arm)
+        painter.end()
+
+
+class WatchCard(RoundCard):
     """The translation next to the watched area. It never takes the keyboard focus away from the watched application."""
 
     stop_clicked = pyqtSignal()
+    area_clicked = pyqtSignal()
 
     def __init__(self, theme: str):
         super().__init__()
@@ -66,34 +100,48 @@ class WatchCard(QFrame):
         self.setAttribute(Qt.WA_ShowWithoutActivating, True)
         self.setStyleSheet(dialog_qss(theme) + components_qss(theme))
         self.setAccessibleName(tr("tray.watch"))
+        self.dot = QLabel()
+        self.dot.setObjectName("StateDot")
+        self.dot.setFixedSize(8, 8)
         self.state = QLabel(tr("watch.on"))
         self.state.setObjectName("WatchState")
-        self.stop_btn = QPushButton(tr("watch.stop"))
-        self.stop_btn.setObjectName("WatchStop")
-        self.stop_btn.setFocusPolicy(Qt.NoFocus)
+        self.state.setWordWrap(True)
+        self.area_btn = icon_button("area", theme, tr("watch.change_area"), "CardBtn", tr("watch.change_area"), 26)
+        self.area_btn.clicked.connect(lambda _checked=False: self.area_clicked.emit())
+        self.stop_btn = icon_button("stop", theme, tr("watch.stop"), "CardBtn", tr("watch.stop"), 26)
         self.stop_btn.clicked.connect(lambda _checked=False: self.stop_clicked.emit())
+        for btn in (self.area_btn, self.stop_btn):
+            btn.setFocusPolicy(Qt.NoFocus)
         self.text = QLabel("")
         self.text.setObjectName("WatchText")
         self.text.setTextFormat(Qt.PlainText)               # text from the screen must never be read as HTML
         self.text.setWordWrap(True)
         self.text.setAlignment(Qt.AlignLeft | Qt.AlignTop)
-        head = QHBoxLayout()
-        head.addWidget(self.state, stretch=1)
-        head.addWidget(self.stop_btn)
+        self._foot = foot = QHBoxLayout()
+        foot.setSpacing(6)
+        foot.addWidget(self.dot)
+        foot.addWidget(self.state, stretch=1)
+        foot.addWidget(self.area_btn)
+        foot.addWidget(self.stop_btn)
         box = QVBoxLayout(self)
-        box.setContentsMargins(10, 6, 10, 8)
-        box.setSpacing(4)
-        box.addLayout(head)
-        box.addWidget(self.text, stretch=1)
+        box.setContentsMargins(14, 10, 8, 7)
+        box.setSpacing(6)
+        box.addWidget(self.text, stretch=1)             # what the user came for is on top, the state is a footnote
+        box.addLayout(foot)
         self._side, self._room = "below", QRect()
 
     def place(self, side: str, room: QRect) -> None:
         self._side, self._room = side, room
+        self.area_btn.setText("" if room.width() < NARROW_CARD else tr("watch.change_area"))
         self._fit()
 
     def set_state(self, text: str) -> None:
         if self.state.text() != text:
             self.state.setText(text)
+            self.dot.setProperty("kind", "on" if text == tr("watch.on") else "waiting")
+            self.dot.style().unpolish(self.dot)
+            self.dot.style().polish(self.dot)
+            self._fit()                                 # a longer message may need a second line
 
     def set_text(self, text: str) -> None:
         if self.text.text() != text:
@@ -106,6 +154,10 @@ class WatchCard(QFrame):
         if room.isEmpty():
             return
         self.setFixedWidth(room.width())
+        for widget in (self.text, self.state, self.area_btn, self.stop_btn):
+            widget.ensurePolished()                     # sizes before the first show() need the fonts of the style sheet
+        for layout in (self._foot, self.layout()):
+            layout.invalidate()                         # Qt does not do this for children that were never shown
         height = room.height()
         for size in TEXT_SIZES_PT:
             self.text.setStyleSheet(f"font-size: {size}pt;")          # a style sheet overrides setFont()
@@ -125,6 +177,7 @@ class WatchController(QObject):
         self.extras = extras
         self.active = False
         self.card: Optional[WatchCard] = None
+        self.corners: Optional[WatchCorners] = None
         self.area = QRect()
         self.session = rules.WatchSession()
         self._owner = ""                                     # process of the application being watched
@@ -151,8 +204,13 @@ class WatchController(QObject):
         self.area, self.session = QRect(area), rules.WatchSession()
         self._owner, self._context, self._failures, self._problem = "", AppContext(), 0, ""
         self._setup = None
-        self.card = WatchCard(self.extras.config.get("theme"))
+        theme = self.extras.config.get("theme")
+        self.corners = WatchCorners(theme, self.area)
+        self.corners.show()
+        zorder.set_topmost(self.corners, True)
+        self.card = WatchCard(theme)
         self.card.stop_clicked.connect(self.stop)
+        self.card.area_clicked.connect(lambda: self.extras.ctl.choose_area(self))    # Esc there: this watch goes on
         self.card.place(place[0], QRect(*place[1]))
         self.card.show()
         zorder.set_topmost(self.card, True)
@@ -165,10 +223,11 @@ class WatchController(QObject):
         self._run += 1
         self._timer.stop()
         self.active = False
-        if self.card is not None:
-            self.card.hide()
-            self.card.deleteLater()
-            self.card = None
+        for window in (self.card, self.corners):
+            if window is not None:
+                window.hide()
+                window.deleteLater()
+        self.card = self.corners = None
 
     # ------------------------------------------------------------------------------------ what is on the screen
     def _windows(self) -> Tuple[List[AppContext], AppContext]:

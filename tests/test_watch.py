@@ -163,19 +163,22 @@ class PollTests(unittest.TestCase):
         self.assertEqual(watch.next_poll(3.0), watch.MAX_POLL_S)
 
 
+MODES = SimpleNamespace(AREA="area", WATCH="watch", GUIDE="guide", LENS="lens", SELECTION="selection")   # ui/capture_bar.py needs Qt
+
+
 class WiringTests(unittest.TestCase):
     """The real methods of ``AppController``, run against a stub."""
 
     def setUp(self):
         self.log = []
         self.watch = SimpleNamespace(active=False, stop=lambda: self.log.append("stop"), start=lambda r: self.log.append(("watch", r)))
-        self.ctl = SimpleNamespace(overlay=None, _area_for=None, _in_place_target=None, services=None,
+        self.ctl = SimpleNamespace(overlay=None, _area_for=None, _lens_next=False, _in_place_target=None, services=None,
                                    extras=SimpleNamespace(watch=self.watch, apply_profile=lambda _c: {}, detect_context=lambda: "ctx"),
-                                   snipper=SimpleNamespace(start=lambda _c: self.log.append("snip")),
+                                   snipper=SimpleNamespace(start=lambda _c, **_k: self.log.append("snip")),
                                    _pinned_overlay=lambda: None, _show_overlay=lambda o: self.log.append("popup"))
-        request = controller_method("request_snip", MultiLineOverlay=SimpleNamespace)
-        self.ctl.request_snip = lambda: request(self.ctl)
-        choose = controller_method("choose_area")
+        request = controller_method("request_snip", MultiLineOverlay=SimpleNamespace, capture_bar=MODES)
+        self.ctl.request_snip = lambda **k: request(self.ctl, **k)
+        choose = controller_method("choose_area", capture_bar=MODES)
         self.ctl.choose_area = lambda c: choose(self.ctl, c)
         self.toggle = controller_method("toggle_watch")
         self.captured = controller_method("on_captured", MultiLineOverlay=lambda *a, **k: None)
@@ -193,6 +196,18 @@ class WiringTests(unittest.TestCase):
         self.ctl.request_snip()
         self.captured(self.ctl, "image", "rect", "ctx")
         self.assertEqual(self.log, ["snip", "snip", "popup"])
+
+    def test_the_bar_decides_what_the_next_area_is_for(self):
+        set_mode = controller_method("_set_snip_mode", capture_bar=MODES)
+        self.ctl._show_lens_when_ready = lambda _o: self.log.append("lens")
+        for modes, expected in ((["watch"], [("watch", "rect")]), (["watch", "area"], ["popup"]), (["lens"], ["popup", "lens"]),
+                                (["lens", "area"], ["popup"])):
+            self.ctl.request_snip()
+            self.log.clear()
+            for mode in modes:
+                set_mode(self.ctl, mode)
+            self.captured(self.ctl, "image", "rect", "ctx")
+            self.assertEqual(self.log, expected, modes)
 
     def test_hotkey_setting(self):
         self.assertEqual(config.sanitize({})["watch_hotkey"], "ctrl+shift+f11")

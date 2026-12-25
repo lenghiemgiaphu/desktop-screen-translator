@@ -45,5 +45,20 @@ def icon(name: str, theme: str, size: int = 16, on_name: str = "") -> QIcon:
     return result
 
 
+def tinted(name: str, color: str, size: int = 16) -> QIcon:
+    """Icon in one fixed colour, for a button whose text colour is not the usual one (also while it is disabled)."""
+    result = QIcon()
+    for mode in (QIcon.Normal, QIcon.Active, QIcon.Disabled):
+        result.addPixmap(_pixmap(name, color, size, _dpr()), mode)
+    return result
+
+
+def blank_icon(size: int = 16) -> QIcon:
+    """An invisible icon that takes the same room as a real one."""
+    pm = QPixmap(size, size)
+    pm.fill(Qt.transparent)
+    return QIcon(pm)
+
+
 def clear_cache() -> None:
     _pixmap.cache_clear()

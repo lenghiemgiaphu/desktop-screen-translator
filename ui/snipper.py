@@ -6,8 +6,12 @@ from typing import List, Optional, Tuple
 
 from PIL import Image
 from PyQt5.QtCore import QPoint, QRect, Qt, pyqtSignal
-from PyQt5.QtGui import QColor, QFont, QGuiApplication, QImage, QPainter, QPen, QPixmap
+from PyQt5.QtGui import QColor, QCursor, QFont, QGuiApplication, QImage, QPainter, QPen, QPixmap
 from PyQt5.QtWidgets import QWidget
+
+from config import DEFAULT_TARGET_LANG, DEFAULT_THEME
+from core.i18n import tr
+from ui.capture_bar import AREA, DRAG_MODES, CaptureBar, CaptureHint
 
 log = logging.getLogger(__name__)
 MIN_SELECTION = 10
@@ -64,9 +68,16 @@ class SnippingWidget(QWidget):
     """
 
     captured = pyqtSignal(object, object, object)   # PIL image, QRect (global), AppContext
+    mode_changed = pyqtSignal(str)                  # another drag mode was chosen: what the next area is for
+    mode_started = pyqtSignal(str)                  # a mode without an area was chosen; the selector is already closed
+    language_picked = pyqtSignal(str)
+    command_picked = pyqtSignal(str)                # an entry of the bar's menu; the selector is already closed
 
-    def __init__(self):
+    def __init__(self, config=None):
         super().__init__()
+        self._config = config                       # theme and target language of the bar
+        self.bar: Optional[CaptureBar] = None
+        self.hint: Optional[CaptureHint] = None
         self.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint)
         self.setCursor(Qt.CrossCursor)
         self._shots: List[Tuple[object, QPixmap]] = []
@@ -76,8 +87,10 @@ class SnippingWidget(QWidget):
         self._context = None
 
     # ------------------------------------------------------------------ flow
-    def start(self, context) -> None:
+    def start(self, context, mode: str = AREA, with_bar: bool = True) -> None:
+        """``with_bar=False``: the area is already meant for something ("Select a new area", the on-screen guide)."""
         if self.isVisible():
+            self.pick_mode(mode)                    # the hotkey again: the bar and its listeners stay in step
             return
         screens = QGuiApplication.screens()
         if not screens:
@@ -87,10 +100,71 @@ class SnippingWidget(QWidget):
         self._virtual = screens[0].virtualGeometry()
         self.setGeometry(self._virtual)
         self._begin = self._end = None
+        self._build_bar(mode, with_bar)
         self.show()
         self.raise_()
         self.activateWindow()
         self.setFocus()
+
+    def _build_bar(self, mode: str, with_bar: bool) -> None:
+        """A new bar for every capture, so it always has the current theme and language."""
+        self._drop_bar()
+        get = self._config.get if self._config is not None else {}.get
+        theme = get("theme") or DEFAULT_THEME
+        self.hint = CaptureHint(theme, self)
+        if with_bar:
+            self.bar = CaptureBar(theme, get("last_target_lang") or DEFAULT_TARGET_LANG, mode, self)
+            self.bar.mode_picked.connect(lambda m: self.pick_mode(m, start=True))
+            self.bar.language_picked.connect(self.language_picked)
+            self.bar.command_picked.connect(self._run_command)
+            self.bar.cancelled.connect(self._cancel)
+            self.bar.place(self._active_screen())
+            self.bar.show()
+        self._say_hint()
+        self.hint.show()
+
+    def _drop_bar(self) -> None:
+        for widget in (self.bar, self.hint):
+            if widget is not None:
+                widget.hide()
+                widget.deleteLater()
+        self.bar = self.hint = None
+
+    def _active_screen(self) -> QRect:
+        """The monitor with the mouse pointer, in this window's coordinates."""
+        screen = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
+        return screen.geometry().translated(-self._virtual.topLeft())
+
+    def _say_hint(self) -> None:
+        if self.bar is None:
+            text = f"{tr('bar.area_hint')}     {tr('bar.keys_short')}"
+        else:
+            text = f"{tr(f'bar.{self.bar.mode}_hint')}     {tr('bar.keys')}"
+        self.hint.say(text, self._active_screen())
+
+    def pick_mode(self, mode: str, start: bool = False) -> None:
+        """Choose a mode. ``start``: a click or Enter, which also starts a mode that needs no area."""
+        if self.bar is None:
+            return
+        self.bar.set_mode(mode)
+        if mode in DRAG_MODES:
+            self.mode_changed.emit(mode)
+        elif start:
+            self._cancel()
+            self.mode_started.emit(mode)
+            return
+        else:
+            self.mode_changed.emit(AREA)            # a drag never does nothing: here it translates the area
+        self._say_hint()
+
+    def _run_command(self, command: str) -> None:
+        self._cancel()
+        self.command_picked.emit(command)
+
+    def _show_bar(self, visible: bool) -> None:
+        for widget in (self.bar, self.hint):
+            if widget is not None:
+                widget.setVisible(visible)
 
     def _release_shots(self) -> None:
         """Drop the full-screen pixmaps: they hold everything that was on every monitor."""
@@ -159,6 +233,7 @@ class SnippingWidget(QWidget):
         elif event.button() == Qt.LeftButton:
             self._begin = event.pos()
             self._end = self._begin
+            self._show_bar(False)
             self.update()
 
     def mouseMoveEvent(self, event):
@@ -183,6 +258,17 @@ class SnippingWidget(QWidget):
             return
         self.captured.emit(image, global_rect, self._context)
 
+    def focusNextPrevChild(self, _next: bool) -> bool:
+        return False                                # Tab belongs to keyPressEvent: it changes the mode
+
     def keyPressEvent(self, event):
-        if event.key() == Qt.Key_Escape:
+        key = event.key()
+        if self.bar is not None and self._begin is None:
+            if key in (Qt.Key_Tab, Qt.Key_Right, Qt.Key_Backtab, Qt.Key_Left):
+                self.pick_mode(self.bar.neighbour(1 if key in (Qt.Key_Tab, Qt.Key_Right) else -1))
+                return
+            if key in (Qt.Key_Return, Qt.Key_Enter):
+                self.pick_mode(self.bar.mode, start=True)
+                return
+        if key == Qt.Key_Escape:
             self._cancel()

@@ -37,6 +37,12 @@ ICONS: Dict[str, str] = {
     "plus": '<path d="M12 5v14M5 12h14"/>',
     "globe": '<circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c3 3 3 13 0 16M12 4c-3 3-3 13 0 16"/>',
     "alert": '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17.5v.1"/>',
+    "area": '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/>',
+    "watch": '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',
+    "guide": '<path d="M9 9l11 4-5 2-2 5z"/><path d="M4 12V5a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/>',
+    "text": '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>',
+    "stop": '<rect x="6" y="6" width="12" height="12" rx="2" fill="{c}"/>',
+    "back": '<path d="M15 6l-6 6 6 6"/>',
     "wifi_off": '<path d="M3 9a14 14 0 0 1 18 0"/><path d="M6 12.5a9.5 9.5 0 0 1 12 0"/><path d="M9.5 16a5 5 0 0 1 5 0"/><path d="M4 4l16 16"/>',
 }
 

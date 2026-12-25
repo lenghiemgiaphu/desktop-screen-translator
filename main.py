@@ -87,7 +87,7 @@ def build_app():
     from core import exporter
     from core.i18n import tr
     from core.rescan import MODE_LIVE, MODE_NEW_AREA, MODE_SMART
-    from ui import zorder
+    from ui import capture_bar, zorder
     from ui.glossary_dialog import GlossaryManagerWindow
     from ui.overlay import MultiLineOverlay
     from ui.services import AppServices
@@ -110,6 +110,8 @@ def build_app():
         p.drawText(pm.rect(), Qt.AlignCenter, "T")
         p.end()
         return QIcon(pm)
+
+    FOCUS_RETURN_MS = 200
 
     class AppController(QObject):
         # Emitted from the keyboard-hook thread; Qt delivers them queued on the GUI thread, so
@@ -162,14 +164,19 @@ def build_app():
             self.telemetry.start()
             self._emit_session_start(last_clean)
 
-            self.snipper = SnippingWidget()
+            self.snipper = SnippingWidget(self.config)
             self.snipper.captured.connect(self.on_captured)
+            self.snipper.mode_changed.connect(self._set_snip_mode)
+            self.snipper.mode_started.connect(self._start_snip_mode)
+            self.snipper.language_picked.connect(lambda name: self.config.update(last_target_lang=name))
+            self.snipper.command_picked.connect(self._run_bar_command)
             self.overlay = None
             self.hotkey_handles = {}
             self.hotkey_failed = set()
             self.last_capture_rect = None
             self.last_capture_context = None
             self._area_for = None                 # controller (watch mode, guide) that gets the next chosen area
+            self._lens_next = False               # the next capture ends with the Lens over the original text
             self._in_place_target = None          # overlay that "Select a new area..." must update in place
             self._error_notified = False
             self.glossary_window = None           # one Glossary Manager, one Database Manager (single instance)
@@ -198,16 +205,7 @@ def build_app():
                 action = QAction("", self.app)
                 action.triggered.connect(lambda _checked=False, f=slot: f())
                 self.tray_actions[key] = action
-            self._retitle_tray()
-            ta = self.tray_actions
-            for act in (self.act_capture, self.act_retranslate, self.act_clipboard, ta["selection"], ta["watch"], ta["guide"], ta["lens"],
-                        ta["history"], ta["glossary"], ta["packs"], ta["study"], ta["export"], ta["database"],
-                        ta["open_db"], ta["settings"]):
-                self.menu.addAction(act)
-            self.menu.addSeparator()
-            self.menu.addAction(ta["whatsnew"])
-            self.menu.addAction(ta["update"])
-            self.menu.addAction(ta["exit"])
+            self._fill_tray_menu()
             self.tray.setContextMenu(self.menu)
             self.tray.activated.connect(self._on_tray_activated)
             self.error_notice.connect(self._show_error_notice)
@@ -223,10 +221,31 @@ def build_app():
             self.register_hotkey()
             self.app.aboutToQuit.connect(self.shutdown)
             if not OcrEngine.is_available():
-                self.tray.showMessage(cfg_mod.APP_NAME, "Tesseract OCR was not found. Open Settings to set its path.",
+                self.tray.showMessage(cfg_mod.APP_NAME, tr("msg.no_tesseract"),
                                       QSystemTrayIcon.Warning, 8000)
             if self.telemetry.configured and not self.config.get("telemetry_prompted"):
                 QTimer.singleShot(800, self._ask_telemetry_consent)   # once the event loop runs
+
+        def _fill_tray_menu(self) -> None:
+            """What people do often is at the top level; the rest is one level down, nothing was removed."""
+            ta = self.tray_actions
+            self.more_menu, self.data_menu, self.help_menu = QMenu(self.menu), QMenu(self.menu), QMenu(self.menu)
+            for menu, entries in (
+                    (self.more_menu, (self.act_clipboard, self.act_retranslate, ta["lens"])),
+                    (self.data_menu, (ta["packs"], ta["export"], ta["database"], ta["open_db"])),
+                    (self.help_menu, (ta["whatsnew"], ta["update"]))):
+                for action in entries:
+                    menu.addAction(action)
+            for entry in (self.act_capture, ta["selection"], ta["watch"], ta["guide"], self.more_menu, None,
+                          ta["glossary"], ta["history"], ta["study"], self.data_menu, None,
+                          ta["settings"], self.help_menu, ta["exit"]):
+                if entry is None:
+                    self.menu.addSeparator()
+                elif isinstance(entry, QMenu):
+                    self.menu.addMenu(entry)
+                else:
+                    self.menu.addAction(entry)
+            self._retitle_tray()
 
         # ---------------------------------------------------------------- i18n / theme / notices
         def _retitle_tray(self) -> None:
@@ -238,6 +257,8 @@ def build_app():
                               ("settings", tr("tray.settings")), ("whatsnew", tr("tray.whatsnew")),
                               ("update", tr("tray.update")), ("exit", tr("tray.exit"))):
                 self.tray_actions[key].setText(text)
+            for menu, text in ((self.more_menu, tr("tray.more")), (self.data_menu, tr("tray.data")), (self.help_menu, tr("tray.help"))):
+                menu.setTitle(text)
 
         def notify(self, text: str) -> None:
             """Inline status in the open popup first; a tray balloon only when no popup is visible."""
@@ -270,12 +291,9 @@ def build_app():
         def _ask_telemetry_consent(self) -> None:
             """One-time, opt-in question. The answer is remembered either way."""
             box = QMessageBox(QMessageBox.Question, cfg_mod.APP_NAME,
-                              "Share anonymous usage statistics?\n\n"
-                              "Only counts, timings and feature names are sent (for example \"a "
-                              "translation took 420 ms\"). Never any text, screenshot, window title or "
-                              "file name. You can change this any time in Settings.")
-            yes = box.addButton("Share", QMessageBox.AcceptRole)
-            box.addButton("No thanks", QMessageBox.RejectRole)
+                              tr("msg.telemetry"))
+            yes = box.addButton(tr("msg.share"), QMessageBox.AcceptRole)
+            box.addButton(tr("msg.no_thanks"), QMessageBox.RejectRole)
             box.exec_()
             agreed = box.clickedButton() is yes
             self.config.update(telemetry_enabled=agreed, telemetry_prompted=True)
@@ -404,7 +422,7 @@ def build_app():
             if not ok:
                 self.tray.showMessage(
                     cfg_mod.APP_NAME,
-                    "Some hotkeys could not be registered. Use the tray menu or pick other keys in Settings.",
+                    tr("msg.hotkeys_failed"),
                     QSystemTrayIcon.Warning, 8000)
             return ok
 
@@ -420,13 +438,33 @@ def build_app():
                 self.extras.native.registry.unregister_all()
 
         # ------------------------------------------------------------ actions
-        def request_snip(self, in_place=None) -> None:
+        def request_snip(self, in_place=None, mode: str = capture_bar.AREA, with_bar: bool = True) -> None:
             # The foreground window must be sampled *before* the snipping overlay appears.
             # ``in_place`` is the overlay whose "Select a new area..." started this capture; every
             # other caller (hotkey, tray: Qt passes a bool here) leaves it unset.
             self._in_place_target = in_place if isinstance(in_place, MultiLineOverlay) else None
             self._area_for = None
-            self.snipper.start(self.extras.detect_context())
+            self._lens_next = False
+            self.snipper.start(self.extras.detect_context(), mode=mode, with_bar=with_bar and self._in_place_target is None)
+
+        def _set_snip_mode(self, mode: str) -> None:
+            """The bar of the region selector: what the next area is for."""
+            self._area_for = self.extras.watch if mode == capture_bar.WATCH else None
+            self._lens_next = mode == capture_bar.LENS
+
+        def _start_snip_mode(self, mode: str) -> None:
+            """A mode without an area; the region selector has just closed."""
+            if mode == capture_bar.GUIDE:
+                self.extras.guide.ask()
+            elif mode == capture_bar.SELECTION:
+                # Give Windows time to hand the focus back to the application that holds the selected text.
+                QTimer.singleShot(FOCUS_RETURN_MS, self.extras.translate_selection)
+
+        def _run_bar_command(self, command: str) -> None:
+            # Wait as above: a new grab must not show the closing selector, and the clipboard popup asks for the foreground window.
+            QTimer.singleShot(FOCUS_RETURN_MS, {
+                "retranslate": self.do_retranslate, "clipboard": self.do_translate_clipboard, "history": self.open_history,
+                "settings": self.open_settings}[command])
 
         def toggle_watch(self) -> None:
             """Tray item and hotkey: stop the running watch, or let the user choose the area to watch."""
@@ -437,7 +475,8 @@ def build_app():
 
         def choose_area(self, controller) -> None:
             """Let the user choose an area on the screen and start ``controller`` with it."""
-            self.request_snip()
+            watching = controller is self.extras.watch
+            self.request_snip(mode=capture_bar.WATCH if watching else capture_bar.AREA, with_bar=watching)
             self._area_for = controller          # after request_snip, which clears the choice of a cancelled selection
 
         def toggle_guide(self) -> None:
@@ -472,6 +511,7 @@ def build_app():
             self.last_capture_rect = rect
             self.last_capture_context = context
             target, self._in_place_target = self._in_place_target, None
+            lens_next, self._lens_next = self._lens_next, False
             reuse = target if target is not None and target is self.overlay and target.isVisible() else self._pinned_overlay()
             if reuse is None and self.overlay is not None:
                 self.overlay.close()
@@ -479,8 +519,17 @@ def build_app():
             profile = self.extras.apply_profile(context)
             if reuse is not None:         # "new area" or pinned: same window, position, size and language
                 reuse.update_capture(image, context, rect, profile=profile)
-                return
-            self._show_overlay(MultiLineOverlay(self.services, rect=rect, image=image, context=context, profile=profile))
+            else:
+                self._show_overlay(MultiLineOverlay(self.services, rect=rect, image=image, context=context, profile=profile))
+            if lens_next:
+                self._show_lens_when_ready(self.overlay)
+
+        def _show_lens_when_ready(self, overlay) -> None:
+            def show() -> None:
+                overlay.results_ready.disconnect(show)
+                if overlay is self.overlay:
+                    self.extras.show_lens()
+            overlay.results_ready.connect(show)
 
         def _wire_overlay(self, overlay) -> None:
             overlay.rescan_requested.connect(self.do_rescan)
@@ -499,13 +548,12 @@ def build_app():
                 overlay.request_rescan(MODE_SMART)
                 return
             if self.last_capture_rect is None:
-                self.tray.showMessage(cfg_mod.APP_NAME, "No capture to re-translate yet. "
-                                                       "Use the capture hotkey first.",
+                self.tray.showMessage(cfg_mod.APP_NAME, tr("msg.no_capture"),
                                       QSystemTrayIcon.Information, 4000)
                 return
             qimg = capture_rect(self.last_capture_rect)          # no popup open: grab live, open a new one
             if qimg is None:
-                self.tray.showMessage(cfg_mod.APP_NAME, "Could not re-capture the last area.",
+                self.tray.showMessage(cfg_mod.APP_NAME, tr("msg.recapture_failed"),
                                       QSystemTrayIcon.Warning, 4000)
                 return
             profile = self.extras.apply_profile(self.last_capture_context)      # another popup may have changed it since
@@ -552,7 +600,7 @@ def build_app():
                 if hidden:
                     overlay.bring_to_front()
             if qimg is None:
-                overlay.show_status("Could not re-capture the area", error=True)
+                overlay.show_status(tr("msg.recapture_failed"), error=True)
                 return
             image = qimage_to_pil(qimg)
             log.debug("re-scan %s: rect=%s grab=%s excluded=%s", mode, rect, image.size, excluded)
@@ -562,7 +610,7 @@ def build_app():
             """Translate the text currently on the clipboard."""
             text = QApplication.clipboard().text().strip()
             if not text:
-                self.tray.showMessage(cfg_mod.APP_NAME, "The clipboard has no text to translate.",
+                self.tray.showMessage(cfg_mod.APP_NAME, tr("msg.clipboard_empty"),
                                       QSystemTrayIcon.Information, 4000)
                 return
             self.show_text_popup(text, self.extras.detect_context(), QCursor.pos())
@@ -625,7 +673,7 @@ def build_app():
                 self.request_snip()
 
         def _show_error_notice(self) -> None:
-            self.tray.showMessage(cfg_mod.APP_NAME, "Something went wrong - details in app.log",
+            self.tray.showMessage(cfg_mod.APP_NAME, tr("msg.error"),
                                   QSystemTrayIcon.Warning, 6000)
 
         # --------------------------------------------------------------- export
@@ -648,10 +696,10 @@ def build_app():
             except Exception as exc:  # noqa: BLE001
                 log.exception("scan export failed")
                 if overlay is not None:
-                    overlay.show_status(f"Export failed: {exc}", error=True)
-                self.tray.showMessage(cfg_mod.APP_NAME, f"Export failed: {exc}", QSystemTrayIcon.Warning, 6000)
+                    overlay.show_status(tr("msg.export_failed", reason=exc), error=True)
+                self.tray.showMessage(cfg_mod.APP_NAME, tr("msg.export_failed", reason=exc), QSystemTrayIcon.Warning, 6000)
                 return
-            message = f"Exported {len(payload['rows'])} rows to {path}"
+            message = tr("gl.exported", n=len(payload["rows"]), path=path)
             if overlay is not None:
                 overlay.show_status(message, ms=6000)        # primary feedback: inline (balloons can be hidden)
             self.tray.showMessage(cfg_mod.APP_NAME, message, QSystemTrayIcon.Information, 4000)
@@ -662,19 +710,19 @@ def build_app():
             pairs = exporter.glossary_pairs(self.glossary)
             if not pairs:
                 QMessageBox.information(None, cfg_mod.APP_NAME,
-                                        "The Glossary is empty. Press Save in the popup to add entries.")
+                                        tr("msg.glossary_empty"))
                 return
             total = len(self.glossary)
-            labels = [f"All pairs ({total} entries, with Source_Lang / Target_Lang columns)"]
+            labels = [tr("msg.all_pairs", n=total)]
             labels += [f"{src} \u2192 {tgt}  ({n})" for src, tgt, n in pairs]
-            choice, ok = QInputDialog.getItem(None, "Export Glossary", "Language pair:", labels, 0, False)
+            choice, ok = QInputDialog.getItem(None, tr("msg.export_title"), tr("msg.language_pair"), labels, 0, False)
             if not ok:
                 return
             index = labels.index(choice)
             pair = None if index == 0 else (pairs[index - 1][0], pairs[index - 1][1])
             default = "glossary_all_pairs.csv" if pair is None else f"glossary_{pair[0]}_{pair[1]}.csv"
             flt = "CSV (*.csv)" if pair is None else "Anki CSV (*.csv);;Markdown (*.md)"
-            path, _ = QFileDialog.getSaveFileName(None, "Export Glossary", default, flt)
+            path, _ = QFileDialog.getSaveFileName(None, tr("msg.export_title"), default, flt)
             if not path:
                 return
             try:
@@ -684,12 +732,12 @@ def build_app():
                 else:
                     exporter.export_glossary_csv(self.glossary, path, pair)
                     fmt = "csv"
-                self.tray.showMessage(cfg_mod.APP_NAME, f"Glossary exported to {path}",
+                self.tray.showMessage(cfg_mod.APP_NAME, tr("msg.glossary_exported", path=path),
                                       QSystemTrayIcon.Information, 4000)
                 self.telemetry.emit("feature_events", {"feature": "glossary_export", "detail": fmt})
             except Exception as exc:  # noqa: BLE001
                 log.exception("glossary export failed")
-                self.tray.showMessage(cfg_mod.APP_NAME, f"Export failed: {exc}", QSystemTrayIcon.Warning, 6000)
+                self.tray.showMessage(cfg_mod.APP_NAME, tr("msg.export_failed", reason=exc), QSystemTrayIcon.Warning, 6000)
 
         def open_history(self) -> None:
             pinned = self._pinned_overlay()

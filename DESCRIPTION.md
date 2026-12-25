@@ -98,17 +98,18 @@ It started as a single-file prototype (`snipping_tool.py`). This version is a mo
 | **Layout grouping** | Wrapped lines become one paragraph; menu items, code lines and `item ... Ctrl+T` rows stay separate. |
 | **Non-blocking pipeline** | OCR and translation run in worker threads; the window shows a loading state immediately. |
 | **Hybrid translation** | Glossary -> LRU cache -> one batched Google request (per-line fallback, circuit breaker, timeout). |
-| **Source badges** | `Local DB • 96% • IDE`, `Google`, `Cached`, `Offline / Error` plus `Context: Chrome (Browser)`. |
+| **Source badges** | `Local DB • 96% • IDE`, `Google`, `Cached`, `Offline / Error` as a caption in each row; the application, e.g. `Chrome (Browser)`, once in the footer. |
 | **`+ Save` (with quick note & tags)** | One click stores a result in your Glossary (`glossary.json`, tagged with the current app domain). The text is stored clean (no `…`, no `(Ctrl+X)`); saving twice stores nothing twice and the card says *Already saved*. In v4.0.2, `save_results()` accepts optional `note` and `tags`, `saved_note()` reads an existing note, and cards support a quick note/tags editor (`Esc` closes the editor without closing the popup). The bundled `database.json` is never written by Save. |
 | **Multi-monitor + High-DPI** | Captures every monitor; the crop is taken from the physical-resolution grab of the monitor holding the selection. |
 | **Persistent settings** | `config.json` (auto-created) and a Settings dialog: hotkeys, Tesseract path, OCR packs, grouping, dark-mode inversion, TTS backend/rate, local history on/off, telemetry opt-in. |
 | **Academic Light / Studio Dark themes** | Token-driven theme engine (`ui/styles.py`). The default *Academic Light* palette is paper-inspired and every text/background pair is checked against WCAG AA (>= 4.5:1) by the unit tests. Switch in Settings -> Appearance. |
-| **Three-band result cards** | Metadata pills (source, context, `+ Save`) / source row / divider + translation, with a dedicated reading sub-line under whichever text is CJK (Chinese, Japanese, or Korean). |
+| **Capture bar** (unreleased, not yet tried on a real desktop) | After `F8`: five modes (area, Watch, Guide, Lens, selected text), the target language and a menu, over the frozen screenshot. Dragging at once translates as before; `Tab` changes the mode. |
+| **Result rows** | Translation on top, original under it, caption with the source of the answer. Only the active row shows its buttons (read aloud, save, more, copy). With a dedicated reading sub-line under whichever text is CJK (Chinese, Japanese, or Korean). |
 | **Pin (`📌`)** | A pinned overlay stays where it is, ignores `Esc`, and is updated in place by new captures. |
-| **Context domain lock** | A compact dropdown next to the context pill (`Auto, Academic, IDE, Office, Browser, Design, Gaming, General`) overrides the detected domain and re-translates immediately, e.g. to read a paper inside Chrome as `Academic`. |
+| **Context domain lock** | A menu behind the application name in the footer (`Auto, Academic, IDE, Office, Browser, Design, Gaming, General`) overrides the detected domain and re-translates immediately, e.g. to read a paper inside Chrome as `Academic`. |
 | **History** | Last 100 translations, searchable, with source and context. Local only; can be switched off in Settings → Privacy. |
 | **CJK readings (Pinyin / Romaji / Romanization)** | Shown under whichever side contains CJK script (`reading_side()`). Curated `pinyin` fields are preserved. Otherwise: **Chinese** uses optional `pypinyin`; **Korean** uses pure-Python Revised Romanization (Unicode Hangul decomposition, zero extra dependencies); **Japanese** uses optional lazy-loaded `pykakasi` (strictly gated on Kana so pure Chinese Kanji is not misclassified as Japanese; GPL-3.0 licence note in `requirements-extras.txt`). Stored in the existing `pinyin` field (no schema change). |
-| **Read aloud (`🔊`)** | A speaker button on the source and translation rows reads text aloud in a background thread. In v4.0.2, Windows 10/11 supports an optional **WinRT OneCore** backend (`winrt-Windows.Media.SpeechSynthesis`, played via `winsound`) with automatic fallback to **PowerShell SAPI5** (text passed via stdin, never inside a command line; rate passed via `CUT_TTS_RATE`). Configurable `tts_backend` (`auto` / `winrt` / `sapi5`) and speech rate (`0.75x`–`1.25x` in Study & Settings; clamped `0.5`–`2.0`). A new click or closing the window stops previous speech. |
+| **Read aloud (`🔊`)** | A speaker button reads the translation aloud (the original: row menu) in a background thread. In v4.0.2, Windows 10/11 supports an optional **WinRT OneCore** backend (`winrt-Windows.Media.SpeechSynthesis`, played via `winsound`) with automatic fallback to **PowerShell SAPI5** (text passed via stdin, never inside a command line; rate passed via `CUT_TTS_RATE`). Configurable `tts_backend` (`auto` / `winrt` / `sapi5`) and speech rate (`0.75x`–`1.25x` in Study & Settings; clamped `0.5`–`2.0`). A new click or closing the window stops previous speech. |
 | **Translation engine chain** (v3.0) | Ordered, optional engines with per-engine pacing, back-off, circuit breaker and automatic fallback: Google (default, only one enabled), MyMemory, LibreTranslate, **offline** (Argos packs), DeepL, Azure, Google Cloud (own key), and a **context-aware AI engine** (Anthropic or any OpenAI-compatible endpoint). The badge names the engine that answered. See section 14.2 and [`docs/ENGINES.md`](docs/ENGINES.md). |
 | **OCR backends** (v3.0) | Tesseract (default), Windows built-in OCR, RapidOCR (ONNX); `Auto` picks per script and falls back on empty / weak results. |
 | **Lens, hover, selection** (v3.0) | Translated text drawn over the original region (click-through, never captured); hold a key and hover to translate a line; select several cards (click / Ctrl / Shift) to save, export or copy only those. |
@@ -118,7 +119,7 @@ It started as a single-file prototype (`snipping_tool.py`). This version is a mo
 | **Glossary power tools** (v3.0) | Duplicate / conflict resolver, bulk edit, find & replace, import preview (CSV, XLSX, Anki, TMX / TBX, JSON), per-application rules, custom domains, sync folder, rolling backups. |
 | **Command palette** (v3.0) | `Ctrl+K` in the popup and in the manager: fuzzy actions and, in the manager, entries. |
 | **Themes** (v3.0) | Academic Light, Studio Dark, Midnight Glass, Sepia Paper and *System* (follows Windows live); optional Windows accent colour; visual effects Full / Reduced / Off. |
-| **Languages of the UI** (v3.0) | English and Vietnamese (`core/i18n.py`; every key exists in both - tested). The tray menu, command palette, card menu, study window, Settings and the first-run guide use it; the popup toolbar labels and some older dialog texts are still English only (see limitations). |
+| **Languages of the UI** (v3.0) | English and Vietnamese (`core/i18n.py`; every key exists in both - tested). The tray menu, command palette, card menu, study window, Settings and the first-run guide use it; since the unreleased version also the popup, its status texts and the messages of the tray icon. |
 
 Target languages: English · Vietnamese · Chinese (Simplified / Traditional) · Japanese · Korean · French · German · Spanish · Russian · Thai.
 
@@ -212,8 +213,10 @@ desktop-screen-translator/
 │   └── languages.py            # supported languages + typed-name resolution
 ├── ui/
 │   ├── snipper.py              # multi-monitor, High-DPI region selector
-│   ├── overlay.py              # result cards (compact, selectable, more menu, quick note/tags, CJK reading_side), toolbar, pin, domain lock, palette, lens payload
-│   ├── result_card.py          # one result card and the "keep this correction?" bar (moved out of overlay.py unchanged)
+│   ├── capture_bar.py          # the five-mode bar and the hint over the frozen screenshot
+│   ├── controls.py             # icon buttons, a label that shortens itself, a card window with round corners
+│   ├── overlay.py              # result window: header line, rows, footer line, menu, pin, domain lock, palette, lens payload
+│   ├── result_card.py          # one result row (translation first, buttons on the active row, quick note/tags) and the "keep this correction?" bar
 │   ├── selection_grab.py       # v3.1 Win32 side of the selected-text capture (UIA, SendInput, clipboard backup / restore) - unverified
 │   ├── packs_dialog.py         # v3.1 domain packs window (import with preview, enable, reorder, remove, export)
 │   ├── context_settings.py     # v3.1 Settings > Context (website rules + Test box, sensitive applications, profiles)
@@ -346,11 +349,11 @@ From word boxes the pipeline rebuilds lines, splits rows at very wide gaps (labe
 
 ## 5. Usage
 
-1. Press **`F8`** (or tray -> *Capture Screen to Translate*), drag over text, `Esc` / right-click cancels. `Ctrl+Shift+F8` captures the last region again (the result window hides itself first so it never OCRs its own translation); `Ctrl+Shift+F9` translates the text on the clipboard.
+1. Press **`F8`** (or tray -> *Capture Screen to Translate*), drag over text, `Esc` / right-click cancels. The bar at the top offers four other modes (`Tab` or a click). `Ctrl+Shift+F8` captures the last region again (the result window hides itself first so it never OCRs its own translation); `Ctrl+Shift+F9` translates the text on the clipboard.
 2. Pick a target language (type to filter, press Enter).
-3. **Copy** the original or translation; **+ Save** stores the result in your Glossary (`glossary.json`), with optional quick note and tags from the card.
-4. **📌 Pin** keeps the window in place and lets the next capture update it; the dropdown beside the context pill locks the domain (e.g. *Academic*).
-5. **History** shows the last 100 translations.
+3. **Copy** the translation (the original: `⋯` of the row); the save icon stores the result in your Glossary (`glossary.json`), with optional quick note and tags from the card.
+4. The **pin** keeps the window in place and lets the next capture update it; the application name in the footer opens a menu that locks the domain (e.g. *Academic*).
+5. `⋯` > **History** shows the last 100 translations.
 6. **`Ctrl+K`** opens the command palette; **`Ctrl+R`** re-scans, **`Ctrl+E`** exports, **`Ctrl+M`** toggles the compact view, click / `Ctrl` / `Shift` select cards (then Save / Export act on the selection), **`Ctrl+Shift+L`** toggles the Lens, tray -> *Study...* starts a review (with speech-rate selector).
 
 `python main.py --demo` runs the whole flow offline on bundled synthetic UI images (glossary and translation memory only: no key, no network; if no OCR backend is installed it says so and uses the images' known text, which is not OCR; source runs only: the packaged .exe is a windowed app without a console). `python main.py --check` prints an environment diagnosis (missing packages, Tesseract path and packs, glossary, config, telemetry on/off). The device id and API key are hidden, so the output is safe to paste into a bug report.
@@ -614,7 +617,7 @@ Every language-code field of an entry (`en`, `zh`, `zh-CN`; **not** the metadata
 10. **Benchmark hardware.** The accuracy numbers were produced on Linux with synthetic images; they have not been repeated on Windows or on a real-screenshot set.
 11. **PyQt5 5.15.12 on Windows.** `PyQt5 5.15.12` triggers an access violation (`0xC0000005`) inside `QApplication` initialization on Windows; `requirements.txt` and CI cap `PyQt5>=5.15.9,<5.15.12`.
 12. **Translation engines.** Alternative engines are optional and only Google is on by default; MyMemory / LibreTranslate terms and Argos / RapidOCR / WinRT package availability must be re-checked before you rely on them ([`docs/ENGINES.md`](docs/ENGINES.md)). No offline pack list is shipped: Argos reports what it offers at run time.
-13. **Interface language.** English and Vietnamese cover the new v3.0/v4.0 surfaces and the tray menu; the popup toolbar labels (Re-scan, Export, Glossary, Save and their status texts) and some older dialog texts are still English only. The language catalogue has keys for them already (`popup.*`).
+13. **Interface language.** English and Vietnamese cover the new v3.0/v4.0 surfaces and the tray menu; the popup and the older dialogs. Application names in the context label (`Chrome (Browser)`), stored badges in the history file and log messages stay English.
 14. **Remaining gaps from v3.0:** a free-form "report wrong OCR" action and a recorded performance run on Windows ([`docs/PERFORMANCE.md`](docs/PERFORMANCE.md)). *(Quick note and tags on saved cards were added in v4.0.2.)*
 
 **Roadmap:** real-screenshot benchmark set, completing manual desktop QA on real Windows machines, more UI languages, cross-platform context detection.

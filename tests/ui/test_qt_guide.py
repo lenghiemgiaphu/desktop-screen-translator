@@ -147,3 +147,17 @@ def test_the_card_always_comes_back(desk, qtbot, monkeypatch, caplog, broken):
     qtbot.mouseClick(desk.guide.card.again, Qt.LeftButton)                # and the next look works
     desk.look()
     assert state(desk) == tr("guide.found", seen="VI:Layer")
+
+
+def test_card_shows_progress_as_dots_and_only_words_for_a_long_tutorial(qtbot):
+    card = ui_guide.GuideCard("studio_dark")
+    qtbot.addWidget(card)
+    card.set_step(1, 5)
+    assert [dot.property("done") for dot in card._dots] == [True, True, False, False, False]
+    card.set_step(0, 5)                                      # Back
+    assert [dot.property("done") for dot in card._dots] == [True, False, False, False, False]
+    assert "5" in card.count.text() and card.stop.accessibleName()
+    long = ui_guide.GuideCard("studio_dark")
+    qtbot.addWidget(long)
+    long.set_step(3, 40)
+    assert not long._dots and "40" in long.count.text()

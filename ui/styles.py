@@ -55,7 +55,7 @@ def design_tokens() -> Dict[str, str]:
             "sp_3": str(SPACING[2]), "sp_4": str(SPACING[3]), "sp_5": str(SPACING[4])}
 
 BadgeColors = Tuple[str, str, str]          # (background, foreground, border)
-MENU_ARROW = "\u25be"                          # the glyph the Re-scan split button already uses
+MENU_ARROW = "\u25be"
 
 
 def menu_label(text: str) -> str:
@@ -470,7 +470,10 @@ QLabel#ErrorHint { color: $text_warn; font-family: $font_ui; font-size: 9pt; pad
 QComboBox { background-color: $input_bg; color: $input_text; border: 1px solid $input_border; border-radius: 5px;
             padding: 3px 8px; font-family: $font_ui; font-size: 9pt; min-width: 160px; }
 QComboBox:hover, QComboBox:focus { border-color: $input_focus; }
-QComboBox#DomainCombo { min-width: 74px; padding: 1px 6px; font-size: 8pt; border-radius: 8px; }
+QComboBox#LangCombo { background-color: transparent; border: 1px solid transparent; font-weight: 600; min-width: 130px;
+                      padding: 3px 4px; }
+QComboBox#LangCombo::drop-down { width: 0; }
+QComboBox#LangCombo:hover, QComboBox#LangCombo:focus { background-color: $input_bg; border-color: $input_border; }
 QComboBox QLineEdit { background: transparent; color: $input_text; border: none; selection-background-color: $accent;
                       selection-color: $accent_text; }
 QComboBox::drop-down { border: none; width: 20px; }
@@ -482,7 +485,15 @@ QLineEdit#HistorySearch:focus { border-color: $input_focus; }
 QPushButton#HeaderBtn, QPushButton#PinBtn { background-color: $btn_bg; color: $btn_text; border: 1px solid $btn_border;
                         border-radius: 5px; padding: 3px 9px; font-family: $font_ui_emoji; font-size: 8.5pt;
                         font-weight: 600; }
-QPushButton#PinBtn { padding: 3px 7px; }
+QPushButton#PinBtn, QPushButton#GhostBtn { background-color: transparent; border: 1px solid transparent; padding: 0; }
+QPushButton#GhostBtn { color: $btn_text; border-radius: 5px; }
+QPushButton#GhostBtn:hover { background-color: $btn_hover_bg; color: $btn_hover_text; }
+QPushButton#FooterBtn, QPushButton#ContextBtn { background-color: transparent; color: $btn_text; border: 1px solid transparent;
+                        border-radius: 5px; padding: 0 7px; font-family: $font_ui; font-size: 8.5pt; font-weight: 600; }
+QPushButton#ContextBtn { color: $text_meta; font-weight: 400; text-align: left; padding: 0 4px; }
+QPushButton#FooterBtn:hover, QPushButton#ContextBtn:hover { background-color: $btn_hover_bg; color: $btn_hover_text; }
+QPushButton#FooterBtn:disabled { color: $text_hint; }
+QFrame#Divider { background-color: $divider; border: none; min-height: 1px; max-height: 1px; }
 QPushButton#HeaderBtn:hover, QPushButton#PinBtn:hover { background-color: $btn_hover_bg; color: $btn_hover_text; }
 QPushButton#HeaderBtn[active="true"], QPushButton#PinBtn[active="true"] { background-color: $accent;
                         border-color: $accent; color: $accent_text; }
@@ -493,14 +504,9 @@ QPushButton#CloseBtn { background-color: transparent; color: $close_text; border
                        font-size: 11pt; font-weight: bold; }
 QPushButton#CloseBtn:hover { background-color: $close_hover_bg; color: $close_hover_text; }
 QPushButton#HeaderBtn:disabled { background-color: transparent; color: $text_hint; border: 1px solid $btn_border; }
-QPushButton#SplitArrow { background-color: $btn_bg; color: $btn_text; border: 1px solid $btn_border; border-left: none;
-                         border-top-left-radius: 0; border-bottom-left-radius: 0; border-top-right-radius: 5px;
-                         border-bottom-right-radius: 5px; padding: 3px 4px; font-size: 7pt; }
-QPushButton#SplitArrow:hover { background-color: $btn_hover_bg; color: $btn_hover_text; }
-QPushButton#SplitArrow:disabled { background-color: transparent; color: $text_hint; }
-QPushButton#SaveAllBtn { background-color: $accent; color: $accent_text; border: 1px solid $accent; border-radius: 5px;
-                         padding: 3px 10px; font-family: $font_ui; font-size: 8.5pt; font-weight: 600; }
-QPushButton#SaveAllBtn:hover { background-color: $accent_hover; border-color: $accent_hover; }
+QPushButton#SaveAllBtn { background-color: $btn_bg; color: $btn_text; border: 1px solid $btn_border; border-radius: 5px;
+                         padding: 0 10px; font-family: $font_ui; font-size: 8.5pt; font-weight: 600; }
+QPushButton#SaveAllBtn:hover { background-color: $btn_hover_bg; color: $btn_hover_text; }
 QPushButton#SaveAllBtn:disabled { background-color: transparent; color: $text_hint; border: 1px solid $btn_border; }
 QLabel#StatusLine { color: $text_hint; font-family: $font_ui; font-size: 8pt; padding: 0 2px; }
 QLabel#StatusLine[kind="error"] { color: $text_warn; }
@@ -520,37 +526,26 @@ QProgressBar::chunk { background-color: $accent; border-radius: 2px; }
 _CARD = """
 QWidget#ResultCard { background-color: $card_bg; border: 1px solid $card_border; border-radius: ${r_card}px; }
 QWidget#ResultCard:hover { border: 1px solid $card_hover_border; background-color: $card_hover_bg; }
-QWidget#ResultCard[selected="true"] { border: 1px solid $accent; }
 QWidget#ResultCard QLabel { background: transparent; }
-QLabel#TransText[hit="true"] { background-color: $highlight_bg; color: $highlight_text; border-radius: 3px; padding: 0 3px; }
-QPushButton#MoreBtn { background-color: transparent; color: $text_meta; border: 1px solid transparent;
-                      border-radius: 4px; font-size: 10pt; font-weight: 700; padding: 0 6px; }
-QPushButton#MoreBtn:hover { background-color: $copy_raw_hover_bg; color: $copy_raw_hover_text; }
+QPushButton#RowBtn { background-color: transparent; color: $text_meta; border: 1px solid transparent; border-radius: ${r_control}px;
+                     padding: 0; }
+QPushButton#RowBtn:hover { background-color: $copy_raw_hover_bg; color: $copy_raw_hover_text; }
+QWidget#ResultCard[active="false"] { background-color: transparent; border-color: transparent; }
+QWidget#ResultCard[selected="true"] { border: 1px solid $accent; }
 QWidget#ResultCard QPushButton[idle="true"] { color: transparent; background-color: transparent; border-color: transparent; }
-QLabel#MetaTag { color: $text_meta; font-family: $font_ui; font-size: 8pt; font-weight: 600; }
+QLabel#MetaTag { color: $text_meta; font-family: $font_ui; font-size: 8pt; }
+QLabel#SourceTag { color: $text_meta; font-family: $font_ui; font-size: 8pt; }
+QLabel#SourceTag[kind="local"] { color: $text_pinyin; }
 QLabel#SourceText { color: $text_source; font-family: $font_ui; font-size: 9pt; }
 QLabel#PinyinText { color: $text_pinyin; font-family: $font_ui; font-size: 8.5pt; }
 QLabel#TransText { color: $text_translation; font-family: $font_ui; font-size: ${fs_translation}pt; font-weight: 600; }
 QLabel#ErrorText { color: $text_warn; font-family: $font_ui; font-size: 9pt; font-weight: 600; }
-QFrame#CardDivider { background-color: $divider; border: none; min-height: 1px; max-height: 1px; }
-QPushButton#CopyRawBtn { background-color: $copy_raw_bg; color: $copy_raw_text; border: 1px solid $copy_raw_border;
-                         border-radius: 4px; font-family: $font_ui; font-size: 8pt; }
-QPushButton#CopyRawBtn:hover { background-color: $copy_raw_hover_bg; color: $copy_raw_hover_text; }
 QPushButton#CopyTransBtn { background-color: $copy_trans_bg; color: $copy_trans_text; border: 1px solid $copy_trans_border;
-                           border-radius: 4px; font-family: $font_ui; font-size: 8pt; font-weight: 600; }
+                           border-radius: 5px; font-family: $font_ui; font-size: 8pt; font-weight: 600; padding: 0 7px; }
+QPushButton#CopyTransBtn[iconOnly="true"] { padding: 0; }
 QPushButton#CopyTransBtn:hover { background-color: $copy_trans_hover_bg; color: $copy_trans_hover_text; }
 QPushButton#CopyTransBtn:disabled { background-color: $copy_trans_off_bg; color: $copy_trans_off_text;
                                     border-color: $copy_trans_off_border; }
-QPushButton#SpeakRawBtn { background-color: $copy_raw_bg; color: $copy_raw_text; border: 1px solid $copy_raw_border;
-                          border-radius: 4px; font-family: $font_emoji_ui; font-size: 9pt; }
-QPushButton#SpeakRawBtn:hover { background-color: $copy_raw_hover_bg; color: $copy_raw_hover_text; }
-QPushButton#SpeakRawBtn:disabled { background-color: $copy_trans_off_bg; color: $copy_trans_off_text;
-                                   border-color: $copy_trans_off_border; }
-QPushButton#SpeakTransBtn { background-color: $copy_trans_bg; color: $copy_trans_text; border: 1px solid $copy_trans_border;
-                            border-radius: 4px; font-family: $font_emoji_ui; font-size: 9pt; }
-QPushButton#SpeakTransBtn:hover { background-color: $copy_trans_hover_bg; color: $copy_trans_hover_text; }
-QPushButton#SpeakTransBtn:disabled { background-color: $copy_trans_off_bg; color: $copy_trans_off_text;
-                                     border-color: $copy_trans_off_border; }
 QPushButton#SaveBtn { background-color: $teal_bg; color: $teal; border: 1px solid $teal_border; border-radius: 4px;
                       font-family: $font_ui; font-size: 8pt; font-weight: 600; padding: 0 8px; }
 QPushButton#SaveBtn:hover { background-color: $teal_hover_bg; }
@@ -655,10 +650,23 @@ QLabel#Banner { background-color: $banner_bg; color: $banner_text; border: 1px s
 QLabel#Toast { background-color: $toast_bg; color: $toast_text; border-radius: ${r_control}px; padding: 6px 12px;
                font-family: $font_ui; font-size: ${fs_caption}pt; font-weight: 600; }
 QLabel#Toast[kind="error"] { background-color: $banner_bg; color: $banner_text; border: 1px solid $banner_border; }
-QFrame#WatchCard, QFrame#GuideCard { background-color: $popup_bg; border: 1px solid $popup_border; }
+QFrame#WatchCard, QFrame#GuideCard { background-color: $popup_bg; border: 1px solid $popup_border; border-radius: ${r_card}px; }
 QLabel#WatchText, QLabel#GuideText { background-color: transparent; color: $popup_text; font-family: $font_ui; }
 QLabel#WatchState, QLabel#GuideState { background-color: transparent; color: $text_meta; font-family: $font_ui; font-size: ${fs_caption}pt; }
-QPushButton#WatchStop, QPushButton#GuideButton { font-size: ${fs_caption}pt; padding: 2px 10px; }
+QLabel#WatchText { font-weight: 600; }
+QLabel#StateDot { background-color: $teal; border-radius: 4px; }
+QLabel#StateDot[kind="waiting"] { background-color: $text_warn; }
+QPushButton#CardBtn { background-color: transparent; color: $btn_text; border: 1px solid transparent; border-radius: ${r_control}px;
+                      padding: 0 7px; font-size: ${fs_caption}pt; font-weight: 600; }
+QPushButton#CardBtn:hover { background-color: $btn_hover_bg; color: $btn_hover_text; }
+QPushButton#CardBtn:disabled { color: $text_meta; }
+QPushButton#GuideNext { background-color: $accent; color: $accent_text; border: none; border-radius: ${r_control}px;
+                        padding: 0 16px; font-size: ${fs_caption}pt; font-weight: 600; }
+QPushButton#GuideNext:hover { background-color: $accent_hover; }
+QPushButton#GuideNext:disabled { background-color: $divider; color: $text_meta; }
+QLabel#GuideText { font-weight: 600; }
+QLabel#StepDot { background-color: $divider; border-radius: 3px; }
+QLabel#StepDot[done="true"] { background-color: $btn_text; }
 QLabel#TermHighlight { background-color: $highlight_bg; color: $highlight_text; border-radius: 3px; }
 QFrame#PaletteBox { background-color: $popup_bg; border: 1px solid $popup_border; border-radius: ${r_card}px; }
 QLineEdit#PaletteInput { background-color: transparent; color: $popup_text; border: none; border-bottom: 1px solid $divider;
@@ -702,6 +710,31 @@ QPushButton::menu-indicator { image: none; width: 0px; height: 0px; }
 def components_qss(theme: str = DEFAULT_THEME) -> str:
     """Style sheet of the v3 components (chips, banner, toast, palette, study cards, key capture ...)."""
     return _render(_COMPONENTS, theme)
+
+
+_CAPTURE_BAR = """
+QFrame#CaptureBar { background-color: $popup_bg; border: 1px solid $popup_border; border-radius: ${r_window}px; }
+QFrame#BarLine { background-color: $divider; border: none; }
+QToolButton#ModeBtn { background-color: transparent; color: $popup_text; border: 1px solid transparent; border-radius: 8px;
+                      padding: 5px 10px; font-family: $font_ui; font-size: 8.5pt; font-weight: 600; }
+QToolButton#ModeBtn:hover { background-color: $popup_select_bg; }
+QToolButton#ModeBtn:checked { background-color: $popup_select_bg; border-color: $accent; }
+QPushButton#BarBtn { background-color: transparent; color: $popup_text; border: 1px solid transparent; border-radius: 8px;
+                     padding: 0 10px; font-family: $font_ui; font-size: 9pt; font-weight: 600; }
+QPushButton#BarBtn[iconOnly="true"] { padding: 0; }
+QPushButton#BarBtn:hover { background-color: $popup_select_bg; }
+QLabel#CaptureHint { background-color: $toast_bg; color: $toast_text; border-radius: 8px; padding: 7px 14px;
+                     font-family: $font_ui; font-size: 9pt; }
+QMenu { background-color: $popup_bg; color: $popup_text; border: 1px solid $popup_border; padding: 3px; }
+QMenu::item { padding: 5px 22px; border-radius: 4px; }
+QMenu::item:selected { background-color: $popup_select_bg; color: $popup_text; }
+QToolTip { background-color: $popup_bg; color: $popup_text; border: 1px solid $popup_border; padding: 3px 6px; }
+"""
+
+
+def capture_bar_qss(theme: str = DEFAULT_THEME) -> str:
+    """Style sheet of the bar and the hint shown over the frozen screenshot."""
+    return _render(_CAPTURE_BAR, theme)
 
 
 def all_qss(theme: str = DEFAULT_THEME) -> str:

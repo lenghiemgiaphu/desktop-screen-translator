@@ -1,4 +1,8 @@
-"""Floating, non-blocking result window with source badges and a one-click "+ Save"."""
+"""Floating, non-blocking result window: one header line, the translated rows, one footer line.
+
+Everything that is not needed for every capture (export, history, domain, other ways to re-scan) is in the menu of the
+header and in the command palette (Ctrl+K), so the first translation starts near the top of the window.
+"""
 from __future__ import annotations
 
 import logging
@@ -8,37 +12,58 @@ from typing import Dict, List, Optional
 
 from PyQt5.QtCore import QPoint, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QGuiApplication, QKeySequence
-from PyQt5.QtWidgets import (QApplication, QComboBox, QCompleter, QHBoxLayout, QLabel, QLineEdit,
+from PyQt5.QtWidgets import (QActionGroup, QApplication, QComboBox, QCompleter, QFrame, QHBoxLayout, QLabel, QLineEdit,
                              QMenu, QProgressBar, QPushButton, QScrollArea, QShortcut, QVBoxLayout, QWidget)
 
 from core.command_palette import Command
 from core.context_detector import AppContext, all_domain_choices, normalize_domain_override, resolve_context
 from core.i18n import tr
-from core.languages import LANG_MAP, find_language, lang_codes
+from core.languages import LANG_MAP, display_name, find_language, lang_codes
 from core.pronunciation import pinyin_for_pair
 from core import exporter
-from core.rescan import CHANGED_HINT, MODE_LIVE, MODE_NEW_AREA, MODE_SMART, MODE_SNAPSHOT, plan_smart
+from core.rescan import MODE_LIVE, MODE_NEW_AREA, MODE_SMART, MODE_SNAPSHOT, plan_smart
 from core.save_service import SaveReport, is_saved, pending_count, save_results, saved_note
 from core.selection import place_near_cursor
 from core.translator import USER_ENGINE, ErrorKind, Source, TranslationResult
 from ui import zorder
+from ui.controls import ElidedButton, icon_button
 from ui.effects import stagger_in
+from ui.icons import icon, tinted
 from ui.pinnable import EdgeGrips, PinnableWindow
 from ui.result_card import CorrectionBar, ResultCard, badge_kind_from_text
 from ui.services import AppServices
 from ui.tts import apply_tts_settings
 from ui.palette_dialog import CommandPalette
-from ui.styles import badge_qss, components_qss, menu_label, overlay_qss, saved_qss
+from ui.styles import components_qss, overlay_qss, palette, saved_qss
 from ui.workers import PipelineJob, WorkerSignals
 
 log = logging.getLogger(__name__)
 
-POPUP_WIDTH = 445
+POPUP_WIDTH = 380
 RETIRE_POLL_MS = 1000
 MIN_POPUP_SIZE = (360, 140)
 SAVE_FEEDBACK_MS = 1600
 STATUS_MS = 2500
+MAX_FIT_HEIGHT = 520
 AUTO_RETRY_MAX_PER_SCAN = 1
+
+
+def domain_text(domain: Optional[str], label: str) -> str:
+    """The name of a built-in domain in the UI language; the user's own domains keep the label the user gave them."""
+    key = f"dom.{domain or 'auto'}"
+    text = tr(key)
+    return label if text == key else text
+
+
+def save_report_text(report: SaveReport) -> str:
+    """``SaveReport.label`` in the UI language (core keeps the English wording for logs and tests)."""
+    if report.saved and report.failed:
+        return tr("popup.partly_saved", ok=report.saved, failed=report.failed)
+    if report.saved:
+        return tr("popup.saved_n", n=report.saved)
+    if report.failed:
+        return tr("ov.not_saved") if report.failed == 1 else tr("ov.not_saved_n", n=report.failed)
+    return tr("popup.already_saved") if report.skipped else tr("ov.save_none")
 
 
 class MultiLineOverlay(PinnableWindow, QWidget):
@@ -60,6 +85,7 @@ class MultiLineOverlay(PinnableWindow, QWidget):
     glossary_requested = pyqtSignal()
     command_requested = pyqtSignal(str)         # a command-palette entry the application handles (settings, study ...)
     lens_requested = pyqtSignal()
+    results_ready = pyqtSignal()                # a job is done and its results are shown
 
     def __init__(self, services: AppServices, rect=None, image=None,
                  context: Optional[AppContext] = None, start_in_history: bool = False,
@@ -144,8 +170,8 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         QShortcut(QKeySequence("Ctrl+S"), self, activated=self.save_all)
         QShortcut(QKeySequence("Ctrl+K"), self, activated=self.open_palette)
         QShortcut(QKeySequence("Ctrl+R"), self, activated=lambda: self.request_rescan(MODE_SMART))
-        QShortcut(QKeySequence("Ctrl+E"), self, activated=lambda: self.export_menu.exec_(
-            self.export_btn.mapToGlobal(self.export_btn.rect().bottomLeft())) if self.export_btn.isEnabled() else None)
+        QShortcut(QKeySequence("Ctrl+E"), self, activated=lambda: self._popup_menu(self.export_menu, self.menu_btn)
+                  if self.export_menu.isEnabled() else None)
         QShortcut(QKeySequence("Ctrl+M"), self, activated=lambda: self.set_compact(not self.compact))
         QShortcut(QKeySequence("Ctrl+A"), self, activated=self.select_all_cards)
         self._autohide = QTimer(self)
@@ -179,7 +205,7 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         screen = QGuiApplication.screenAt(probe) if probe is not None else None
         screen = screen or QGuiApplication.primaryScreen()
         avail = screen.availableGeometry()
-        height = min(max(rows * 82 + 72, 160), 520)
+        height = min(max(rows * 52 + 96, 160), MAX_FIT_HEIGHT)
         if rect is not None:
             x = rect.right() + 12
             if x + POPUP_WIDTH > avail.right():
@@ -197,148 +223,14 @@ class MultiLineOverlay(PinnableWindow, QWidget):
 
     def _build_ui(self) -> None:
         main = QVBoxLayout(self.container)
-        main.setContentsMargins(12, 10, 12, 12)
-        main.setSpacing(9)
-
-        header = QHBoxLayout()
-        header.setSpacing(7)
-        self.title_lbl = QLabel(tr("ov.translate_to"))
-        self.title_lbl.setObjectName("HeaderTitle")
-
-        names = list(LANG_MAP.keys())
-        self.lang_combo = QComboBox()
-        self.lang_combo.addItems(names)
-        self.lang_combo.setEditable(True)
-        self.lang_combo.setInsertPolicy(QComboBox.NoInsert)
-        self.lang_combo.lineEdit().setPlaceholderText(tr("ov.search_language"))
-        self.lang_combo.setCurrentText(self.target_lang)
-        completer = QCompleter(names, self)
-        completer.setCaseSensitivity(Qt.CaseInsensitive)
-        completer.setFilterMode(Qt.MatchContains)
-        completer.setCompletionMode(QCompleter.PopupCompletion)
-        self.lang_combo.setCompleter(completer)
-        # NOTE: deliberately NOT connected to currentTextChanged. That signal fires on every
-        # keystroke while filtering, which triggered translations (and history writes) for
-        # half-typed text. Only a *confirmed* choice reaches _commit_language.
-        self.lang_combo.activated[int].connect(lambda i: self._commit_language(self.lang_combo.itemText(i)))
-        completer.activated[str].connect(self._commit_language)
-        self.lang_combo.lineEdit().editingFinished.connect(
-            lambda: self._commit_language(self.lang_combo.currentText()))
-
-        self.history_btn = QPushButton(tr("popup.history"))
-        self.history_btn.setObjectName("HeaderBtn")
-        self.history_btn.setCursor(Qt.PointingHandCursor)
-        self.history_btn.setToolTip(tr("ov.view_last_100_translations"))
-        self.history_btn.clicked.connect(self.toggle_history_mode)
-
-        self.pin_btn = QPushButton("\U0001F4CC")
-        self.pin_btn.setObjectName("PinBtn")
-        self.pin_btn.setCursor(Qt.PointingHandCursor)
-        self.pin_btn.clicked.connect(lambda: self.set_pinned(not self.pinned))
-
-        self.close_btn = QPushButton("\u00d7")
-        self.close_btn.setObjectName("CloseBtn")
-        self.close_btn.setFixedSize(26, 26)
-        self.close_btn.setCursor(Qt.PointingHandCursor)
-        self.close_btn.clicked.connect(self.close)
-        self.close_btn.setToolTip(tr("ov.close_esc"))
-
-        header.addWidget(self.title_lbl)
-        header.addWidget(self.lang_combo)
-        header.addStretch()
-        header.addWidget(self.pin_btn)
-        header.addWidget(self.history_btn)
-        header.addWidget(self.close_btn)
-        main.addLayout(header)
-
-        # Context bar: the active context pill + a compact domain override next to it.
-        self.context_bar = QWidget()
-        ctx_row = QHBoxLayout(self.context_bar)
-        ctx_row.setContentsMargins(0, 0, 0, 0)
-        ctx_row.setSpacing(6)
-        self.ctx_pill = QLabel()
-        self.domain_combo = QComboBox()
-        self.domain_combo.setObjectName("DomainCombo")
-        for domain, label in all_domain_choices():
-            self.domain_combo.addItem(label, domain)
-        self.domain_combo.setToolTip(tr("ov.domain_tip"))
-        self.domain_combo.activated[int].connect(
-            lambda i: self.set_domain_override(self.domain_combo.itemData(i)))
-        ctx_row.addWidget(self.ctx_pill)
-        ctx_row.addWidget(self.domain_combo)
-        ctx_row.addStretch()
-        main.addWidget(self.context_bar)
-        self._refresh_context_bar()
-
-        # Action toolbar (ONE row):  [Re-scan v] [Export v] [Glossary] ......... [Save]
-        self.action_toolbar = QWidget()
-        act_row = QHBoxLayout(self.action_toolbar)
-        act_row.setContentsMargins(0, 0, 0, 0)
-        act_row.setSpacing(4)                         # 4 gaps: keeps the row inside 360 px with long Save labels
-
-        split = QHBoxLayout()
-        split.setSpacing(0)
-        self.rescan_btn = QPushButton(tr("popup.rescan"))
-        self.rescan_btn.setObjectName("HeaderBtn")
-        self.rescan_btn.setCursor(Qt.PointingHandCursor)
-        self.rescan_btn.clicked.connect(lambda: self.request_rescan(MODE_SMART))
-        self.rescan_arrow = QPushButton("\u25be")
-        self.rescan_arrow.setObjectName("SplitArrow")
-        self.rescan_arrow.setCursor(Qt.PointingHandCursor)
-        self.rescan_arrow.setToolTip(tr("ov.more_re_scan_options"))
-        self.rescan_menu = QMenu(self)
-        for label, mode in (("Re-scan same snapshot (re-run OCR)", MODE_SNAPSHOT),
-                            ("Re-scan live screen", MODE_LIVE),
-                            ("Select a new area...", MODE_NEW_AREA)):
-            self.rescan_menu.addAction(label, lambda m=mode: self.request_rescan(m))
-        self.rescan_arrow.clicked.connect(
-            lambda: self.rescan_menu.exec_(self.rescan_arrow.mapToGlobal(self.rescan_arrow.rect().bottomLeft())))
-        split.addWidget(self.rescan_btn)
-        split.addWidget(self.rescan_arrow)
-
-        self.export_btn = QPushButton(menu_label(tr("popup.export")))         # arrow inside the label (see ui/styles.py)
-        self.export_btn.setAccessibleName(tr("popup.export"))
-        self.export_btn.setObjectName("HeaderBtn")
-        self.export_btn.setCursor(Qt.PointingHandCursor)
-        self.export_btn.setToolTip(tr("ov.export_what_was_scanned"))
-        self.export_menu = QMenu(self)
-        for label, kind in (("Anki / Quizlet CSV", "csv"), ("Markdown vocabulary sheet", "md"),
-                            ("JSON (full fields)", "json"), ("Copy all as table (tab-separated)", "clipboard")):
-            self.export_menu.addAction(label, lambda k=kind: self.export_results(k))
-        self.export_btn.setMenu(self.export_menu)
-
-        self.glossary_btn = QPushButton(tr("popup.glossary"))
-        self.glossary_btn.setObjectName("HeaderBtn")
-        self.glossary_btn.setCursor(Qt.PointingHandCursor)
-        self.glossary_btn.setToolTip(tr("ov.open_the_glossary_manager"))
-        self.glossary_btn.clicked.connect(lambda: self.glossary_requested.emit())
-
-        self.save_all_btn = QPushButton(tr("popup.save"))
-        self.save_all_btn.setObjectName("SaveAllBtn")
-        self.save_all_btn.setCursor(Qt.PointingHandCursor)
-        self.save_all_btn.clicked.connect(lambda: self.save_all())
-
-        act_row.addLayout(split)
-        act_row.addWidget(self.export_btn)
-        act_row.addWidget(self.glossary_btn)
-        act_row.addStretch()
-        act_row.addWidget(self.save_all_btn)          # last widget after the stretch: right edge
-        main.addWidget(self.action_toolbar)
-
-        self.status_line = QLabel("")
-        self.status_line.setObjectName("StatusLine")
-        self.status_line.setFixedHeight(14)
-        self.status_line.setProperty("kind", "info")
-        self._status_timer = QTimer(self)
-        self._status_timer.setSingleShot(True)
-        self._status_timer.timeout.connect(lambda: self.show_status(""))
-        main.addWidget(self.status_line)
-        self.correction_bar = CorrectionBar(self.theme)
-        main.addWidget(self.correction_bar)
+        main.setContentsMargins(1, 1, 1, 1)            # the border of the window; the dividers touch it
+        main.setSpacing(0)
+        main.addLayout(self._build_header())
+        main.addWidget(self._divider())
 
         self.history_toolbar = QWidget()
         bar = QHBoxLayout(self.history_toolbar)
-        bar.setContentsMargins(0, 0, 0, 0)
+        bar.setContentsMargins(12, 8, 12, 2)
         bar.setSpacing(6)
         self.history_search = QLineEdit()
         self.history_search.setObjectName("HistorySearch")
@@ -360,10 +252,152 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         self.scroll_content.setObjectName("ScrollContent")
         self.scroll_content.setStyleSheet("QWidget#ScrollContent { background: transparent; }")
         self.lines_layout = QVBoxLayout(self.scroll_content)
-        self.lines_layout.setContentsMargins(0, 0, 2, 0)
-        self.lines_layout.setSpacing(7)
+        self.lines_layout.setContentsMargins(6, 6, 6, 6)
+        self.lines_layout.setSpacing(2)
         self.scroll.setWidget(self.scroll_content)
-        main.addWidget(self.scroll)
+        main.addWidget(self.scroll, stretch=1)
+
+        self.correction_bar = CorrectionBar(self.theme)
+        self.correction_bar.layout().setContentsMargins(12, 2, 12, 4)
+        main.addWidget(self.correction_bar)
+        self.status_line = QLabel("")                  # takes room only while it says something
+        self.status_line.setObjectName("StatusLine")
+        self.status_line.setProperty("kind", "info")
+        self.status_line.setWordWrap(True)
+        self.status_line.setContentsMargins(12, 2, 12, 4)
+        self.status_line.hide()
+        self._status_timer = QTimer(self)
+        self._status_timer.setSingleShot(True)
+        self._status_timer.timeout.connect(lambda: self.show_status(""))
+        main.addWidget(self.status_line)
+        main.addWidget(self._build_footer())
+        self._refresh_context_bar()
+
+    @staticmethod
+    def _divider() -> QFrame:
+        line = QFrame()
+        line.setObjectName("Divider")
+        line.setFixedHeight(1)
+        return line
+
+    def _build_header(self) -> QHBoxLayout:
+        """[globe] [language v] ........ [pin] [menu] [close]   (history view: [back] History ...)"""
+        header = QHBoxLayout()
+        header.setContentsMargins(12, 6, 6, 5)
+        header.setSpacing(2)
+        self.lang_icon = QLabel()
+        self.lang_icon.setPixmap(icon("globe", self.theme).pixmap(16, 16))
+        self.lang_icon.setToolTip(tr("ov.translate_to"))
+
+        self._lang_names = {display_name(name): name for name in LANG_MAP}
+        shown = list(self._lang_names)
+        self.lang_combo = QComboBox()
+        self.lang_combo.setObjectName("LangCombo")
+        self.lang_combo.setAccessibleName(tr("ov.translate_to"))
+        self.lang_combo.addItems(shown)
+        self.lang_combo.setEditable(True)
+        self.lang_combo.setInsertPolicy(QComboBox.NoInsert)
+        self.lang_combo.lineEdit().setPlaceholderText(tr("ov.search_language"))
+        self.lang_combo.setCurrentText(display_name(self.target_lang))
+        arrow = self.lang_combo.lineEdit().addAction(icon("chevron_down", self.theme), QLineEdit.TrailingPosition)
+        arrow.triggered.connect(self.lang_combo.showPopup)      # the flat combo box draws no arrow of its own
+        completer = QCompleter(shown, self)
+        completer.setCaseSensitivity(Qt.CaseInsensitive)
+        completer.setFilterMode(Qt.MatchContains)
+        completer.setCompletionMode(QCompleter.PopupCompletion)
+        self.lang_combo.setCompleter(completer)
+        # NOTE: deliberately NOT connected to currentTextChanged. That signal fires on every
+        # keystroke while filtering, which triggered translations (and history writes) for
+        # half-typed text. Only a *confirmed* choice reaches _commit_language.
+        self.lang_combo.activated[int].connect(lambda i: self._commit_language(self.lang_combo.itemText(i)))
+        completer.activated[str].connect(self._commit_language)
+        self.lang_combo.lineEdit().editingFinished.connect(
+            lambda: self._commit_language(self.lang_combo.currentText()))
+
+        self.history_btn = icon_button("back", self.theme, tr("wiz.back"), "FooterBtn", tr("wiz.back"))
+        self.history_btn.clicked.connect(self.toggle_history_mode)
+        self.history_title = QLabel(tr("popup.history"))
+        self.history_title.setObjectName("HeaderTitle")
+
+        self.pin_btn = icon_button("pin", self.theme, tr("popup.pin"), "PinBtn")
+        self.pin_btn.setAccessibleName(tr("popup.pin"))
+        self.pin_btn.clicked.connect(lambda: self.set_pinned(not self.pinned))
+        self.menu_btn = icon_button("more", self.theme, tr("popup.more"))
+        self._build_menu()
+        self.menu_btn.clicked.connect(lambda: self._popup_menu(self.menu, self.menu_btn))
+        self.close_btn = icon_button("close", self.theme, tr("ov.close_esc"))
+        self.close_btn.clicked.connect(self.close)
+
+        header.addWidget(self.lang_icon)
+        header.addWidget(self.lang_combo)
+        header.addWidget(self.history_btn)
+        header.addWidget(self.history_title)
+        header.addStretch()
+        for btn in (self.pin_btn, self.menu_btn, self.close_btn):
+            header.addWidget(btn)
+        return header
+
+    def _build_menu(self) -> None:
+        """The header menu: everything the window can do that is not needed for every capture."""
+        self.menu = QMenu(self)
+        self.rescan_menu = self.menu.addMenu(icon("rescan", self.theme), tr("popup.rescan"))
+        for label, mode in ((tr("ov.rescan_snapshot"), MODE_SNAPSHOT), (tr("ov.rescan_live"), MODE_LIVE),
+                            (tr("ov.rescan_area"), MODE_NEW_AREA)):
+            self.rescan_menu.addAction(label, lambda m=mode: self.request_rescan(m))
+        self.export_menu = self.menu.addMenu(icon("export", self.theme), tr("popup.export"))
+        self.export_menu.setToolTip(tr("ov.export_what_was_scanned"))
+        for label, kind in ((tr("ov.export_csv"), "csv"), (tr("ov.export_md"), "md"), (tr("ov.export_json"), "json"),
+                            (tr("ov.export_table"), "clipboard")):
+            self.export_menu.addAction(label, lambda k=kind: self.export_results(k))
+        self.domain_menu = self.menu.addMenu(icon("book", self.theme), tr("ov.domain"))
+        self.domain_menu.setToolTip(tr("ov.domain_tip"))
+        group = QActionGroup(self.domain_menu)
+        for domain, label in all_domain_choices():
+            action = self.domain_menu.addAction(domain_text(domain, label), lambda d=domain: self.set_domain_override(d))
+            action.setCheckable(True)
+            action.setData(domain)
+            group.addAction(action)
+        self.menu.addSeparator()
+        self.act_history = self.menu.addAction(icon("history", self.theme), tr("popup.history"), self.toggle_history_mode)
+        self.act_glossary = self.menu.addAction(icon("book", self.theme), tr("popup.glossary"),
+                                                lambda: self.glossary_requested.emit())
+        self.act_compact = self.menu.addAction(icon("compact", self.theme), tr("popup.compact"),
+                                               lambda: self.set_compact(not self.compact))
+        self.act_compact.setCheckable(True)
+        self.menu.addSeparator()
+        self.menu.addAction(icon("settings", self.theme), tr("palette.settings"), lambda: self.settings_requested.emit())
+        self.menu.addAction(icon("command", self.theme), tr("ov.all_commands") + "\tCtrl+K", self.open_palette)
+        self.menu.aboutToShow.connect(lambda: self.act_compact.setChecked(self.compact))
+
+    @staticmethod
+    def _popup_menu(menu: QMenu, button: QPushButton) -> None:
+        menu.exec_(button.mapToGlobal(button.rect().bottomLeft()))
+
+    def _build_footer(self) -> QWidget:
+        """[where the text comes from] ........ [Re-scan] [Save (n)]"""
+        self.action_toolbar = QWidget()
+        column = QVBoxLayout(self.action_toolbar)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(0)
+        column.addWidget(self._divider())
+        row = QHBoxLayout()
+        row.setContentsMargins(10, 7, 14, 8)           # 14: the resize corner stays free
+        row.setSpacing(4)
+        self.ctx_pill = ElidedButton()
+        self.ctx_pill.setObjectName("ContextBtn")
+        self.ctx_pill.setCursor(Qt.PointingHandCursor)
+        self.ctx_pill.setFixedHeight(28)
+        self.ctx_pill.clicked.connect(lambda: self._popup_menu(self.domain_menu, self.ctx_pill))
+        self.rescan_btn = icon_button("rescan", self.theme, "", "FooterBtn", tr("popup.rescan"))
+        self.rescan_btn.clicked.connect(lambda: self.request_rescan(MODE_SMART))
+        self.save_all_btn = icon_button("save", self.theme, "", "SaveAllBtn", tr("popup.save"))
+        self.save_all_btn.clicked.connect(lambda: self.save_all())
+        row.addWidget(self.ctx_pill)
+        row.addStretch()
+        row.addWidget(self.rescan_btn)
+        row.addWidget(self.save_all_btn)
+        column.addLayout(row)
+        return self.action_toolbar
 
     # ------------------------------------------------------------ window events
     def resizeEvent(self, event):
@@ -426,16 +460,18 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         if hasattr(self, "_autohide"):
             self._apply_opacity()
             self._arm_autohide()
-        self.close_btn.setToolTip("Close" if self.pinned else "Close (Esc)")
+        self.pin_btn.setIcon(tinted("pin_filled", palette(self.theme).accent_text) if self.pinned else icon("pin", self.theme))
+        self.close_btn.setToolTip(tr("popup.close") if self.pinned else tr("ov.close_esc"))
         if was != self.pinned:
             self._emit_feature("pin_toggle", detail="on" if self.pinned else "off")
             self.pin_toggled.emit(self.pinned)
 
     # ------------------------------------------------------------ status line
     def show_status(self, text: str, error: bool = False, ms: int = STATUS_MS) -> None:
-        """One line of feedback under the toolbar; clears itself. (Tray balloons are hidden by
+        """One line of feedback above the footer; clears itself. (Tray balloons are hidden by
         Focus Assist, so they are never the primary feedback.)"""
         self.status_line.setText(text)
+        self.status_line.setVisible(bool(text) and not self.history_mode)
         self.status_line.setToolTip(text)
         self.status_line.setProperty("kind", "error" if error else "info")
         self.status_line.style().unpolish(self.status_line)
@@ -492,7 +528,7 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         corrections = getattr(self.services, "corrections", None)
         if corrections is not None:
             corrections.accepted(result.source_text, domain, self._target_code())
-        self.show_status(report.label)
+        self.show_status(save_report_text(report))
 
     def on_edit_source(self, card) -> None:
         if card.result is not None:
@@ -560,21 +596,19 @@ class MultiLineOverlay(PinnableWindow, QWidget):
             text = tr("popup.save_n", n=pending) if pending else tr("popup.save")
         self.save_all_btn.setText(text)
         self.save_all_btn.setEnabled(usable)
-        self.save_all_btn.setToolTip("Save everything shown here to your Glossary (Ctrl+S). Saving twice "
-                                     "does not create duplicates." if usable else
-                                     "Nothing to save yet: no successful translation is shown")
-        self.export_btn.setEnabled(usable)
+        self.save_all_btn.setToolTip(tr("ov.save_all_tip") if usable else tr("ov.nothing_to_save"))
+        self.export_menu.setEnabled(usable)
 
     def save_all(self) -> Optional[SaveReport]:
         """Save every successful result shown. Idempotent: again -> 'Already saved'."""
         if not self.save_all_btn.isEnabled():
             return None
         report = self._save_results(self._scope_results())
-        self.save_all_btn.setText(report.label)
+        self.save_all_btn.setText(save_report_text(report))
         self.save_all_btn.setToolTip(report.tooltip)
         if report.failed == 0:
             self.save_all_btn.setStyleSheet(saved_qss(self.theme))       # green "done" state
-        self.show_status(report.label, error=bool(report.failed))
+        self.show_status(save_report_text(report), error=bool(report.failed))
         self._sync_card_states()
         self._save_timer.start(SAVE_FEEDBACK_MS)
         return report
@@ -591,14 +625,15 @@ class MultiLineOverlay(PinnableWindow, QWidget):
                 card.mark_saved()
 
     def save_to_glossary(self, result: TranslationResult, card: "ResultCard") -> None:
-        """Per-card ``+ Save``: same function as the toolbar button, with one result."""
+        """Save button of a row: same function as the toolbar button, with one result."""
         report = self._save_results([result])
         if report.saved:
             card.mark_saved()
         elif report.skipped:
-            card.mark_saved("\u2713 Already saved")
+            card.mark_saved(already=True)
         else:
             card.mark_save_failed(report.tooltip or report.label)
+            self.show_status(save_report_text(report), error=True)
         self.update_save_state()
 
     def save_to_glossary_with_meta(self, result: TranslationResult, note: str, tags: List[str],
@@ -608,11 +643,11 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         if report.saved:
             card.mark_saved()
         elif report.skipped:
-            card.mark_saved("\u2713 Already saved")
+            card.mark_saved(already=True)
         else:
             card.mark_save_failed(report.tooltip or report.label)
         self.update_save_state()
-        self.show_status(report.label, error=bool(report.failed))
+        self.show_status(save_report_text(report), error=bool(report.failed))
 
     def _saved_note(self, result: TranslationResult) -> str:
         return saved_note(self.services.glossary, result, self._target_code(), self.effective_context().domain)
@@ -718,6 +753,10 @@ class MultiLineOverlay(PinnableWindow, QWidget):
             Command("compact", tr("palette.compact"), "dense rows single line", "Ctrl+M"),
             Command("lens", tr("palette.lens"), "overlay in place", enabled=bool(self.results)),
             Command("theme", tr("palette.theme"), "dark light colours appearance"),
+            Command("watch", tr("tray.watch"), "watch follow subtitles game chat live"),
+            Command("guide", tr("tray.guide"), "guide tutorial steps instructions find button"),
+            Command("history", tr("palette.history"), "past translations"),
+            Command("packs", tr("tray.packs"), "domain vocabulary install"),
             Command("settings", tr("palette.settings"), "preferences options"),
             Command("glossary", tr("palette.glossary"), "saved entries"),
             Command("database", tr("palette.database"), "bundled entries"),
@@ -740,6 +779,7 @@ class MultiLineOverlay(PinnableWindow, QWidget):
             "pin": lambda: self.set_pinned(not self.pinned),
             "compact": lambda: self.set_compact(not self.compact),
             "lens": lambda: self.lens_requested.emit(),
+            "history": self.show_history,
             "glossary": lambda: self.glossary_requested.emit(),
             "settings": lambda: self.settings_requested.emit(),
             "target": lambda: self.lang_combo.lineEdit().setFocus() if self.lang_combo.lineEdit() else None,
@@ -770,11 +810,11 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         scope = self._scope_results()
         rows = exporter.scan_rows(scope, self.target_lang, label)
         if not rows:
-            self.show_status("Nothing to export", error=True)
+            self.show_status(tr("ov.nothing_to_export"), error=True)
             return
         if kind == "clipboard":
             QApplication.clipboard().setText(exporter.rows_to_tsv(rows))
-            self.show_status(f"Copied {len(rows)} rows as a table")
+            self.show_status(tr("ov.copied_rows", n=len(rows)))
             return
         self.export_requested.emit({
             "kind": kind, "rows": rows, "file_name": exporter.scan_file_name(kind),
@@ -785,15 +825,14 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         usable = self.has_capture and not self.loading and not self.history_mode and (
             self.capture_rect is not None or self.snapshot_image is not None or bool(self.texts))
         self.rescan_btn.setEnabled(usable)
-        self.rescan_arrow.setEnabled(usable)
-        self.rescan_btn.setText("Scanning\u2026" if self.loading and self._rescanning else tr("popup.rescan"))
+        self.rescan_menu.setEnabled(usable)
+        self.rescan_btn.setText(tr("ov.scanning") if self.loading and self._rescanning else tr("popup.rescan"))
         if not self.has_capture or (self.capture_rect is None and self.snapshot_image is None and not self.texts):
-            tip = "Nothing to re-scan: this window has no capture"
+            tip = tr("ov.rescan_none")
         elif self.capture_rect is None and self.snapshot_image is None:
-            tip = "Translate the stored text again (this session has no screen area to re-scan)"
+            tip = tr("ov.rescan_text")
         else:
-            tip = ("Smart re-scan: grab the area again; if it changed (a menu closed) the original snapshot "
-                   "is used. Use the arrow for other modes.")
+            tip = tr("ov.rescan_smart")
         self.rescan_btn.setToolTip(tip)
 
     def request_rescan(self, mode: str = MODE_SMART) -> None:
@@ -810,7 +849,7 @@ class MultiLineOverlay(PinnableWindow, QWidget):
 
     def rescan_snapshot(self) -> None:
         if self.snapshot_image is None:
-            self.show_status("No snapshot kept - re-scanning the live screen", error=True)
+            self.show_status(tr("ov.no_snapshot"), error=True)
             self.rescan_requested.emit(MODE_LIVE)
             return
         self._rescanning = True
@@ -824,7 +863,7 @@ class MultiLineOverlay(PinnableWindow, QWidget):
             source, reason = plan_smart(self.snapshot_image, image, previous_had_text=bool(self.texts))
             log.debug("smart re-scan: %s (%s)", source, reason)
             if source == MODE_SNAPSHOT and self.snapshot_image is not None:
-                use, self._rescan_hint = self.snapshot_image, CHANGED_HINT
+                use, self._rescan_hint = self.snapshot_image, tr("popup.hint_changed")
         self._rescanning = True
         live = use is image
         self._rescan_fallback = self.snapshot_image if live and self.snapshot_image is not None else None
@@ -866,12 +905,12 @@ class MultiLineOverlay(PinnableWindow, QWidget):
 
     def _refresh_context_bar(self) -> None:
         ctx = self.effective_context()
-        self.ctx_pill.setText(f"Context: {ctx.label}" + (f"  \u2022  {tr('ctx.shield')}" if ctx.sensitive else ""))
-        self.ctx_pill.setStyleSheet(badge_qss("context", self.theme))
-        index = self.domain_combo.findData(self.domain_override)
-        blocked = self.domain_combo.blockSignals(True)
-        self.domain_combo.setCurrentIndex(max(index, 0))
-        self.domain_combo.blockSignals(blocked)
+        label = tr("dom.general") if ctx.label == "General" else ctx.label
+        self.ctx_pill.setText(label + (f"  \u2022  {tr('ctx.shield')}" if ctx.sensitive else ""))
+        self.ctx_pill.setToolTip(f"{self.ctx_pill.text()}\n{tr('ov.domain_tip')}")
+        self.ctx_pill.setAccessibleName(f"{tr('ov.domain')}: {self.ctx_pill.text()}")
+        for action in self.domain_menu.actions():
+            action.setChecked(action.data() == self.domain_override)
 
     def update_capture(self, image, context: Optional[AppContext], rect=None, profile: Optional[dict] = None) -> None:
         """Show a new capture inside this window instead of closing and recreating it (pinned
@@ -903,6 +942,7 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         while self.lines_layout.count():
             item = self.lines_layout.takeAt(0)
             if item.widget():
+                item.widget().hide()                 # it is deleted later; it must not shine through until then
                 item.widget().deleteLater()
 
     def _hint(self, text: str, error: bool = False) -> QLabel:
@@ -914,12 +954,12 @@ class MultiLineOverlay(PinnableWindow, QWidget):
     # ------------------------------------------------------------ language box
     def _set_combo_text(self, name: str) -> None:
         blocked = self.lang_combo.blockSignals(True)
-        self.lang_combo.setCurrentText(name)
+        self.lang_combo.setCurrentText(display_name(name))
         self.lang_combo.blockSignals(blocked)
 
     def _commit_language(self, text: str) -> None:
         """Called only for a confirmed choice (pick, Enter or focus-out), never per keystroke."""
-        name = find_language(text)
+        name = self._lang_names.get(text) or find_language(text)
         self._set_combo_text(name or self.target_lang)      # invalid text reverts silently
         if name is None or name == self.target_lang:
             return
@@ -950,7 +990,7 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         self.loading = True
         context = self.effective_context()
         self._job_domain = context.domain
-        self.show_loading("Recognizing text\u2026" if image is not None else "Translating\u2026")
+        self.show_loading(tr("popup.recognizing") if image is not None else tr("popup.translating"))
         job = PipelineJob(self.job_id, self.services, self.signals, self.target_lang, context,
                           image=image, texts=texts, use_failure_cache=use_failure_cache,
                           engines=self.profile.get("engines"))
@@ -1022,7 +1062,7 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         self.results = [r for r in results if r.source is not Source.EMPTY]
         if self._rescan_fallback is not None and not any(r.ok for r in self.results):
             fallback, self._rescan_fallback = self._rescan_fallback, None    # live grab had no text
-            self._rescan_hint = CHANGED_HINT
+            self._rescan_hint = tr("popup.hint_changed")
             self.start_job(image=fallback, remember=False)
             return
         self._rescan_fallback = None
@@ -1040,6 +1080,7 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         self._flush_event(render_ms)
         self._after_rescan()
         self.update_rescan_state()
+        self.results_ready.emit()
 
     def _after_rescan(self) -> None:
         if not self._rescanning:
@@ -1048,11 +1089,11 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         lines = len(self.results)
         hint, self._rescan_hint = self._rescan_hint, ""
         if lines and not hint:
-            self.show_status(f"Re-scanned - {lines} line{'s' if lines != 1 else ''}")
+            self.show_status(tr("popup.rescanned", n=lines) if lines != 1 else tr("popup.rescanned_one"))
         elif lines:
             self.show_status(hint, ms=STATUS_MS * 2)
         else:
-            self.show_status("Nothing found", error=True)
+            self.show_status(tr("popup.nothing_found"), error=True)
 
     def on_failed(self, job_id: int, kind: str, message: str) -> None:
         if job_id != self.job_id:
@@ -1062,15 +1103,14 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         self._rescanning, self._rescan_fallback = False, None
         self.update_rescan_state()
         self.update_save_state()
-        self.show_status(f"Failed: {message[:80]}", error=True)
+        self.show_status(tr("ov.failed", reason=message[:80]), error=True)
         if self.history_mode:
             return
         self.clear_cards()
         if kind == "tesseract":
-            text = ("Tesseract OCR was not found. Install it, then set its path under "
-                    "Settings in the tray menu.")
+            text = tr("ov.no_tesseract")
         else:
-            text = f"Something went wrong: {message[:160]}"
+            text = tr("ov.went_wrong", reason=message[:160])
         self.lines_layout.addWidget(self._hint(text, error=True))
         self.lines_layout.addStretch()
 
@@ -1078,8 +1118,7 @@ class MultiLineOverlay(PinnableWindow, QWidget):
     def render_results(self) -> None:
         self.clear_cards()
         if not self.results:
-            msg = ("No text detected in the captured area. Press the hotkey and try a slightly wider selection."
-                   if self.has_capture else "No recent capture. Press the hotkey to select a screen area.")
+            msg = tr("ov.no_text") if self.has_capture else tr("ov.no_capture")
             self.lines_layout.addWidget(self._hint(msg))
         else:
             for result in self.results:
@@ -1094,6 +1133,7 @@ class MultiLineOverlay(PinnableWindow, QWidget):
                     lambda res, note, tags, c=card: self.save_to_glossary_with_meta(res, note, tags, c))
                 card.note_lookup = lambda res=result: self._saved_note(res)
                 card.clicked.connect(self.on_card_clicked)
+                card.activated.connect(self._on_card_activated)
                 card.retry_requested.connect(self.retry_failed)
                 card.speak_requested.connect(self.on_speak)
                 card.edit_translation_requested.connect(self.on_edit_translation)
@@ -1102,7 +1142,8 @@ class MultiLineOverlay(PinnableWindow, QWidget):
                 if result.source_text in self._autocorrected:
                     card.mark_autocorrected(self._autocorrected[result.source_text])
                 self.lines_layout.addWidget(card)
-            self._fit_height(len(self.results))
+            self._on_card_activated(None if self.services.config.get("hover_actions") else self._cards()[0])
+            self._fit_height()
         self.lines_layout.addStretch()
         self._selection_anchor = None
         self.update_save_state()
@@ -1111,11 +1152,24 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         if self.results:
             stagger_in(self._cards(), self._effects_level())
 
-    def _fit_height(self, rows: int) -> None:
+    def _on_card_activated(self, active: Optional[ResultCard]) -> None:
+        """At most one row shows its buttons: the one the mouse or the keyboard focus reached last."""
+        for card in self._cards():
+            if card.active != (card is active):
+                card.set_active(card is active)
+
+    def _fit_height(self) -> None:
+        """Make a new window as tall as its rows need (once: later sizes are the user's)."""
         if self._sized_to_content:
             return
         self._sized_to_content = True
-        target = min(max(rows * 96 + 72, 160), 520)
+        margins = self.lines_layout.contentsMargins()
+        width = self.width() - 2 - margins.left() - margins.right()
+        cards = self._cards()
+        rows = sum(card.heightForWidth(width) for card in cards) + self.lines_layout.spacing() * (len(cards) - 1)
+        self.ensurePolished()
+        chrome = self.container.layout().minimumSize().height() - self.scroll.minimumSizeHint().height()
+        target = min(max(rows + margins.top() + margins.bottom() + chrome, 160), MAX_FIT_HEIGHT)
         screen = QGuiApplication.screenAt(self.geometry().center()) or QGuiApplication.primaryScreen()
         bottom = screen.availableGeometry().bottom()
         y = min(self.y(), bottom - target - 12)
@@ -1146,19 +1200,20 @@ class MultiLineOverlay(PinnableWindow, QWidget):
                 raw, trans = item.get("raw", ""), item.get("translated", "")
                 if keyword and keyword not in raw.lower() and keyword not in trans.lower():
                     continue
-                meta = f"{time_str}  \u2022  \u2192 {lang_str}"
+                meta = f"{time_str} \u2022 \u2192 {display_name(lang_str)}"
                 badge = item.get("source", "")
                 card = ResultCard(raw, trans, pinyin=item.get("pinyin") or pinyin_for_pair(raw, trans),
                                   meta_tag=meta, badge_text=badge, badge_kind=badge_kind_from_text(badge),
-                                  context_text=f"Context: {ctx}" if ctx else "", theme=self.theme,
+                                  context_text=ctx, theme=self.theme,
                                   tts_enabled=self._tts_enabled(),
                                   tts_target_lang=lang_codes(lang_str)["gt"])
                 card.speak_requested.connect(self.on_speak)
+                card.activated.connect(self._on_card_activated)
+                card.set_active(False)
                 self.lines_layout.addWidget(card)
                 shown += 1
         if shown == 0:
-            msg = "No matching results found." if keyword else \
-                "History is empty (stores up to the 100 most recent translations)."
+            msg = tr("ov.history_no_match") if keyword else tr("ov.history_empty")
             self.lines_layout.addWidget(self._hint(msg))
         self.lines_layout.addStretch()
 
@@ -1174,29 +1229,22 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         self.update_view_state()
 
     def update_view_state(self, initial: bool = False) -> None:
-        self.history_btn.setProperty("active", "true" if self.history_mode else "false")
-        self.history_btn.style().unpolish(self.history_btn)
-        self.history_btn.style().polish(self.history_btn)
-        self.context_bar.setVisible(self.has_capture and not self.history_mode)
-        self.action_toolbar.setVisible(not self.history_mode)
-        self.status_line.setVisible(not self.history_mode)
+        for widget in (self.lang_icon, self.lang_combo, self.action_toolbar):
+            widget.setVisible(not self.history_mode)
+        for widget in (self.history_btn, self.history_title, self.history_toolbar):
+            widget.setVisible(self.history_mode)
+        self.act_history.setEnabled(not self.history_mode)
+        self.ctx_pill.setVisible(self.has_capture)
+        self.status_line.setVisible(bool(self.status_line.text()) and not self.history_mode)
         self.update_save_state()
         self.update_rescan_state()
         if self.history_mode:
-            self.title_lbl.hide()
-            self.lang_combo.hide()
-            self.history_toolbar.show()
-            self.history_btn.setText(tr("wiz.back"))
             self.render_history()
         else:
-            self.title_lbl.show()
-            self.lang_combo.show()
-            self.history_toolbar.hide()
-            self.history_btn.setText(tr("popup.history"))
             if initial:
                 return                                # the first job paints its own loading state
             # Returning from history must neither re-translate nor write history again.
             if self.loading:
-                self.show_loading("Translating\u2026")
+                self.show_loading(tr("popup.translating"))
             else:
                 self.render_results()

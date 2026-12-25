@@ -126,7 +126,7 @@ Outputs `dist/ContextualUITranslator.exe` and `dist/SHA256SUMS.txt`. `build.spec
 
 | Hotkey | Action |
 | :--- | :--- |
-| `F8` | Capture screen region to translate |
+| `F8` | Capture screen region to translate. `Tab` changes the mode of the bar: area, Watch, Guide, Lens, selected text |
 | `Ctrl+Shift+F8` | Re-translate last captured region |
 | `Ctrl+Shift+F9` | Translate clipboard text |
 | `Ctrl+Shift+F10` | Translate currently selected text (no OCR) |

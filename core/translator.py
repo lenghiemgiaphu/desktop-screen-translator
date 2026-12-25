@@ -22,6 +22,7 @@ from .engines.chain import ChainOutcome, EngineChain
 from .engines.google import GoogleEngine, default_backend
 from .engines.ratelimit import RateLimiter
 from .glossary import KIND_GLOSSARY, KIND_PACK, LOOKUP_ORDER, Glossary, GlossaryMatch
+from .i18n import tr
 from .languages import lang_codes
 from .pronunciation import pinyin_for_pair
 from .text_utils import (clean_cjk_spaces, clean_for_glossary, collapse_ws, decompose_ui_text, has_han,
@@ -73,21 +74,21 @@ class TranslationResult:
         if self.source is not Source.ERROR:
             return ""
         if self.error_kind == BLOCKED_SENSITIVE:
-            return "Online translation is off for this app (sensitive) - use an offline engine or the glossary"
+            return tr("err.sensitive")
         if self.error_kind == BLOCKED_NO_ENGINE:
-            return "All translation engines are off - turn one on in Settings > Translation engines"
+            return tr("err.no_engine")
         if self.error_kind == BLOCKED_PROFILE:
-            return "This app's profile allows none of the enabled engines - check Settings > Context and Translation engines"
+            return tr("err.profile")
         if self.error_kind == ErrorKind.RATE_LIMIT.value:
             wait = max(1, int(math.ceil(self.retry_after))) if self.retry_after else 0
-            return f"Rate limited - retrying in {wait} s" if wait else "Rate limited - try again in a moment"
+            return tr("err.rate_wait", n=wait) if wait else tr("err.rate")
         if self.error_kind == ErrorKind.BAD_RESPONSE.value:
-            return "Translation service sent an unusable answer - try again"
+            return tr("err.bad_response")
         if self.error_kind == ErrorKind.AUTH.value:
-            return "A translation engine rejected its API key - check Settings > Translation engines"
+            return tr("err.auth")
         if self.error_kind == ErrorKind.QUOTA.value:
-            return "A translation engine's quota is used up - try another engine or wait"
-        return "Translation unavailable. Check your connection and try again."
+            return tr("err.quota")
+        return tr("err.unavailable")
 
     def __post_init__(self) -> None:
         # Results built by hand (tests, history) get the same clean text as translator results.

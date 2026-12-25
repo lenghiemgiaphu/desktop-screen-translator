@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import Dict, Optional
 
+from .i18n import tr
+
 DEFAULT_TARGET_LANG = "Vietnamese"
 
 # Display name -> glossary code ("db") and Google Translate code ("gt")
@@ -32,6 +34,13 @@ OCR_PACKS: Dict[str, str] = {
 def lang_codes(name: str) -> Dict[str, str]:
     """Return {"db": ..., "gt": ...} for a display name (English as fallback)."""
     return LANG_MAP.get(name, LANG_MAP["English"])
+
+
+def display_name(name: str) -> str:
+    """The language's name in the UI language ("Vietnamese" -> "Tiếng Việt"). Settings and stored data keep ``name``."""
+    key = f"lang.{name}"
+    text = tr(key)
+    return name if text == key else text
 
 
 def find_language(text: str) -> Optional[str]:

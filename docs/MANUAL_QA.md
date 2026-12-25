@@ -33,10 +33,10 @@ Use a build with a file `portable.flag` next to the exe, so that your own data i
 ## Application
 - [ ] `python main.py` -> tray icon appears; tooltip shows the hotkey
 - [ ] Press the hotkey, drag over a **Dark Mode** UI (VS Code, Discord) -> text is recognised and the
-      card shows `Context: VS Code (IDE)` (or `Context: General` for unknown apps)
+      footer shows `VS Code (IDE)` (or `General` for unknown apps)
 - [ ] Snip a 3-4 line paragraph -> lines are merged into one card before translation
 - [ ] Snip a menu with shortcuts (Chrome 3-dot menu) -> one card per item, shortcut kept (`... (Ctrl+T)`)
-- [ ] Click `+ Save` on a Google card -> entry appears in `database.json`; scanning it again shows `Local DB`
+- [ ] Click the save icon on a Google row -> entry appears in `glossary.json`; scanning it again shows `Glossary`
 - [ ] Change the target language to Japanese/Korean, quit from the tray, restart -> language is remembered
 - [ ] Type slowly in the language box (`J`, `Ja`, `Jap`) -> **nothing** is translated until you pick/confirm a language
 - [ ] Open History, go back -> no duplicate history entry and no re-translation
@@ -47,15 +47,15 @@ Use a build with a file `portable.flag` next to the exe, so that your own data i
 - [ ] Settings -> **Appearance** offers *Academic Light* and *Studio Dark*; the dialog previews the choice live
 - [ ] After OK, the next capture uses the chosen theme (container, cards, badges, buttons all follow it; no dark
       leftovers in Academic Light, no white patches in Studio Dark); delete the `theme` key from `config.json` -> app starts in Academic Light
-- [ ] Card layout: top pill bar (source badge, context badge, `+ Save`), source row with `Copy`, a thin divider, then the translation with `Copy`
+- [ ] Row layout: translation on top, original under it, source of the answer at the right; the buttons appear on the row under the mouse only
 - [ ] Chinese source text -> Pinyin sub-line appears **under the source**; Chinese translation -> Pinyin appears under the translation
-- [ ] `📌` pins the overlay: it turns navy/blue, `Esc` no longer closes it, a new capture (F8) updates the **same window in place**
+- [ ] The pin icon pins the overlay: it turns navy/blue, `Esc` no longer closes it, a new capture (F8) updates the **same window in place**
       (same position and size, language and domain lock kept); unpin -> `Esc` closes again
-- [ ] Context bar: pill reads `Context: Chrome (Browser)`; choose **Academic** in the compact dropdown -> pill becomes
-      `Context: Chrome (Academic)` and the cards refresh immediately; **Auto** goes back to the detected domain
+- [ ] Footer: it reads `Chrome (Browser)`; click it and choose **Academic** -> it becomes
+      `Chrome (Academic)` and the rows refresh immediately; **Auto** goes back to the detected domain
 - [ ] Choose a domain **while OCR is still running** -> the final cards use the chosen domain (no stale result)
-- [ ] `+ Save` while locked to Academic stores `"context": "academic"` in `database.json`
-- [ ] History view hides the context bar; returning shows it again
+- [ ] Save while locked to Academic stores `"context": "academic"` in `database.json`
+- [ ] History view hides the footer; returning shows it again
 
 ## Multi-monitor / High-DPI
 - [ ] Second monitor: snip text there -> result window opens on that monitor
@@ -87,7 +87,7 @@ Use a build with a file `portable.flag` next to the exe, so that your own data i
       table editor or a proxy)
 - [ ] Unplug the network with telemetry enabled, then choose *Exit* in the tray -> the app is gone within ~2 seconds
 - [ ] Export the glossary while the target language is Japanese -> the CSV/Markdown contains Japanese, not Vietnamese
-- [ ] Capture a screen containing the text `=1+1` and `@SUM(A1)`, save both with `+ Save`, export CSV, open it in Excel ->
+- [ ] Capture a screen containing the text `=1+1` and `@SUM(A1)`, save both with the save icon, export CSV, open it in Excel ->
       the cells show the text, no formula is evaluated
 - [ ] `git status` shows no `config.json`, `history.json`, `session.lock`, `dist/` or `build/`
 
@@ -95,7 +95,7 @@ Use a build with a file `portable.flag` next to the exe, so that your own data i
 - [ ] `pip install -r requirements.txt` (includes `pypinyin`). Capture the English word *Open* with target **Chinese (Simplified)** ->
       the translation row shows Chinese with a Pinyin line underneath (tone marks, e.g. `dǎ kāi`)
 - [ ] Capture Chinese text with target **English** / **Vietnamese** -> the Pinyin line sits under the *source* row
-- [ ] A glossary entry with a hand-written `pinyin` keeps that exact text; click **+ Save** on a Google result, open
+- [ ] A glossary entry with a hand-written `pinyin` keeps that exact text; click the save icon on a Google result, open
       `database.json` in the data folder -> the new entry has the generated `pinyin`; the repository's bundled `database.json` is unchanged
 - [ ] Uninstall `pypinyin` (or run where it is missing) -> translations still work, no Pinyin line, no error in `app.log`
 - [ ] Click `🔊` on the **source** row (English, then Chinese, then Vietnamese text) -> it is read with a matching voice, or the default
@@ -113,22 +113,35 @@ Use a build with a file `portable.flag` next to the exe, so that your own data i
 - [ ] Fresh data folder: start the app -> `glossary.json` does **not** exist yet; `python main.py --check` prints both a Database and a Glossary count
 - [ ] Tray -> *Glossary Manager…* on a fresh install -> empty table; tray -> *Database Manager…* -> the 31 bundled entries; *Open database.json* still opens the file
 - [ ] **Double-click / Edit** a row of the Database Manager whose context is *Global* (e.g. `Downloads`) -> the editor opens, no traceback in `app.log`
-- [ ] Capture English text, click `+ Save` -> the card says `✓ Saved`; `glossary.json` appears with a `GL_0001` entry; `database.json` is unchanged (compare its modified time)
-- [ ] Click `+ Save` again on the same card text in a later scan -> `✓ Already saved`, no duplicate row in the Glossary Manager
+- [ ] Capture English text, click the save icon -> the row shows a green check with the tooltip *Saved*; `glossary.json` appears with a `GL_0001` entry; `database.json` is unchanged (compare its modified time)
+- [ ] Click the save icon again on the same card text in a later scan -> the green check is there at once, no duplicate row in the Glossary Manager
 - [ ] Capture a menu item with a shortcut and ellipsis (`Open…  Ctrl+O`) and Save it -> the stored entry has neither `…` nor `(Ctrl+O)`
 - [ ] Domain-lock *IDE*, save `Branch`; lock *Office*, save `Branch` -> two entries with different contexts
 - [ ] Scan the saved word again -> badge `Glossary • 100%`; a word only in the bundled data -> `Local DB • 100%`
 - [ ] Glossary Manager -> *Import from Database…* -> pick a few entries -> they appear; `database.json` is unchanged
 - [ ] Edit a Glossary row, clear the Pinyin box, OK -> reopen: Pinyin stays empty
-- [ ] Make `glossary.json` read-only or lock it with another program, press `+ Save` -> the card says `Not saved`, nothing is lost; after a few saves `glossary.json.bak1..3` exist
-- [ ] Put garbage into `glossary.json`, restart, press `+ Save` -> the old file is kept as `glossary.json.corrupt`
+- [ ] Make `glossary.json` read-only or lock it with another program, press the save icon -> the card says `Not saved`, nothing is lost; after a few saves `glossary.json.bak1..3` exist
+- [ ] Put garbage into `glossary.json`, restart, press the save icon -> the old file is kept as `glossary.json.corrupt`
 - [ ] **Not covered by automation:** z-order / focus of the result window and the Win32 foreground detection (unchanged in this release)
 
+## Capture bar, result window and watch card (unreleased - never run on a real desktop)
+- [ ] `F8`, then drag at once: the translation appears as before; the bar disappears while dragging and is not in the captured picture.
+- [ ] `F8` with the mouse on the second monitor (also with another scale, also left of the main one): the bar is at the top centre of THAT monitor, the hint at its bottom.
+- [ ] `Tab`, `Shift+Tab` and the arrow keys change the mode and the hint; `Enter` starts *Guide* and *Selected text*; `Esc` and right click leave from every mode.
+- [ ] *Watch*: drag over subtitles -> the watch card appears. *Lens*: drag over a menu -> the translation covers the original text.
+- [ ] *Selected text*: select a word in Notepad, `F8`, click the mode -> that word is translated (the focus must return to Notepad by itself). Repeat in Chrome, Word and VS Code.
+- [ ] Change the language in the bar -> the next translation uses it, and the popup shows it.
+- [ ] Result window at 100, 125, 150 and 200 %: no clipped text or icon, in Vietnamese and English, in all themes. Move the mouse over the rows: nothing moves.
+- [ ] `Tab` through the result window: the row with the focus shows its buttons, `Enter` / `Space` presses them.
+- [ ] The language list opens with its arrow; typing "tiếng nh" and "jap" both find Japanese when the UI is Vietnamese.
+- [ ] Guide card: round corners, dots follow *Back* and *Next*, the keyboard focus stays in the program while its buttons are clicked.
+- [ ] Watch card: round corners without a black or white edge; four corner marks around the area, never read as text; *Change area*, then `Esc`: the old watch goes on.
+
 ## v2.4 Popup, windows and Re-scan (Windows 10 and 11, one and two monitors)
-- [ ] **Toolbar:** `Re-scan v`, `Export v`, `Glossary` and `Save` are on ONE row, Save at the right edge; narrow the popup to its minimum (360 px): nothing clipped, in both themes
+- [ ] **Footer:** the application name, `Re-scan` and `Save` are on ONE row, Save at the right edge; narrow the popup to its minimum (360 px): nothing clipped, in both themes
 - [ ] **Save** twice on the same scan -> `Saved N`, then `Already saved`; Glossary Manager shows no duplicates; Save on a *Local DB* card works; a Latin word the app cannot place shows a `?` pair chip in the manager
-- [ ] **Export v** -> each of the four items; the file holds exactly the cards that were shown (no failed cards), name `scan_YYYYMMDD_HHMM.*`; the inline line says where it went; Export is disabled when only error cards are shown
-- [ ] Tray: left click opens the Glossary Manager (a second click raises the same window), double click starts a capture; menu order Capture, Re-translate, Clipboard, History, Glossary Manager, Export Glossary, Database Manager, Open database.json, Settings, Exit
+- [ ] **⋯ > Export** -> each of the four items; the file holds exactly the cards that were shown (no failed cards), name `scan_YYYYMMDD_HHMM.*`; the inline line says where it went; Export is disabled when only error cards are shown
+- [ ] Tray: left click opens the Glossary Manager (a second click raises the same window), double click starts a capture; the menu has three submenus (*More Ways to Translate*, *Packs and Data*, *Help*) and every entry works
 - [ ] *Export Glossary...* offers *All pairs* and only the pairs that exist; the all-pairs CSV imports back through Glossary Manager -> Import
 - [ ] **Unpinned** popup over Notepad: click Notepad -> the popup goes BEHIND Notepad and is not closed; click the taskbar entry / press F8 -> it returns to the front
 - [ ] **Pinned** popup: click Notepad -> it stays above; unpin while Notepad is active -> it goes behind at once

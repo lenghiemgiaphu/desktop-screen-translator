@@ -18,6 +18,9 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
   reservations are listed in `docs/research/QUESTIONS.md`, RQ4.
 - **X1 v4** (`experiments/x1_senses.py`, `results/x1_senses*`): the same comparison on about 100 terms with several meanings, detected in the languages other than the one scored.
   **No gain shown** for "same domain wins" (-1.4 and -2.2 points, both within the error). Lookup behaviour is unchanged. See `docs/research/QUESTIONS.md`, RQ1d.
+- **Capture bar** (`ui/capture_bar.py`): after `F8` a bar over the frozen screenshot offers five modes (area, Watch, Guide, Lens, selected text) and the target language. Dragging at once translates as before.
+  **Not yet tried on a real desktop.**
+- Watch, Guide, History and Domain Packs in `Ctrl+K`; corner marks around the watched area and *Change area* on the watch card; the guide card shows the progress as dots.
 ### Tests and tooling
 - **Report** (`docs/research/REPORT.template.md`, `scripts/build_report.py`): rewritten around the three experiments on human translations (RQ1b to RQ1d), so it builds from the results
   that exist. The oracle test and the synthetic experiments are no longer quoted with numbers. `--final` lists what is still missing for a final paper.
@@ -28,6 +31,10 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
   result states a verdict on H3. The annotator needs `--cap-height` for `small_font` and accepts at most 3 images per application in the two primary categories.
 - `ruff` now also reports unused names and likely bugs (rules `F` and `B`); 51 unused imports removed. `mypy` also checks `config.py`.
 ### Changed
+- **New result window.** One header line, then the rows with the translation first, then one footer line. With the same three lines the first translation starts 54 px from the top instead of 199 px.
+  Only the active row shows its buttons. Export, History, Glossary, the domain and the other ways to re-scan are in the `⋯` menu. A window size that you saved earlier is kept. **Not yet tried on a real desktop.**
+- The tray menu has 12 entries instead of 18; the rest moved into three submenus, nothing was removed.
+- The popup, its messages, error texts, language names and the messages of the tray icon are now translated too; before, many were English in the Vietnamese interface.
 - `ui/result_card.py` holds the result card; it was moved out of `ui/overlay.py` (1681 to 1190 lines) without a change in behaviour or appearance.
 - **One translation path.** The default setup (only Google) and a list of several engines now run the same code in `core/engines/chain.py`; the second copy in `core/translator.py` is gone.
   3000 random scenarios gave the same requests, translations and errors as before in the default setup. With several engines the behaviour improves:

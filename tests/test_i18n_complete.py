@@ -140,6 +140,7 @@ class PopupAtMinimumWidthTests(unittest.TestCase):
         from PyQt5.QtWidgets import QApplication, QPushButton
         import make_screenshots as ms
         from core.context_detector import AppContext
+        from ui.controls import ElidedButton
         from ui.overlay import MIN_POPUP_SIZE, MultiLineOverlay
         app = QApplication.instance() or QApplication([])
         for lang in ("en", "vi"):
@@ -154,6 +155,8 @@ class PopupAtMinimumWidthTests(unittest.TestCase):
                     app.processEvents()
                 self.assertLessEqual(overlay.width(), MIN_POPUP_SIZE[0] + 2, lang)
                 for btn in overlay.findChildren(QPushButton):
+                    if isinstance(btn, ElidedButton):
+                        continue                                # shortened with "…" on purpose; the tooltip has it all
                     if btn.isVisible() and btn.text().strip() and btn.parent() is not None:
                         need = btn.fontMetrics().horizontalAdvance(btn.text())
                         self.assertLessEqual(need, btn.width(), f"{lang}: '{btn.text()}' is clipped ({need} > {btn.width()})")

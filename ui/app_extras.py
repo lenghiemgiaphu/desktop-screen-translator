@@ -301,10 +301,14 @@ class AppExtras(QObject):
 
     # ------------------------------------------------------------------------------------- lens
     def toggle_lens(self) -> None:
-        from ui.lens import LensOverlay
         if self.lens is not None and self.lens.isVisible():
             self.lens.dismiss()
             return
+        self.show_lens()
+
+    def show_lens(self) -> None:
+        """Put the translations of the last capture over the original text."""
+        from ui.lens import LensOverlay
         overlay = self.ctl.overlay
         payload = overlay.lens_payload() if overlay is not None else None
         if payload is None or overlay.capture_rect is None:
@@ -552,6 +556,12 @@ class AppExtras(QObject):
             self.ctl.notify(i18n.tr("ok"))
         elif command_id == "lens":
             self.toggle_lens()
+        elif command_id == "watch":
+            self.ctl.toggle_watch()
+        elif command_id == "guide":
+            self.ctl.toggle_guide()
+        elif command_id == "packs":
+            self.ctl.open_packs()
 
     def shutdown(self) -> None:
         self._theme_timer.stop()

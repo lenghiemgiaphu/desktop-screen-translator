@@ -23,6 +23,7 @@ from PyQt5.QtGui import QGuiApplication
 from PyQt5.QtWidgets import QWidget
 
 from config import sanitize_geometry
+from core.i18n import tr
 from ui import zorder
 from ui.effects import alive
 
@@ -107,9 +108,7 @@ class PinnableWindow:
         button.setProperty("active", "true" if self.pinned else "false")
         button.style().unpolish(button)
         button.style().polish(button)
-        button.setToolTip("Pinned: stays on top, even when you click another window. Click to unpin."
-                          if self.pinned else
-                          "Pin: keep this window on top. Unpinned, it goes behind the window you click.")
+        button.setToolTip(tr("pin.on") if self.pinned else tr("pin.off"))
 
     # ------------------------------------------------------------------ z-order
     def bring_to_front(self) -> None:

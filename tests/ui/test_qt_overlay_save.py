@@ -41,7 +41,7 @@ def test_save_stores_clean_text_in_the_glossary_and_never_in_the_database(qtbot,
     (card,) = _cards(overlay)
     assert "Google" in _labels(card)
     card.save_btn.click()
-    assert card.save_btn.text() == "\u2713 Saved"
+    assert card.save_btn.accessibleName() == "Saved"
     stored = json.loads(glossary.path.read_text(encoding="utf-8"))
     entry = stored["GL_0001"]
     assert (entry["en"], entry["vi"], entry["src_lang"]) == ("Download", "Tải về", "en")
@@ -60,7 +60,7 @@ def test_second_save_of_the_same_thing_says_already_saved(qtbot, services, gloss
     qtbot.addWidget(card)
     card.save_requested.connect(lambda res: overlay.save_to_glossary(res, card))
     card.save_btn.click()
-    assert card.save_btn.text() == "\u2713 Already saved"
+    assert card.save_btn.accessibleName() == "Already saved"
     assert len(glossary) == 1
 
 
@@ -85,8 +85,9 @@ def test_failed_save_is_reported_and_nothing_is_stored(qtbot, services, glossary
     (card,) = _cards(overlay)
     with mock.patch.object(Glossary, "save", side_effect=OSError("disk full")):
         card.save_btn.click()
-    assert card.save_btn.text() == "Not saved"
+    assert card.save_btn.accessibleName() == "Not saved"
     assert "disk full" in card.save_btn.toolTip()
+    assert overlay.status_line.text() == "Not saved"               # said in words too: the button is only an icon
     assert len(glossary) == 0
 
 
@@ -95,7 +96,7 @@ def test_a_wrong_language_guess_is_stored_as_undetermined_not_dropped(qtbot, ser
     overlay = _overlay(qtbot, services, ["hello world"])           # Latin text, target English, translation differs
     (card,) = _cards(overlay)
     card.save_btn.click()
-    assert card.save_btn.text() == "\u2713 Saved"
+    assert card.save_btn.accessibleName() == "Saved"
     assert glossary.get_entry("GL_0001")["src_lang"] == "und"
 
 
@@ -104,7 +105,7 @@ def test_identical_source_and_translation_is_not_saved(qtbot, services, config, 
     overlay = _overlay(qtbot, services, ["hello world"])
     (card,) = _cards(overlay)
     card.save_btn.click()
-    assert card.save_btn.text() == "Not saved"
+    assert card.save_btn.accessibleName() == "Not saved"
     assert len(glossary) == 0
 
 
@@ -124,7 +125,7 @@ def test_quick_note_and_tags_are_saved_from_the_card(qtbot, services, glossary):
     card.tags_edit.setText("ui, menu, ")
     card.note_edit.returnPressed.emit()
     assert card.note_box is None
-    assert card.save_btn.text() == "\u2713 Saved"
+    assert card.save_btn.accessibleName() == "Saved"
     entry = json.loads(glossary.path.read_text(encoding="utf-8"))["GL_0001"]
     assert (entry["note"], entry["tags"]) == ("greeting", ["ui", "menu"])
 
