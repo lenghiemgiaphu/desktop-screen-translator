@@ -114,3 +114,41 @@ python scripts/measure_latency.py --compare "$env:TEMP\before.json" "$env:TEMP\a
 ```
 Each of the first two takes one to a few minutes; leave the computer alone meanwhile. `--cold` leaves out the head start only, not the thread limit.
 Windows does not report the CPU time of child processes, so the CPU figure means nothing there.
+
+## Second round: Windows
+**The owner's measurement** (2026-12-25, Windows 11, 12 cores, Python 3.12.10, ten language packs, 8 scans per case, SYNTHETIC screens, instant engine): `--cold` against
+the head start, median over all scans **3410 -> 2805 ms**, geometric mean ratio 0.825 [0.783, 0.841], 660 ms saved on the median case, same output everywhere.
+The gain is far smaller than on the cloud machine (0.407): a Tesseract pass takes about 3.3 s there instead of 0.3 s, and a selection of 300 ms hides
+only a small part of that. Even a single word took 3.1 s. (The CPU figure x0.54 of that report is void: Windows does not report child processes.)
+
+**Amendment 3** (after that measurement, before any measurement of the change). Candidate: keep one loaded process ready *between* captures, for a block of
+text (mode 6) and for a single line (mode 7), and replace a used one at once. The script therefore waits 4 s between captures (`--gap`), about the time to read
+a translation, and starts like the application, with the processes loaded. Rules 1 to 5 stay, with two additions. CPU: a process counts for the capture that uses
+it, so only the initial load and a final leftover are extra. Memory: at most 600 MB in total with ten packs, and a setting must switch it off. **Goal on the owner's
+computer: a median of at most 1000 ms**, and a single line as well. *Look for Tesseract once* is tested again there, because its stage took 32 to 51 ms on Windows.
+
+### Where the 3 seconds go (measured on the owner's computer, Tesseract 5.5.3, menu image, median of 5)
+| Languages | ms |
+| :-- | --: |
+| `eng` alone | 218 |
+| `chi_sim` / `jpn` / `kor` alone (packs of 53 / 36 / 15 MB that also hold the older recogniser) | 1092 / 808 / 699 |
+| all ten | 3258 |
+| all ten, process already loaded: from sending the image to the complete table | **259** |
+
+So about 3.0 of 3.3 s is loading, repeated for every capture. A loaded process holds 374 MB. All five loaded runs gave the same bytes as the ordinary way.
+
+**The memory limit of Amendment 3 is not met:** two processes hold about 750 MB with these ten packs, not 600. The owner was asked and chose two processes
+(2026-12-25), because one process would leave single lines at about 3 s. With smaller packs it is less (about 225 MB each on the cloud machine).
+
+**Rejected: `--oem 1`** (load only the newer recogniser). It cuts the ordinary run from 3258 to 1858 ms and the memory to 237 MB, but of 117 synthetic images only
+51 gave the same table and 34 gave other words (5 of the 39 undisturbed images). Some words were better, some worse; rule 1 allows no difference.
+
+**Found on the way:** the owner's `vie.traineddata` was damaged (bytes replaced as if it were text). Tesseract lists such a pack and then skips it silently, so all
+OCR there ran without Vietnamese. The application now reports damaged packs (`core/ocr_packs.py`). All Windows figures above are without the Vietnamese pack.
+After the owner agreed, it was replaced by the official one (tessdata_fast 4.1.0): all ten packs load, 3176 ms for the same image.
+
+### Second round on the cloud machine
+Ten packs (small ones, so loading is only about 0.5 s), 3 scans per case, 1.5 s between captures, `--cold` against processes kept ready: ratio 0.280 [0.267, 0.302],
+single line 561 -> 89 ms, same output, CPU x1.11. The case with a second pass (code, dark) gains least, 0.80. A version that also kept the second-pass mode ready
+reached 0.231, but would hold a third process. **The goal on the owner's computer is
+NOT YET CHECKED**: the 259 ms above are Tesseract alone, not the application.

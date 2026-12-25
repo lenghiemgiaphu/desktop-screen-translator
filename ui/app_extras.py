@@ -101,6 +101,7 @@ class AppExtras(QObject):
         self._hover_timer = QTimer(self)
         self._hover_timer.timeout.connect(self._hover_tick)
         self.apply_hover()
+        QTimer.singleShot(1500, self.keep_ocr_ready)
         QTimer.singleShot(2500, self.maintenance)
         QTimer.singleShot(4000, self.startup_update_check)
         self._update_timer = QTimer(self)
@@ -169,6 +170,15 @@ class AppExtras(QObject):
         ocr = self.ctl.ocr
         if isinstance(ocr, AutoOcr):
             ocr.configure(self.config.get("ocr_engine"), self.config.get("ocr_languages") or [])
+            self.keep_ocr_ready()
+
+    def keep_ocr_ready(self) -> None:
+        """After the start and after a change of the settings: load the OCR models before the first capture asks for them."""
+        ocr = self.ctl.ocr
+        if isinstance(ocr, AutoOcr):
+            ocr.keep_ready = bool(self.config.get("ocr_keep_ready"))
+            if ocr.keep_ready:
+                self.pool.start(_FuncJob("prepare", ocr.warm_up, self.signals))
 
     def ocr_availability(self) -> Dict[str, bool]:
         ocr = self.ctl.ocr

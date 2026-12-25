@@ -19,6 +19,8 @@ from PIL import Image
 log = logging.getLogger(__name__)
 
 MAX_WAIT_S = 60.0                  # a process that got no image by then (cancelled capture) is stopped: it holds > 100 MB
+IDLE_S = 30 * 60.0                 # the same when processes are kept ready: nobody captured anything for this long
+MAX_FAILURES = 3                   # after so many processes that did not work, only the ordinary way is used
 
 Key = Tuple[str, str, int]         # Tesseract program, languages, page segmentation mode
 
@@ -61,50 +63,72 @@ class WarmProcess:
 
 
 class WarmStart:
-    """The processes that wait for the next capture. Used from several threads."""
+    """The processes that wait for the next image. Used from several threads.
 
-    def __init__(self, max_wait: float = MAX_WAIT_S):
-        self._max_wait = max_wait
+    ``keep``: a used process is replaced at once, so the next capture finds one that has finished loading, even when the
+    selection takes less time than the loading."""
+
+    def __init__(self, max_wait: float = MAX_WAIT_S, idle: float = IDLE_S):
+        self.keep = False
+        self._max_wait, self._idle = max_wait, idle
         self._waiting: Dict[Key, WarmProcess] = {}
+        self._wanted: List[Key] = []
         self._lock = threading.Lock()
         self._timer: Optional[threading.Timer] = None
-        self._broken = False                              # it failed once here: do not lose time with it again
+        self._failures = 0
 
     def start(self, command: str, languages: str, psms: Sequence[int]) -> None:
-        """Replace whatever is waiting by a process for each mode in ``psms``."""
-        keys = [(command, languages, psm) for psm in psms]
+        """Have one process waiting for each mode in ``psms``; those for another program or other languages are stopped."""
         with self._lock:
-            if self._broken:
-                return
-            old = [self._waiting.pop(key) for key in list(self._waiting) if key not in keys]
-            try:
-                for key in keys:
-                    if key not in self._waiting:
-                        self._waiting[key] = WarmProcess(key)
-            except OSError as exc:
-                log.info("Tesseract could not be started early: %s", type(exc).__name__)
-            self._restart_timer()
+            keys = [(command, languages, psm) for psm in psms]
+            self._wanted = keys
+            old = self._fill()
         self._stop(old)
+
+    def finished(self) -> None:
+        """An image was read: replace the used processes, or stop what is left. Does not delay the caller."""
+        if self.keep:
+            threading.Thread(target=self._renew, daemon=True).start()
+        else:
+            self.clear()
+
+    def _renew(self) -> None:
+        with self._lock:
+            old = self._fill()
+        self._stop(old)
+
+    def _fill(self) -> List[WarmProcess]:
+        """Start what is wanted and missing; returns what is no longer wanted. The caller holds the lock."""
+        old = [self._waiting.pop(key) for key in list(self._waiting) if key not in self._wanted]
+        try:
+            for key in self._wanted if self._failures < MAX_FAILURES else ():
+                if key not in self._waiting:
+                    self._waiting[key] = WarmProcess(key)
+        except OSError as exc:
+            log.info("Tesseract could not be started early: %s", type(exc).__name__)
+        self._restart_timer()
+        return old
 
     def read(self, command: str, languages: str, psm: int, image: Image.Image, timeout: float) -> Optional[Dict[str, list]]:
         """The result of a waiting process, or ``None``: none fits or it failed."""
+        key = (command, languages, psm)
         with self._lock:
-            process = self._waiting.pop((command, languages, psm), None)
+            process = self._waiting.pop(key, None)
         if process is None:
             return None
         try:
             return process.read(image, timeout)
         except Exception as exc:  # noqa: BLE001 - the ordinary way follows and reports a real problem
-            log.warning("Tesseract started early did not work (%s); not used again in this session", type(exc).__name__)
-            self._broken = True
+            log.warning("Tesseract started early did not work (%s)", type(exc).__name__)
+            # A time-out costs the user half a minute: never risk it twice.
+            self._failures += MAX_FAILURES if isinstance(exc, subprocess.TimeoutExpired) else 1
             return None
 
     def clear(self) -> None:
-        """Stop what is still waiting."""
+        """Stop everything that is waiting, until the next :meth:`start`."""
         with self._lock:
-            old = list(self._waiting.values())
-            self._waiting.clear()
-            self._restart_timer()
+            self._wanted = []
+            old = self._fill()
         self._stop(old)
 
     def _restart_timer(self) -> None:
@@ -112,7 +136,7 @@ class WarmStart:
             self._timer.cancel()
             self._timer = None
         if self._waiting:
-            self._timer = threading.Timer(self._max_wait, self.clear)
+            self._timer = threading.Timer(self._idle if self.keep else self._max_wait, self.clear)
             self._timer.daemon = True
             self._timer.start()
 

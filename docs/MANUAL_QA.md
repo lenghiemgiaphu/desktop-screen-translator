@@ -314,3 +314,5 @@ v3.0 was written in a sandbox without a Windows desktop and without PyQt5. Run `
 - [ ] `F8`, then `Esc`: `tesseract.exe` is gone from the Task Manager after a minute at most. `F8`, then Exit in the tray: it is gone at once.
 - [ ] Watch mode on a video while you make several captures: both keep working.
 - [ ] Translate two captures with Google within a minute; then put the computer to sleep, wake it and translate again.
+- [ ] Start the application, wait 10 s, capture a menu and then a single button: both appear in about a second or less. The Task Manager shows two waiting `tesseract.exe`; both are gone after Exit.
+- [ ] Settings > OCR > *Keep Tesseract ready* off: no `tesseract.exe` waits any more, captures still work.

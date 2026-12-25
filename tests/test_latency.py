@@ -1,7 +1,10 @@
 """What makes a translation appear sooner: Tesseract started early, one connection for several requests, no thread fights."""
 import json
+import os
+import struct
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import unittest
@@ -16,6 +19,7 @@ import core.ocr_warm as warm
 from core.engines.google import KEEP_ALIVE_S, _TimedRequests
 from core.ocr.selector import AutoOcr
 from core.ocr.tesseract import TesseractBackend
+from core.ocr_packs import damaged_packs
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import measure_latency as ml  # noqa: E402
@@ -74,15 +78,45 @@ class WarmStartTests(unittest.TestCase):
         self.assertIsNotNone(fake.processes[0].poll())
         self.assertIsNone(fake.processes[1].poll())
 
-    def test_a_failure_falls_back_and_is_not_repeated(self):
-        for code in ("import sys; sys.exit(1)", "print('no table')", "import time; time.sleep(60)"):
+    def test_a_failure_falls_back_and_is_given_up_at_the_third_or_at_a_time_out(self):
+        for code, tries in (("import sys; sys.exit(1)", 3), ("print('no table')", 3), ("import time; time.sleep(60)", 1)):
             with self.subTest(code):
                 starts, fake = warm.WarmStart(), self.use(code)
-                starts.start("tess", "eng", (6,))
-                self.assertIsNone(starts.read("tess", "eng", 6, IMAGE, 0.5))
-                self.assertIsNotNone(fake.processes[0].poll())
-                starts.start("tess", "eng", (6,))
-                self.assertEqual(len(fake.processes), 1)
+                for _ in range(5):
+                    starts.start("tess", "eng", (6,))
+                    self.assertIsNone(starts.read("tess", "eng", 6, IMAGE, 20 if tries > 1 else 0.5))
+                self.assertEqual(len(fake.processes), tries)
+                self.assertTrue(all(p.poll() is not None for p in fake.processes))
+
+    def test_a_used_process_is_replaced_and_there_are_never_more_than_asked_for(self):
+        fake = self.use(ANSWER)
+        self.starts.keep = True
+        self.starts.start("tess", "eng", (6, 7))
+        self.assertEqual(self.starts.read("tess", "eng", 6, IMAGE, 20)["text"], ["Settings"])
+        self.assertIsNone(self.starts.read("tess", "eng", 11, IMAGE, 20))          # a second pass: takes the ordinary way
+        self.starts._renew()
+        self.assertEqual([c[6] for c in fake.commands], ["6", "7", "6"])
+        self.starts.start("tess", "eng", (6, 7))                                   # the next hotkey: everything is there
+        self.assertEqual(len(fake.commands), 3)
+        self.starts.start("tess", "vie", (6, 7))                                   # other languages in Settings
+        self.assertTrue(all(p.poll() is not None for p in fake.processes[:3]))
+        self.assertEqual([c[6] for c in fake.commands[3:]], ["6", "7"])
+
+    def test_nothing_starts_again_after_the_application_has_closed_it(self):
+        fake = self.use(ANSWER)
+        self.starts.keep = True
+        self.starts.start("tess", "eng", (6,))
+        self.starts.clear()
+        self.starts._renew()                                                       # a scan that ends during the exit
+        self.assertEqual(len(fake.processes), 1)
+        self.assertIsNotNone(fake.processes[0].poll())
+
+    def test_kept_processes_are_stopped_after_a_long_pause(self):
+        fake = self.use(ANSWER)
+        starts = warm.WarmStart(idle=0.05)
+        starts.keep = True
+        starts.start("tess", "eng", (6,))
+        fake.processes[0].wait(20)
 
     def test_a_cancelled_capture_leaves_no_process(self):
         fake = self.use(ANSWER)
@@ -109,6 +143,17 @@ class EngineTests(unittest.TestCase):
         first.warm_up.assert_called_once_with()
         second.warm_up.assert_not_called()
 
+    def test_a_program_that_answered_is_not_asked_again_until_the_path_changes(self):
+        with mock.patch.object(oe, "pytesseract") as fake:
+            fake.pytesseract.tesseract_cmd = "one"
+            backend = TesseractBackend(oe.OcrEngine())
+            self.assertTrue(backend.is_available() and backend.is_available())
+            self.assertEqual(fake.get_tesseract_version.call_count, 1)
+            fake.pytesseract.tesseract_cmd = "two"
+            fake.get_tesseract_version.side_effect = OSError
+            self.assertFalse(backend.is_available() or backend.is_available())
+            self.assertEqual(fake.get_tesseract_version.call_count, 3)         # missing: look again, it may be installed now
+
     def test_tesseract_gets_one_thread_unless_the_user_chose_another_number(self):
         for given, expected in (({}, "1"), ({"OMP_THREAD_LIMIT": "3"}, "3")):
             with mock.patch.object(oe, "pytesseract") as fake, mock.patch.dict(oe.os.environ, given):
@@ -130,6 +175,24 @@ class EngineTests(unittest.TestCase):
             early = backend.recognize(image)
         self.assertTrue(cold.blocks)
         self.assertEqual(early.blocks, cold.blocks)
+
+
+class DamagedPackTests(unittest.TestCase):
+    def test_a_pack_saved_as_text_or_cut_off_is_found_and_a_good_one_is_not(self):
+        head = struct.pack("<i4q", 4, -1, 36, 200, -1)
+        good = head + bytes(range(256)) * 2
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict("os.environ", {"TESSDATA_PREFIX": folder}):
+            files = {"good": good, "text": good.decode("utf-8", "replace").encode("utf-8"), "cut": good[:100], "empty": b"",
+                     "web": b"<!DOCTYPE html><html>not found</html>" * 20}
+            for name, data in files.items():
+                (Path(folder) / f"{name}.traineddata").write_bytes(data)
+            self.assertEqual(damaged_packs("tess", [*files, "missing"]), ["text", "cut", "empty", "web"])
+
+    def test_an_unknown_folder_gives_no_warning(self):
+        with mock.patch.dict("os.environ"):
+            os.environ.pop("TESSDATA_PREFIX", None)
+            self.assertEqual(damaged_packs("", ["eng"]), [])
+            self.assertEqual(damaged_packs("/nowhere/tesseract", ["eng"]), [])
 
 
 class ConnectionTests(unittest.TestCase):

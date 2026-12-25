@@ -429,3 +429,21 @@ def test_the_hotkey_prepares_ocr_and_engine_off_the_gui_thread_and_sends_nothing
     tesseract.warm_up.assert_called_once_with()
     assert backend.calls == []
     assert not isinstance(stub.signals.done.emit.call_args.args[1], Exception)
+
+
+def test_keep_ready_setting_reaches_the_ocr_engine(config):
+    from types import SimpleNamespace
+    from unittest import mock
+
+    from core.ocr.selector import AutoOcr
+    from core.ocr.tesseract import TesseractBackend
+    from core.ocr_engine import OcrEngine
+    from ui.app_extras import AppExtras
+    ocr = AutoOcr({"tesseract": TesseractBackend(OcrEngine())}, "tesseract")
+    started = []
+    stub = SimpleNamespace(ctl=SimpleNamespace(ocr=ocr), config=config, pool=SimpleNamespace(start=started.append), signals=mock.Mock())
+    AppExtras.keep_ocr_ready(stub)
+    assert ocr.keep_ready and len(started) == 1
+    config.update(ocr_keep_ready=False)
+    AppExtras.keep_ocr_ready(stub)
+    assert not ocr.keep_ready and len(started) == 1

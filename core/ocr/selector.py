@@ -85,6 +85,16 @@ class AutoOcr:
         if e is not None:
             e.auto_group_paragraphs = value
 
+    @property
+    def keep_ready(self) -> bool:
+        return getattr(self._engine(), "keep_ready", False)
+
+    @keep_ready.setter
+    def keep_ready(self, value: bool) -> None:
+        e = self._engine()
+        if e is not None:
+            e.keep_ready = value
+
     def configure(self, mode: Optional[str] = None, languages: Optional[Sequence[str]] = None) -> None:
         if mode is not None:
             self.mode = sanitize_mode(mode)

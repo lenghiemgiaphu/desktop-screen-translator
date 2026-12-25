@@ -24,7 +24,7 @@ class TesseractBackend(OcrBackend):
         self.engine.lang = value
 
     def is_available(self) -> bool:
-        return OcrEngine.is_available()
+        return self.engine.seen_available()
 
     def warm_up(self) -> None:
         self.engine.warm_up()

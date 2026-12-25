@@ -24,6 +24,7 @@ from core.engines.registry import ENGINE_LABELS, build_engine, sanitize_engine_l
 from core.i18n import LANGUAGES, tr
 from core.languages import OCR_PACKS, PREFERRED_OCR_LANGS, display_name
 from core.netpolicy import endpoint_problem, host_of
+from core.ocr_packs import damaged_packs
 from ui.context_settings import ContextPage
 from ui.form_kit import (CONTROL_WIDTH, Combo, Group, Page, SearchBox, SettingRow, Spin, Switch, ThemePicker, button, dress,
                          theme_label)
@@ -306,14 +307,17 @@ class SettingsDialog(QDialog):
                                     else tr("fk.not_installed", name=label)) for value, label in labels.items()], c.get("ocr_engine"))
         self.group_cb = Switch(c.get("auto_group_paragraphs"))
         self.invert_cb = Switch(c.get("dark_mode_auto_invert"))
+        self.ready_cb = Switch(c.get("ocr_keep_ready"))
         chosen = c.get("ocr_languages") or self.installed
         self.lang_boxes: Dict[str, QCheckBox] = {}
+        damaged = damaged_packs(find_tesseract(c.get("tesseract_path")) or "", self.installed)
         packs = QWidget()
         packs.setObjectName("Plain")
         grid = QGridLayout(packs)
         grid.setContentsMargins(0, 0, 0, 0)
         for i, lang in enumerate(self.installed):
-            box = QCheckBox(ocr_language_label(lang))
+            name = ocr_language_label(lang)
+            box = QCheckBox(tr("fk.pack_damaged", name=name) if lang in damaged else name)
             box.setToolTip(lang)
             box.setChecked(lang in chosen)
             self.lang_boxes[lang] = box
@@ -334,7 +338,8 @@ class SettingsDialog(QDialog):
             Group(tr("fk.group_recognition"), (
                 SettingRow(tr("set.ocr_engine"), self.engine_combo, tr("fk.ocr_engine_hint")),
                 SettingRow(tr("fk.merge_lines"), self.group_cb, tr("fk.merge_lines_hint")),
-                SettingRow(tr("fk.invert"), self.invert_cb, tr("fk.invert_hint")))),
+                SettingRow(tr("fk.invert"), self.invert_cb, tr("fk.invert_hint")),
+                SettingRow(tr("fk.keep_ready"), self.ready_cb, tr("fk.keep_ready_hint")))),
             Group(tr("st.ocr_languages"), (
                 SettingRow("", packs, tr("fk.ocr_packs_hint") if self.installed else tr("st.no_supported_packs_found"), below=True,
                            keywords=" ".join((tr("st.ocr_languages"), *self.installed, *map(ocr_language_label, self.installed)))),)),
@@ -345,6 +350,7 @@ class SettingsDialog(QDialog):
             self.engine_combo.setCurrentIndex(0)
             self.group_cb.setChecked(True)
             self.invert_cb.setChecked(True)
+            self.ready_cb.setChecked(True)
             for b in self.lang_boxes.values():
                 b.setChecked(True)
         self._reset_fns[2] = reset
@@ -831,6 +837,7 @@ class SettingsDialog(QDialog):
             "ocr_engine": self.engine_combo.currentData(),
             "auto_group_paragraphs": self.group_cb.isChecked(),
             "dark_mode_auto_invert": self.invert_cb.isChecked(),
+            "ocr_keep_ready": self.ready_cb.isChecked(),
             "translation_engines": engines,
             "engine_settings": {k: v for k, v in self._settings_cache.items() if v},
             "sync_folder": self.sync_edit.text().strip(),

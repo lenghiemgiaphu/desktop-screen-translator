@@ -21,6 +21,7 @@ from core.glossary import KIND_DATABASE, KIND_GLOSSARY, Glossary
 from core.history import HistoryStore
 from core.languages import PREFERRED_OCR_LANGS
 from core.ocr_engine import OcrEngine, available_languages
+from core.ocr_packs import damaged_packs
 from core.session_guard import SessionGuard
 from core.telemetry import TelemetryDispatcher, exception_payload
 from core.translator import HybridTranslator
@@ -60,7 +61,9 @@ def run_check() -> int:
         cfg_mod.configure_tessdata(tess)
         import pytesseract
         print(f"  version     : {pytesseract.get_tesseract_version()}")
-        print(f"  OCR langs   : {available_languages(PREFERRED_OCR_LANGS)}")
+        languages = available_languages(PREFERRED_OCR_LANGS)
+        damaged = damaged_packs(tess, languages.split("+"))
+        print(f"  OCR langs   : {languages}{'; DAMAGED, install again: ' + ', '.join(damaged) if damaged else ''}")
     database = Glossary(cfg_mod.data_dir() / "database.json", kind=KIND_DATABASE)
     glossary = Glossary(cfg_mod.data_dir() / "glossary.json", kind=KIND_GLOSSARY)
     print(f"Database      : {len(database)} entries ({database.path})")
@@ -226,6 +229,9 @@ def build_app():
             if not OcrEngine.is_available():
                 self.tray.showMessage(cfg_mod.APP_NAME, tr("msg.no_tesseract"),
                                       QSystemTrayIcon.Warning, 8000)
+            elif self.damaged_packs:
+                self.tray.showMessage(cfg_mod.APP_NAME, tr("msg.damaged_packs", names=", ".join(self.damaged_packs)),
+                                      QSystemTrayIcon.Warning, 8000)
             if self.telemetry.configured and not self.config.get("telemetry_prompted"):
                 QTimer.singleShot(800, self._ask_telemetry_consent)   # once the event loop runs
 
@@ -306,7 +312,11 @@ def build_app():
             if tess:
                 OcrEngine.set_tesseract(tess)
             preferred = self.config.get("ocr_languages") or PREFERRED_OCR_LANGS
-            self.ocr.lang = available_languages(preferred) if tess else "eng"
+            languages = available_languages(preferred).split("+") if tess else ["eng"]
+            self.damaged_packs = damaged_packs(tess or "", languages)
+            if self.damaged_packs:                              # Tesseract would skip them too, but without telling anybody
+                log.warning("damaged OCR language packs: %s", ", ".join(self.damaged_packs))
+            self.ocr.lang = "+".join(lang for lang in languages if lang not in self.damaged_packs) or "eng"
             self.ocr.dark_mode_auto_invert = self.config.get("dark_mode_auto_invert")
             self.ocr.auto_group_paragraphs = self.config.get("auto_group_paragraphs")
             if hasattr(self, "extras"):

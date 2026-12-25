@@ -55,7 +55,8 @@ DEFAULT_PSMS = (6, 7, 11)          # superset; the engine picks two of them per 
 MIN_WEAK_LINE_ALNUM = 4            # a low-confidence line must spell at least this many characters
 SPACE_GAP_RATIO = 0.3              # gap < 0.3 x average glyph width => no space between tokens
 OCR_TIMEOUT_S = 30                 # a hung tesseract.exe must not block a worker thread forever
-WARM_PSMS = (6,)                   # mode(s) started early: 6 is the first pass of every capture with several lines
+WARM_PSMS = (6,)                   # mode started early: 6 is the first pass of every capture with several lines
+READY_PSMS = (6, 7)                # modes kept ready between captures: 7 is the first pass of a single line
 FAST_PATH_CONF = 88.0              # first pass at least this confident => skip the other passes
 
 # layout-grouping tunables (all relative to the median line height)
@@ -722,6 +723,7 @@ class OcrEngine:
         self.auto_group_paragraphs = auto_group_paragraphs
         self.parallel = parallel
         self._warm = WarmStart()
+        self._found = ""                            # the Tesseract program that has answered
         if tesseract_cmd:
             self.set_tesseract(tesseract_cmd)
 
@@ -741,11 +743,30 @@ class OcrEngine:
         except Exception:  # noqa: BLE001
             return False
 
+    @property
+    def keep_ready(self) -> bool:
+        """Keep Tesseract loaded between captures. Costs memory, saves the loading time of every capture."""
+        return self._warm.keep
+
+    @keep_ready.setter
+    def keep_ready(self, value: bool) -> None:
+        self._warm.keep = bool(value)
+        if not value:
+            self._warm.clear()
+
+    def seen_available(self) -> bool:
+        """``is_available``, but a program that answered once is not started again just to ask. If it disappears, the
+        next scan fails with the usual message."""
+        command = pytesseract.pytesseract.tesseract_cmd if pytesseract is not None else ""
+        if not command or self._found != command:
+            self._found = command if self.is_available() else ""
+        return bool(self._found)
+
     def warm_up(self) -> None:
-        """An image will come soon: load the language models now. What is not used is stopped after the next image."""
+        """An image will come soon: load the language models now."""
         if pytesseract is not None:
             limit_threads()
-            self._warm.start(pytesseract.pytesseract.tesseract_cmd, self.lang, self.psms or WARM_PSMS)
+            self._warm.start(pytesseract.pytesseract.tesseract_cmd, self.lang, self.psms or (READY_PSMS if self.keep_ready else WARM_PSMS))
 
     def cool_down(self) -> None:
         """Stop the processes that still wait for an image (the application closes)."""
@@ -793,7 +814,7 @@ class OcrEngine:
         try:
             return self._recognize(image)
         finally:
-            self._warm.clear()
+            self._warm.finished()
 
     def _recognize(self, image: Image.Image) -> OcrResult:
         t0 = time.perf_counter()

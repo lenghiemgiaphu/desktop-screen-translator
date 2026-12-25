@@ -52,6 +52,7 @@ DEFAULTS: Dict[str, object] = {
     "tesseract_path": "",
     "auto_group_paragraphs": True,
     "dark_mode_auto_invert": True,
+    "ocr_keep_ready": True,         # keep Tesseract loaded between captures (memory for speed)
     "ocr_languages": [],          # empty = every installed pack from PREFERRED_OCR_LANGS
     "theme": DEFAULT_THEME,       # "academic_light" | "studio_dark"
     "save_history": True,         # keep the last captures in history.json (local only)
@@ -347,7 +348,7 @@ def sanitize(raw: dict, apply_env: bool = True) -> dict:
         out[key] = fallback
     if isinstance(raw.get("tesseract_path"), str):
         out["tesseract_path"] = raw["tesseract_path"].strip()
-    for key in ("auto_group_paragraphs", "dark_mode_auto_invert", "save_history", "telemetry_prompted"):
+    for key in ("auto_group_paragraphs", "dark_mode_auto_invert", "ocr_keep_ready", "save_history", "telemetry_prompted"):
         if isinstance(raw.get(key), bool):
             out[key] = raw[key]
     if raw.get("unpinned_behavior") in UNPINNED_CHOICES:

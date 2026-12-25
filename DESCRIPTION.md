@@ -166,7 +166,8 @@ desktop-screen-translator/
 │   ├── hover.py                # v4.0.1 hover translate: block under the cursor, cheap-engine policy, per-minute LLM cap
 │   ├── jsonsafe.py             # v4.0.1 json.load(s) that turns RecursionError (deeply nested JSON) into a plain ValueError
 │   ├── ocr_engine.py           # preprocessing, multi-pass OCR, bounding-box layout (the Tesseract backend core)
-│   ├── ocr_warm.py             # starts Tesseract at the hotkey, so its language models are loaded when the image arrives
+│   ├── ocr_warm.py             # keeps loaded Tesseract processes ready between captures
+│   ├── ocr_packs.py            # finds damaged Tesseract language packs, which Tesseract skips silently
 │   ├── glossary.py             # context-weighted fuzzy matching, term hints, thread-safe persistence (incl. note/tags updates)
 │   ├── glossary_tools.py       # duplicates / conflicts, bulk edit, find & replace, import preview + commit
 │   ├── glossary_view.py        # rows of the manager table: language pair per row, search, filters (Qt-free)

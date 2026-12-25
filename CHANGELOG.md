@@ -3,6 +3,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 ### Changed
+- **Captures no longer wait for Tesseract to load its languages.** Loaded processes wait between captures (*Settings > OCR > Keep Tesseract ready*, on by default). On the owner's Windows computer with ten languages, loading
+  took about 3 s of every capture. The text is the same. The price is memory: about 375 MB for each of two processes there; they stop after 30 minutes without a capture.
 - **Translations appear sooner after a capture.** Tesseract loads its language models while the area is still being selected. On a Linux test machine with synthetic screens the median time from the release of the
   mouse to the cards fell from 348 to 111 ms without the network, with the same text. No gain for one-line areas, re-scan, watch mode and hover. **Not measured on Windows** (`docs/PERFORMANCE.md`).
 - The connection to Google is reused for up to 60 s, without cookies. Nothing is contacted before there is a line to translate.
@@ -13,6 +15,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
   - *First run:* four new steps. It can look for Tesseract again after the installation, and it refuses a capture key that another function uses.
 - **Search ignores accents** in these windows: `cai dat` finds `Cài đặt`. In the Glossary the words may stand in any order.
 ### Fixed
+- **A damaged OCR language pack is now reported** (at the start, in Settings and by `python main.py --check`). Tesseract skipped it without a word, so that language was misread.
 - Two OCR scans at the same time (a capture while watch mode or hover reads) could block each other until the 30 s time-out. Each Tesseract process now uses one thread.
 - *Cancel* in Settings now also takes back an API key that *Test connection* had stored.
 - The entry editor of the Glossary ignored the chosen theme; the context filter showed English names in the Vietnamese interface.

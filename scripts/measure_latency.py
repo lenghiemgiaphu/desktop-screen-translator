@@ -40,6 +40,7 @@ from PIL import Image, ImageDraw  # noqa: E402
 
 SCREEN = (1920, 1080)
 TIMEOUT_S = 60
+GAP_MS = 4000
 DRAG_MS = 300                  # assumed time between the hotkey and the release of the mouse; short on purpose
 # (name in the report, indentation = "part of the stage above")
 STAGES = (("crop", "Cut the area out of the screenshot"), ("popup", "Build and show the popup"),
@@ -209,7 +210,7 @@ def instant_engine(text: str, _source: str, _target: str) -> str:
 
 
 def measure(rounds: int, seed: int, google: bool, language: str, drag_ms: int = DRAG_MS,
-            cold: bool = False) -> dict:
+            cold: bool = False, gap_ms: int = GAP_MS) -> dict:
     from PyQt5.QtCore import qInstallMessageHandler
     from PyQt5.QtWidgets import QApplication
 
@@ -236,14 +237,22 @@ def measure(rounds: int, seed: int, google: bool, language: str, drag_ms: int = 
         folder = Path(tempfile.mkdtemp(prefix="latency-"))
         stack.callback(shutil.rmtree, folder, True)
         services = make_services(folder, default_backend if google else instant_engine, language)
+        if not cold and hasattr(services.ocr, "keep_ready"):     # like the application after its start
+            services.ocr.keep_ready = True
+            services.ocr.warm_up()
+        else:
+            gap_ms = 0
+        time.sleep(gap_ms / 1000.0)
+        stack.callback(getattr(services.ocr, "cool_down", int))
         first = scan(app, services, clock, cases["menu, light"], drag_ms, cold)
         for _ in range(rounds):
             rng.shuffle(order)
             for name in order:
+                time.sleep(gap_ms / 1000.0)              # the user reads; the next process loads
                 scans[name].append(scan(app, services, clock, cases[name], drag_ms, cold))
     return {"meta": {"system": f"{platform.system()} {platform.release()}", "python": platform.python_version(),
                      "cores": os.cpu_count(), "ocr_languages": services.ocr.lang, "engine": "google" if google else "instant",
-                     "rounds": rounds, "seed": seed, "drag_ms": drag_ms, "cold": cold, "first_scan_ms": first["total"], "data": "SYNTHETIC screens"},
+                     "rounds": rounds, "seed": seed, "drag_ms": drag_ms, "cold": cold, "gap_ms": 0 if cold else gap_ms, "first_scan_ms": first["total"], "data": "SYNTHETIC screens"},
             "scans": scans}
 
 
@@ -286,7 +295,7 @@ def report(result: dict) -> str:
     every = [s for rows in scans.values() for s in rows]
     out = [f"{meta['system']}, Python {meta['python']}, {meta['cores']} cores, OCR languages {meta['ocr_languages']}, "
            f"engine: {meta['engine']}, {meta['rounds']} scans per case, "
-           f"{meta['drag_ms']} ms from the hotkey to the release. SYNTHETIC screens.", "",
+           f"{meta['drag_ms']} ms from the hotkey to the release, {meta.get('gap_ms', 0)} ms between captures. SYNTHETIC screens.", "",
            "| Case | Lines | Passes | Median ms | Slowest ms |", "| :-- | --: | --: | --: | --: |"]
     for name, rows in scans.items():
         out.append(f"| {name} | {rows[0]['lines']} | {med(r['passes'] for r in rows):g} | {med(r['total'] for r in rows):.0f} "
@@ -321,7 +330,7 @@ def compare(before: dict, after: dict, reps: int = 2000, seed: int = 1234) -> di
     ratio, high = _ratio(old, new), boot[int(0.975 * reps) - 1]
     saved = med(c["before"] - c["after"] for c in cases)
     return {"cases": cases, "ratio": ratio, "low": boot[int(0.025 * reps)], "high": high, "saved_ms": saved,
-            "cpu_ratio": cpu[1] / cpu[0] if cpu[0] else 1.0,
+            "cpu_ratio": cpu[1] / cpu[0] if cpu[0] and not before["meta"].get("system", "").startswith("Windows") else None,
             "same_output": all(c["same_output"] for c in cases),
             "gain": (ratio <= 0.95 or saved >= 10) and high < 1,
             "victims": [c["case"] for c in cases if c["after"] > 1.05 * c["before"] and c["after"] > c["before"] + 10]}
@@ -332,7 +341,7 @@ def comparison_text(c: dict) -> str:
     out += [f"| {r['case']} | {r['before']:.0f} | {r['after']:.0f} | {r['after'] / r['before']:.2f} | "
             f"{'yes' if r['same_output'] else '**NO**'} |" for r in c["cases"]]
     return "\n".join(out + ["", f"Ratio {c['ratio']:.3f} [{c['low']:.3f}, {c['high']:.3f}], {c['saved_ms']:.0f} ms saved on the "
-                            f"median case, CPU x{c['cpu_ratio']:.2f}, slower cases: {', '.join(c['victims']) or 'none'}, "
+                            f"median case, CPU {'x%.2f' % c['cpu_ratio'] if c['cpu_ratio'] else 'not reported by Windows'}, slower cases: {', '.join(c['victims']) or 'none'}, "
                             f"same output: {'yes' if c['same_output'] else 'NO'}, enough gain: {'yes' if c['gain'] else 'NO'}."])
 
 
@@ -349,6 +358,7 @@ def main() -> int:
     parser.add_argument("--seed", type=int, default=1234)
     parser.add_argument("--lang", default="installed", help="Tesseract languages, e.g. eng; default: like the application")
     parser.add_argument("--drag", type=int, default=DRAG_MS, metavar="MS", help="time from the hotkey to the release of the mouse")
+    parser.add_argument("--gap", type=int, default=GAP_MS, metavar="MS", help="time between two captures, when nothing is measured")
     parser.add_argument("--cold", action="store_true", help="do not start Tesseract early")
     parser.add_argument("--google", action="store_true", help="use the real Google service (network)")
     parser.add_argument("--two", action="store_true", help="instead: two scans at the same time")
@@ -363,7 +373,7 @@ def main() -> int:
     if args.two:
         print(measure_two(args.rounds, args.seed, args.lang))
         return 0
-    result = measure(args.rounds, args.seed, args.google, args.lang, args.drag, args.cold)
+    result = measure(args.rounds, args.seed, args.google, args.lang, args.drag, args.cold, args.gap)
     print(report(result))
     if args.json:
         Path(args.json).write_text(json.dumps(result), encoding="utf-8")
