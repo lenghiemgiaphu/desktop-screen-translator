@@ -321,3 +321,91 @@ def test_hover_treats_a_sensitive_background_window_as_sensitive(qtbot, config, 
     stub = SimpleNamespace(config=config, _valid_domains=lambda: set())
     assert "keepassxc.exe" in config.get("sensitive_processes")
     assert AppExtras.detect_context(stub, 7).sensitive
+
+
+def background(config, glossary=None):
+    """``AppExtras`` without its start-up, for the jobs that run in the background."""
+    from core import sync
+    from ui import app_extras
+    ex = app_extras.AppExtras.__new__(app_extras.AppExtras)
+    app_extras.QObject.__init__(ex)
+    ex.config, ex.hover_card, ex.notes, ex.jobs = config, None, [], []
+    ex.sync_watcher, ex._sync_busy, ex._sync_problem = sync.SyncWatcher(), False, ""
+    ex.signals, ex.pool = app_extras._Signals(), SimpleNamespace(start=ex.jobs.append)
+    ex.signals.done.connect(ex._job_done)
+    ex.ctl = SimpleNamespace(notify=ex.notes.append, glossary=glossary)
+    return ex
+
+
+def test_a_failed_hover_job_is_not_an_uncaught_error_and_the_next_one_may_start(qtbot, config, caplog):
+    ex = background(config)
+    for result in (RuntimeError("secret text"), None):
+        ex._hover_busy = True
+        ex._job_done("hover", result)
+        assert ex._hover_busy is False and ex.hover_card is None
+    assert "secret" not in caplog.text
+
+
+def test_hover_waits_for_the_job_that_is_still_running(qtbot, config, monkeypatch):
+    from ui import lens
+    ex = background(config)
+    ex._hover_busy = True
+    monkeypatch.setattr(lens, "modifier_down", lambda _n: pytest.fail("a second job must not be prepared"))
+    ex._hover_tick()
+
+
+def test_an_update_check_without_a_network_is_not_todays_check(qtbot, config):
+    from core.i18n import tr
+    from core.updates import UpdateCheckError
+    ex = background(config)
+    before = config.get("last_update_check")
+    ex._job_done("update", UpdateCheckError("URLError"))
+    assert config.get("last_update_check") == before and ex.notes == []
+    ex._job_done("update_force", UpdateCheckError("URLError"))
+    ex._job_done("update_force", None)
+    assert ex.notes == [tr("update.failed"), tr("update.latest")]
+    ex._job_done("update", None)
+    assert config.get("last_update_check") != before
+
+
+def test_an_unavailable_sync_folder_is_reported_once_and_tried_until_it_is_back(qtbot, config, tmp_path, monkeypatch):
+    import config as cfg
+    from core.glossary import Glossary
+    monkeypatch.setattr(cfg, "data_dir", lambda: tmp_path)
+    folder = tmp_path / "cloud"
+    folder.mkdir()
+    glossary = Glossary(tmp_path / "glossary.json")
+    glossary.save_translation("Open", "en", "vi", "x")
+    config.update(sync_folder=str(folder))
+    ex = background(config, glossary)
+
+    def tick():
+        ex._maybe_sync()
+        ex.jobs.pop().run()
+    tick()
+    folder.rename(tmp_path / "away")
+    for _ in range(3):
+        tick()
+    assert len(ex.notes) == 1 and len(glossary) == 1
+    (tmp_path / "away").rename(folder)
+    tick()
+    assert len(ex.notes) == 1 and ex._sync_problem == ""
+
+
+def test_a_replaced_popup_is_freed_once_its_job_is_done(qtbot, qapp, services, monkeypatch):
+    from PyQt5 import sip
+
+    from ui import overlay as ov
+    monkeypatch.setattr(ov, "RETIRE_POLL_MS", 5)
+    before = len(QApplication.allWidgets())
+    for number in range(5):
+        popup = MultiLineOverlay(services, texts=[f"Line {number}", "Settings"], context=AppContext())
+        popup.show()
+        popup.close()
+        popup.loading = True                       # its translation is still on the way
+        popup.retire()
+        qtbot.wait(30)
+        assert not sip.isdeleted(popup)
+        popup.loading = False
+        qtbot.waitUntil(lambda p=popup: sip.isdeleted(p), timeout=2000)
+    assert len(QApplication.allWidgets()) <= before + 5

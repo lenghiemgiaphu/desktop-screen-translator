@@ -24,6 +24,10 @@ class ReleaseInfo:
     published: str
 
 
+class UpdateCheckError(RuntimeError):
+    """The releases could not be read (offline, rate limit, unexpected answer): not the same as "up to date"."""
+
+
 def parse_version(text: str) -> Optional[Tuple[int, int, int]]:
     m = _VER_RE.search(text or "")
     return (int(m.group(1)), int(m.group(2)), int(m.group(3) or 0)) if m else None
@@ -72,7 +76,7 @@ def parse_release(data: object) -> Optional[ReleaseInfo]:
 
 def check_for_update(current: str, repo: str = DEFAULT_REPO, *, timeout: float = 6.0,
                      opener: Optional[Callable] = None, api: str = API) -> Optional[ReleaseInfo]:
-    """The newer release, or ``None`` (up to date, offline, or any problem - an update check never raises)."""
+    """The newer release, or ``None`` (up to date, or no valid repository). Raises :class:`UpdateCheckError` when nobody answered."""
     if not valid_repo(repo):
         return None
     request = urllib.request.Request(api.format(repo=repo), headers={
@@ -80,7 +84,7 @@ def check_for_update(current: str, repo: str = DEFAULT_REPO, *, timeout: float =
     try:
         with (opener or urllib.request.urlopen)(request, timeout=timeout) as resp:
             data = jsonsafe.loads(resp.read(300_000).decode("utf-8"))
-    except (urllib.error.URLError, OSError, ValueError, TimeoutError):
-        return None
+    except (urllib.error.URLError, OSError, ValueError, TimeoutError) as exc:
+        raise UpdateCheckError(type(exc).__name__) from exc
     info = parse_release(data)
     return info if info and is_newer(info.version, current) else None

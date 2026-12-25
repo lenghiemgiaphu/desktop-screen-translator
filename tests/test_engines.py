@@ -542,5 +542,35 @@ class OfflineEngineTests(unittest.TestCase):
         self.assertEqual(len(installed_packs(mods)), 1)
 
 
+class SilentServerTests(unittest.TestCase):
+    """Servers that accept a connection and never answer, as after sleep or a change of network."""
+
+    def test_google_threads_end_and_the_engine_works_again(self):
+        import socket
+        import time
+        from unittest import mock
+
+        import deep_translator.google as module
+
+        from core.engines import google
+        from core.engines.chain import MAX_ABANDONED, EngineChain
+        srv = StubServer(lambda p, h, b: (200, b'<div class="result-container">Chao</div>', None))
+        with socket.create_server(("127.0.0.1", 0)) as silent, mock.patch.object(google, "REQUEST_TIMEOUT_S", 1.5):
+            engine = GoogleEngine()
+            engine.timeout, engine.per_line_fallback, engine.rate = 0.02, False, 0
+            chain = EngineChain([engine], use_breaker=False)
+            with mock.patch.dict(module.BASE_URLS, GOOGLE_TRANSLATE=f"http://127.0.0.1:{silent.getsockname()[1]}/m"):
+                for _ in range(MAX_ABANDONED + 1):
+                    self.assertIsInstance(chain.translate_batch(["Hello"], "en", "vi")[0], EngineError)
+            self.assertIn("not responding", str(chain.runners[0].last_error))
+            deadline = time.monotonic() + 5
+            while any(t.is_alive() for t in chain.runners[0]._abandoned) and time.monotonic() < deadline:
+                time.sleep(0.05)
+            engine.timeout = 5.0
+            with mock.patch.dict(module.BASE_URLS, GOOGLE_TRANSLATE=srv.url):
+                self.assertEqual(getattr(chain.translate_batch(["Hello"], "en", "vi")[0], "text", None), "Chao")
+        srv.close()
+
+
 if __name__ == "__main__":
     unittest.main()

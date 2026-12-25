@@ -30,9 +30,9 @@ def project_files(*suffixes):
 # (config.data_dir() -> BASE_DIR), so each of these can end up beside the code: none may be committed.
 RUNTIME_NAMES = frozenset({
     "config.json", "history.json", "glossary.json", "corrections.json", "study_log.json",
-    "glossary.sync-base.json", "app.log", "session.lock", "capture.png", ".env"})
+    "app.log", "session.lock", "capture.png", ".env"})
 RUNTIME_PATTERNS = ("*.sqlite", "*.sqlite-wal", "*.sqlite-shm", "*.sqlite-journal", "*.corrupt", "*.tmp",
-                    "*.bak1", "*.bak2", "*.bak3", "app.log.*")
+                    "*.bak1", "*.bak2", "*.bak3", "app.log.*", "glossary.sync-base*.json")
 RUNTIME_DIRS = frozenset({"backups", "packs"})          # <data_dir>/backups and <data_dir>/packs (not starter_packs)
 
 
@@ -329,7 +329,7 @@ class QtContractTests(unittest.TestCase):
         main = (ROOT / "main.py").read_text(encoding="utf-8")
         self.assertEqual(main.count("SpeechEngine("), 1)                     # one instance for every capture
         shutdown = main[main.index("def shutdown"):]
-        self.assertLess(shutdown.index("speech.stop()"), shutdown.index("waitForDone"))
+        self.assertLess(shutdown.index("speech.stop"), shutdown.index("waitForDone"))
         overlay = (ROOT / "ui" / "overlay.py").read_text(encoding="utf-8")
         self.assertIn("speak_requested.connect(self.on_speak)", overlay)
         self.assertIn("def closeEvent", overlay)

@@ -864,5 +864,29 @@ class SelectionTests(unittest.TestCase):
         self.assertTrue(x + 445 <= 3200 and y + 300 <= 1024)
 
 
+class StuckBrowserTests(unittest.TestCase):
+    def test_a_browser_that_never_answers_costs_one_thread_and_one_wait(self):
+        import threading
+
+        from core.web_host import HostReader
+        release, asked = threading.Event(), []
+
+        def stuck(hwnd):
+            asked.append(hwnd)
+            release.wait(5)
+            return "https://example.com/x"
+        clock = [0.0]
+        reader = HostReader(stuck, clock=lambda: clock[0], timeout=0.02)
+        for hwnd in (1, 2, 1, 2):
+            clock[0] += 10                                       # the cache is always too old
+            self.assertEqual(reader.read_host("chrome.exe", hwnd), "")
+        self.assertEqual(asked, [1])
+        release.set()
+        reader._thread.join(5)
+        clock[0] += 10
+        reader.timeout = 5
+        self.assertEqual(reader.read_host("chrome.exe", 2), "example.com")
+
+
 if __name__ == "__main__":
     unittest.main()

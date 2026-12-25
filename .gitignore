@@ -6,7 +6,7 @@ history.json
 glossary.json
 corrections.json
 study_log.json
-glossary.sync-base.json
+glossary.sync-base*.json
 session.lock
 capture*.png
 app.log

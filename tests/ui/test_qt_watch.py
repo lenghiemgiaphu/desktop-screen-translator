@@ -193,6 +193,7 @@ def test_one_cycle_at_a_time(desk):
 def test_an_area_that_can_no_longer_be_grabbed_ends_the_watch(desk, monkeypatch):
     desk.controller.start(AREA)
     monkeypatch.setattr("ui.snipper.capture_rect", lambda _r: None)
+    monkeypatch.setattr(ui_watch, "QGuiApplication", SimpleNamespace(screens=list))          # the monitor was unplugged
     desk.tick(ui_watch.MAX_GRAB_FAILURES)
     assert not desk.controller.active
     assert desk.notes == [tr("watch.lost")]
@@ -252,3 +253,44 @@ def test_background_reading_does_not_change_the_ocr_engine_of_popups(config):
     stub.profile_for = lambda context: AppExtras.profile_for(stub, context)
     assert AppExtras.ocr_for(stub, PLAYER).mode == "tesseract"
     assert shared.mode == "windows"
+
+
+def test_an_unexpected_error_does_not_end_the_watch_silently(desk, monkeypatch):
+    desk.controller.start(AREA)
+    works = desk.extras.ocr_for
+    desk.extras.ocr_for = lambda _c: 1 / 0
+    desk.tick()
+    assert desk.controller.card.state.text() == tr("watch.failed")
+    assert desk.controller._timer.isActive()
+    desk.extras.ocr_for = works
+    desk.text = "Works again"
+    desk.tick(5)
+    assert shown(desk) == "VI:Works again"
+
+
+def test_a_screen_that_cannot_be_captured_for_a_moment_only_pauses(desk, monkeypatch):
+    desk.controller.start(AREA)
+    grab = desk.grab
+    monkeypatch.setattr("ui.snipper.capture_rect", lambda _r: None)
+    desk.tick(ui_watch.MAX_GRAB_FAILURES * 3)
+    assert desk.controller.active and desk.controller.card.state.text() == tr("watch.paused_screen")
+    monkeypatch.setattr("ui.snipper.capture_rect", grab)
+    desk.tick(2)
+    assert shown(desk) == "VI:Hello there" and desk.controller.card.state.text() == tr("watch.on")
+    monkeypatch.setattr("ui.snipper.capture_rect", lambda _r: None)
+    desk.tick(ui_watch.MAX_NO_SCREEN)
+    assert not desk.controller.active and desk.notes == [tr("watch.lost")]
+
+
+def test_a_new_target_language_translates_the_same_text_again(desk, config, services, monkeypatch):
+    asked = []
+
+    def translate(lines, target, _context, engines=None):
+        asked.append(target)
+        return [SimpleNamespace(ok=True, translated=target, source_text=line, error_message="") for line in lines]
+    monkeypatch.setattr(services.translator, "translate_texts", translate)
+    desk.controller.start(AREA)
+    desk.tick(10)
+    config.update(last_target_lang="Japanese")
+    desk.tick(10)
+    assert asked[1:] == ["Japanese"] and shown(desk) == "Japanese"

@@ -36,6 +36,8 @@ Transparency matters for admissions: readers want to know what *you* can explain
   hypotheses and refutation criteria. It was checked with invented screens only.
 * X7, the experiment of RQ6 (2026-12-24): the owner approved the download of the translation files; the assistant chose the encoder, the baselines and the refusal procedure, wrote the code and tests, trained the
   model and chose its settings on the development program. The test has not been run.
+* Hardening (2026-12-24): the owner asked for further upgrades overnight; the assistant searched for defects in sync, engines, watch mode, hover, updates and shutdown, reproduced them on Linux, and wrote the
+  fixes and tests. None of it has been checked on a real Windows desktop.
 * The owner's contribution that is *visible* in the repository: a Windows machine on which the offscreen Qt tests were run
   (`CHANGES_v2.md`, "v3.0.1 - first run of the offscreen Qt tests on a real Windows machine (12 failures fixed)"), and an `app.log`
   from real use that revealed the Ctrl+C / native-filter problem fixed here.

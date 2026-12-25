@@ -20,6 +20,9 @@ Use a build with a file `portable.flag` next to the exe, so that your own data i
 - [ ] Hover over an application without a profile: the card appears and matches the line under the cursor.
 - [ ] Target Japanese: capture "3 files changed", then "8 files changed": the second card says *Memory* and shows 8.
 - [ ] Tray > What's new shows the 4.1.0 notes. Settings > check for updates gives no error.
+- [ ] Disconnect the network, make a few captures, quit from the tray at once: the tray icon and the process (Task Manager) are gone within 3 seconds, and no crash message appears at the next start.
+- [ ] Put the laptop to sleep for some minutes, wake it, capture: the translation works without a restart, also right after the network is back.
+- [ ] Make 50 captures in a row: the memory of the process (Task Manager) does not keep growing.
 - [ ] Quit from the tray and start again: settings are kept and no crash message appears.
 
 ## Setup
@@ -178,6 +181,8 @@ v3.0 was written in a sandbox without a Windows desktop and without PyQt5. Run `
 - [ ] **Privacy:** open the password manager anywhere on the screen: *Paused*, also when it does not touch the area.
 - [ ] Repeat the first two privacy lines at 125 / 150 % scaling and on a second monitor with another scale (the window lookup needs physical pixels there).
 - [ ] Pull the network cable: an error in the card, no crash; plug it in: the text is translated within about 30 s.
+- [ ] Lock and unlock Windows, accept a permission prompt, change the resolution while watching: the card says *Paused* and goes on afterwards.
+- [ ] Change the target language in the popup while watching: the same text is translated again.
 - [ ] *Stop*, the hotkey and the tray item each end the watch. Select the whole screen: a message says there is no room.
 
 ### On-screen guide (new, never run on a real desktop)
@@ -201,6 +206,7 @@ v3.0 was written in a sandbox without a Windows desktop and without PyQt5. Run `
 - [ ] Tray -> Study...: Space reveals, 1-4 grade, a failed card returns, summary at the end, statistics tab, quiz with keys 1-4; entries show `due` after studying; the Glossary window's "Added / updated" does not change.
 - [ ] Manager: duplicates (Branch IDE vs Office are **not** duplicates), bulk edit then Undo, find & replace preview, import a CSV / XLSX / Anki .txt / TMX with the preview, star / today chips, detail panel, empty state.
 - [ ] Sync: point *Sync folder* at a OneDrive folder, edit the glossary on two computers, check the merge and the `glossary.conflicts-*.json` file; a corrupt remote file is not overwritten.
+- [ ] Sync with the folder on a USB drive or network share: unplug it, wait a minute. One message, **no entry disappears from the Glossary**, the application does not freeze. Edit an entry, plug the drive in: the edit arrives within a minute.
 - [ ] Backups: a zip appears in `<data>/backups`; *Open backup folder* works.
 - [ ] Settings -> Advanced: autostart creates / removes the Run value; update check (opt-in) reports; Copy diagnostics has no user name; *Run the welcome guide again* works. A new profile shows the guide once.
 - [ ] Portable: `portable.flag` next to the exe -> data in `data/`.

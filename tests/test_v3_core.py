@@ -178,12 +178,14 @@ class UpdateTests(unittest.TestCase):
         finally:
             srv.close()
 
-    def test_every_failure_returns_none(self):
-        self.assertIsNone(updates.check_for_update("3.0.0", "o/r", api="http://127.0.0.1:9/{repo}"))
+    def test_a_failed_check_is_not_reported_as_up_to_date(self):
+        with self.assertRaises(updates.UpdateCheckError):
+            updates.check_for_update("3.0.0", "o/r", api="http://127.0.0.1:9/{repo}")
         self.assertIsNone(updates.check_for_update("3.0.0", "../../etc/passwd"))
         srv = StubGithub({"message": "rate limited"}, status=403)
         try:
-            self.assertIsNone(updates.check_for_update("3.0.0", "o/r", api=srv.url))
+            with self.assertRaises(updates.UpdateCheckError):
+                updates.check_for_update("3.0.0", "o/r", api=srv.url)
         finally:
             srv.close()
 

@@ -14,8 +14,8 @@ Layers: `core/` (Qt-free logic, unit-tested), `ui/` (PyQt5, thin), `main.py` (tr
 6. Metadata-only telemetry (opt-in) through `core/pipeline_events.py` and `core/telemetry.py`.
 
 ## Threading model
-GUI thread: widgets only. Worker pool: capture post-processing, OCR, network, SQLite, file I/O. Timers: hover / watch / backup / sync run light checks on the GUI thread and hand work to the pool.
-Shutdown: `aboutToQuit` -> `AppController.shutdown`; Ctrl+C -> `core/shutdown.py`.
+GUI thread: widgets only. Worker pool: capture post-processing, OCR, network, SQLite, file I/O. Timers: hover / watch / backup / sync run light checks on the GUI thread and hand work to the pool (sync also looks at its files there, because they may be on a network drive).
+Shutdown: `aboutToQuit` -> `AppController.shutdown`, which saves everything; when a job is still running after that, `core.shutdown.leave` ends the process. Ctrl+C -> `core/shutdown.py`.
 
 ## Module map
 See the tree in the README (section 3). New in v4.0: `core/netpolicy.py`, `core/shutdown.py`, `core/engine_hint.py`; `experiments/`; `study/`; `scripts/uict_tools.py`, `build_uict_draft.py`, `build_report.py`, `make_notices.py`.

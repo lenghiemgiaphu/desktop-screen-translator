@@ -35,6 +35,21 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
   - Google's line-by-line fallback respects the request rate, and each request has its own time limit;
   - *Retry* also asks an engine that is paused after errors (not after a rejected key or a used-up quota);
   - stuck requests are limited per engine.
+- When every allowed engine is paused only because the network failed, the next capture asks them again at once. Before, translation could stay off for up to 5 minutes after the network was back.
+### Fixed
+- **Sync folder could empty the Glossary.** When the sync folder or its `glossary.json` was missing (drive unplugged, cloud folder not mounted yet, file deleted), the next sync took this for "everything was
+  deleted" and removed every entry that was not edited since the last sync. The other direction was affected too: a lost local file could empty the shared copy, and choosing another folder could delete entries.
+  Now a missing or empty side never deletes anything, and the last synced state is kept per folder. If entries are missing on your computer, look at `glossary.json.bak1` to `.bak3` and the `backups` folder.
+- An entry saved while a sync was running could be overwritten. A failed sync, and an edit made during a sync, are now synced again after 30 seconds instead of after the next change.
+  The state of the sync folder is read outside the GUI thread, so an unreachable network folder no longer freezes the application.
+- **Memory:** every closed popup stayed in memory, about 4 MB each (829 MB after 200 popups in a test on Linux, now 99 MB).
+- **Quit while busy:** the process stayed alive until all running and waiting jobs were done (30 s in a test on Linux with 20 slow jobs, now 1 s).
+- The default Google engine had no time limit for a silent connection (after sleep or a change of network). Four such requests made it refuse to work until the application was restarted.
+- Hover translate: a failed job showed "something went wrong", and without a network the jobs piled up. Now one job runs at a time.
+- *Check for updates* said "up to date" without a network. It now says that the check failed, and the daily check is tried again after an hour.
+- Watch mode: an unexpected error stopped it while the card still said *Watching*; a permission prompt or a change of resolution ended it after about a second; a new target language or engine was used only when
+  the text changed.
+- A browser that does not answer the question for its address no longer costs one more thread for every capture.
 
 ## [4.1.1] - "No screen text in the log" (2026-12-24)
 **Update recommended, above all if you share logs or diagnostics.** When a request failed, for example without a network, the text to translate was written to the local file

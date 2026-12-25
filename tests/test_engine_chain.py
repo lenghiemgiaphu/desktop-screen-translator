@@ -389,7 +389,7 @@ class RetryTests(unittest.TestCase):
         return chain, engine
 
     def test_retry_asks_an_engine_that_is_paused_after_errors(self):
-        chain, engine = self.failing(ErrorKind.NETWORK)
+        chain, engine = self.failing(ErrorKind.BAD_RESPONSE)
         self.assertIsInstance(chain.translate_batch(["x"], "auto", "vi")[0], EngineError)
         self.assertEqual(chain.translate_batch(["x"], "auto", "vi", retry=True)[0].text, "A:x")
         self.assertEqual(chain.translate_batch(["x"], "auto", "vi")[0].text, "A:x")                 # the pause is over
@@ -398,6 +398,21 @@ class RetryTests(unittest.TestCase):
         chain, engine = self.failing(ErrorKind.AUTH)
         chain.translate_batch(["x"], "auto", "vi", retry=True)
         self.assertEqual(len(engine.calls), 1)
+
+    def test_engines_paused_by_a_dead_network_are_asked_when_nothing_else_can_answer(self):
+        state = {"down": True}
+
+        def offline(texts, s, t, c):
+            if state["down"]:
+                raise EngineError("no route", ErrorKind.NETWORK)
+            return ["ok"] * len(texts)
+        a, b = Fake("a", offline), Fake("b", offline)
+        chain, _ = make_chain(a, b, Fake("key", fail(ErrorKind.AUTH)))
+        for _ in range(BREAKER_THRESHOLD + 1):
+            chain.translate_batch(["x"], "auto", "vi")
+        self.assertFalse(chain.runner("a").breaker.allow())
+        state["down"] = False                                                                       # the network is back at once
+        self.assertEqual(chain.translate_batch(["x"], "auto", "vi")[0].engine_id, "a")
 
     def test_the_default_setup_is_never_paused(self):
         chain, _ = self.failing(ErrorKind.NETWORK, use_breaker=False)

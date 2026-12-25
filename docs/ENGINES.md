@@ -41,6 +41,8 @@ The key is sent in a header, never in a URL. Anyone who has the key can spend yo
 `ErrorKind`: `RATE_LIMIT` (back-off with jitter, at most 3 tries inside the engine's time budget, then fall back), `NETWORK`,
 `BAD_RESPONSE` (wrong number of lines, empty line, not JSON), `AUTH` (key missing / rejected: the engine is paused for 10 minutes)
 and `QUOTA` (paused for an hour). Three consecutive failures open an engine's circuit for 30 s, doubling after each failed trial up to 5 minutes.
+When every engine that may be asked is paused and none was asked, the ones paused by `NETWORK` errors are tried anyway, so translation works as soon as the network is back.
+The `google` engine closes a silent connection after 10 s.
 *Retry* on an error card re-translates only the failed lines.
 
 ## The AI engine's prompt

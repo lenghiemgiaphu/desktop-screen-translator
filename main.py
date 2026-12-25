@@ -455,7 +455,9 @@ def build_app():
         def _show_overlay(self, overlay) -> None:
             """Wire, show and bring a new popup to the front (temporarily topmost: after a global
             hotkey Windows may refuse foreground rights and a normal window would open BEHIND Chrome)."""
-            self.overlay = overlay
+            previous, self.overlay = self.overlay, overlay
+            if previous is not None:
+                previous.retire()
             self._wire_overlay(overlay)
             overlay.restore_geometry(size_only=True)
             overlay.bring_to_front()
@@ -703,16 +705,25 @@ def build_app():
                 QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.database.path)))
 
         def shutdown(self) -> None:
-            self.unregister_hotkey()
-            self.extras.shutdown()
-            self.services.speech.stop()             # silence speech first: no lingering child process
-            self.services.pool.waitForDone(1000)
-            try:
+            def report_stop() -> None:
                 duration = int(time.monotonic() - self._session_start)
                 self.telemetry.emit("session_events", {"event": "stop", "duration_s": duration})
-            finally:
-                self.telemetry.stop(timeout=1.0)    # bounded: offline never delays exit by more than 1 s
-                self.session_guard.end()            # reached only on a clean exit
+            steps = (
+                self.unregister_hotkey,
+                self.services.speech.stop,                          # silence speech first: no lingering child process
+                self.extras.shutdown,
+                self.tray.hide,                                     # a process that is ended at once leaves a dead icon behind
+                self.services.pool.clear,                           # jobs that have not started: nobody will see their result
+                lambda: self.services.pool.waitForDone(1000),
+                report_stop,
+                lambda: self.telemetry.stop(timeout=1.0),           # bounded: offline never delays exit by more than 1 s
+                self.session_guard.end,                             # reached only on a clean exit
+            )
+            for step in steps:                                      # one failing step must not look like a crash next time
+                try:
+                    step()
+                except Exception:  # noqa: BLE001
+                    log.exception("a shutdown step failed")
 
     def replace_existing_instance(app: QApplication):
         """Ask a running instance to quit so that only one tray icon / hotkey exists."""
@@ -775,7 +786,10 @@ def main() -> int:
     _sigint_timer.start(200)
     _sigint_timer.timeout.connect(lambda: None)
     log.info("running; OCR languages: %s; hotkey: %s", controller.ocr.lang, controller.config.get("hotkey"))
-    return app.exec_()
+    code = app.exec_()
+    from core.shutdown import leave
+    leave(code, busy=controller.services.pool.activeThreadCount() > 0)
+    return code
 
 
 if __name__ == "__main__":

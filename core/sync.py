@@ -3,13 +3,15 @@
 The working copy stays in the data folder. A *remote copy* ``glossary.json`` lives in the folder the user
 chose; the two are merged by entry id + ``updated`` time against the last synced state (the *base*), so a
 change made on another computer is never silently overwritten and a deletion only propagates when the other
-side did not edit the entry. Losing versions of a real conflict are kept in a ``glossary.conflicts-*.json`` file
+side did not edit the entry. A side that is missing or empty never deletes anything: an unplugged drive or a cloud
+folder that is not mounted yet looks exactly like "everything was deleted". Losing versions of a real conflict are kept in a ``glossary.conflicts-*.json`` file
 next to the remote copy. Every write is atomic and keeps ``.bak`` copies; an unreadable remote file aborts
 the sync instead of being replaced.
 """
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import os
 import re
@@ -152,6 +154,7 @@ class SyncReport:
     deleted: int = 0
     conflicts: int = 0
     conflict_file: str = ""
+    merged: Snapshot = field(default_factory=dict, repr=False)         # what both sides hold after the sync
 
 
 def external_change(remote_path: Path, last_seen: Optional[Tuple[float, int]]) -> Tuple[bool, Tuple[float, int]]:
@@ -164,6 +167,15 @@ def external_change(remote_path: Path, last_seen: Optional[Tuple[float, int]]) -
     return sig != last_seen, sig
 
 
+MAX_MERGE_TRIES = 5                          # the user keeps saving while we merge: leave it to the next sync
+
+
+def base_path_for(data_dir: Path, folder) -> Path:
+    """The last synced state belongs to one folder. With the state of another folder, its entries would look deleted here."""
+    key = hashlib.sha256(os.path.normcase(os.path.abspath(str(folder))).encode("utf-8")).hexdigest()[:12]
+    return Path(data_dir) / f"glossary.sync-base-{key}.json"
+
+
 def sync_once(glossary: Glossary, remote_path, base_path, now: Callable[[], datetime] = datetime.now) -> SyncReport:
     """Merge the Glossary with the remote copy and write both. Raises :class:`SyncError` (nothing changed) on trouble."""
     remote_path, base_path = Path(remote_path), Path(base_path)
@@ -172,22 +184,62 @@ def sync_once(glossary: Glossary, remote_path, base_path, now: Callable[[], date
         base = _read_json_object(base_path)
     except SyncError:
         base = None                                        # a damaged base only makes the merge more conservative
-    local = glossary.snapshot()
-    res = merge_snapshots(local, remote or {}, base)
-    report = SyncReport(added=res.added_from_remote, updated=res.updated_from_remote, deleted=res.deleted_by_remote,
-                        conflicts=len(res.conflicts))
-    if res.conflicts:
-        cf = remote_path.with_name(f"glossary.conflicts-{now().strftime('%Y%m%d-%H%M%S')}.json")
-        _atomic_write_json(cf, {rid: entry for rid, entry in res.conflicts}, backup=False)
-        report.conflict_file = cf.name
-    if res.merged != local:
-        glossary.restore(res.merged)                       # atomic + rolled back on failure
-        report.changed_local = True
+    for _ in range(MAX_MERGE_TRIES):
+        local = glossary.snapshot()
+        # Without a base nothing counts as deleted: the two sides are united.
+        res = merge_snapshots(local, remote or {}, base if remote and local else None)
+        report = SyncReport(added=res.added_from_remote, updated=res.updated_from_remote, deleted=res.deleted_by_remote,
+                            conflicts=len(res.conflicts), merged=res.merged)
+        if res.conflicts:
+            cf = remote_path.with_name(f"glossary.conflicts-{now().strftime('%Y%m%d-%H%M%S')}.json")
+            _atomic_write_json(cf, {rid: entry for rid, entry in res.conflicts}, backup=False)
+            report.conflict_file = cf.name
+        if res.merged == local:
+            break
+        if glossary.restore(res.merged, expected=local):   # atomic + rolled back on failure
+            report.changed_local = True
+            break
+    else:
+        raise SyncError("the Glossary is being edited; trying again soon")
     if remote != res.merged:
         _atomic_write_json(remote_path, res.merged)
         report.changed_remote = True
     _atomic_write_json(base_path, res.merged, backup=False)
     return report
+
+
+class SyncWatcher:
+    """Decides when to sync. ``run`` belongs on a worker thread: asking for the state of a file on an unreachable network
+    share can block for many seconds. A failed sync, or an edit made during one, is synced again at the next call."""
+
+    def __init__(self) -> None:
+        self._folder: Optional[Path] = None
+        self._local: Optional[Tuple[float, int]] = None
+        self._remote: Optional[Tuple[float, int]] = None
+
+    def run(self, glossary: Glossary, folder, data_dir: Path) -> Optional[SyncReport]:
+        """``None`` = neither side changed since the last successful sync."""
+        folder = Path(folder)
+        remote = folder / "glossary.json"
+        if folder != self._folder:
+            self._folder, self._local, self._remote = folder, None, None
+        local_path = glossary.path
+        if local_path is None:
+            return None
+        if not folder.is_dir():                            # writing would create it, e.g. where a drive is not mounted yet
+            self._local = self._remote = None
+            raise SyncError("the sync folder is not available")
+        changed_remote, _ = external_change(remote, self._remote)
+        changed_local, _ = external_change(local_path, self._local)
+        if not (changed_remote or changed_local):
+            return None
+        self._local = self._remote = None
+        report = sync_once(glossary, remote, base_path_for(data_dir, folder))
+        _, remote_sig = external_change(remote, None)
+        _, local_sig = external_change(local_path, None)
+        if glossary.snapshot() == report.merged:
+            self._local, self._remote = local_sig, remote_sig
+        return report
 
 
 # ------------------------------------------------------------------------- backups

@@ -246,6 +246,17 @@ class EngineChain:
         done: Dict[int, ChainOutcome] = {}
         errors: Dict[int, EngineError] = {}
         waiting = list(range(len(texts)))
+        asked = False
+        offline_paused: List[EngineRunner] = []              # paused because the network failed
+
+        def ask(runner: EngineRunner) -> None:
+            nonlocal waiting
+            for i, outcome in zip(waiting, runner.run([texts[i] for i in waiting], source, target, context)):
+                if isinstance(outcome, EngineResult):
+                    done[i] = ChainOutcome(outcome.text, runner.engine.id, runner.engine.label, outcome.detected_lang)
+                elif i not in errors or outcome.kind is not ErrorKind.AUTH:      # a rejected key never hides another error
+                    errors[i] = outcome
+            waiting = [i for i in waiting if i not in done]
         for runner in self.runners:
             engine = runner.engine
             if not waiting:
@@ -260,12 +271,16 @@ class EngineChain:
                                                               runner.breaker.remaining())
                     for i in waiting:
                         errors.setdefault(i, paused)
+                    if paused.kind is ErrorKind.NETWORK:
+                        offline_paused.append(runner)
                 continue
-            for i, outcome in zip(waiting, runner.run([texts[i] for i in waiting], source, target, context)):
-                if isinstance(outcome, EngineResult):
-                    done[i] = ChainOutcome(outcome.text, engine.id, engine.label, outcome.detected_lang)
-                elif i not in errors or outcome.kind is not ErrorKind.AUTH:      # a rejected key never hides another error
-                    errors[i] = outcome
-            waiting = [i for i in waiting if i not in done]
+            asked = True
+            ask(runner)
+        if not asked:
+            # A pause makes sense while another engine can answer. With all of them paused, the user would wait up to
+            # five minutes after the network is back.
+            for runner in offline_paused:
+                if waiting:
+                    ask(runner)
         nothing = EngineError("no translation engine is available", ErrorKind.NETWORK)
         return [done[i] if i in done else errors.get(i, nothing) for i in range(len(texts))]

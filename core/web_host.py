@@ -59,6 +59,7 @@ class HostReader:
                  timeout: float = TIMEOUT_SECONDS, cache_seconds: float = CACHE_SECONDS):
         self.reader, self.clock, self.timeout, self.cache_seconds = reader, clock, timeout, cache_seconds
         self._cache: Dict[int, Tuple[float, str]] = {}
+        self._thread: Optional[threading.Thread] = None
 
     def read_host(self, process_name: str, hwnd: int) -> str:
         """Bare hostname of the browser window ``hwnd``, or ``""`` (not a browser / timeout / unreadable)."""
@@ -68,6 +69,8 @@ class HostReader:
         cached = self._cache.get(hwnd)
         if cached and now - cached[0] < self.cache_seconds:
             return cached[1]
+        if self._thread is not None and self._thread.is_alive():
+            return ""                              # the browser still has not answered: do not pile up threads, do not wait again
         box: Dict[str, str] = {}
 
         def work() -> None:
@@ -76,7 +79,7 @@ class HostReader:
             except Exception:  # noqa: BLE001 - never raise into the capture path (and never log the text)
                 box["host"] = ""
 
-        thread = threading.Thread(target=work, name="web-host-uia", daemon=True)
+        thread = self._thread = threading.Thread(target=work, name="web-host-uia", daemon=True)
         thread.start()
         thread.join(self.timeout)
         host = box.get("host", "") if not thread.is_alive() else ""

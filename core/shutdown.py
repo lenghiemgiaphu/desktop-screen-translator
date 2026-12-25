@@ -8,12 +8,15 @@ to be calling - here the native filter. An exception that escapes a Qt virtual m
 * ``guard_native_filter`` makes a filter exception-safe: it never raises into Qt and turns a KeyboardInterrupt into
   a quit request;
 * ``install_sigint_handler`` installs a SIGINT handler that asks the application to quit, plus (in main.py) a small
-  timer so the interpreter regains control every ~200 ms and the handler actually runs.
+  timer so the interpreter regains control every ~200 ms and the handler actually runs;
+* ``leave`` ends the process when a job is still waiting for the network or for OCR.
 """
 from __future__ import annotations
 
 import logging
+import os
 import signal
+import sys
 from typing import Any, Callable, Optional, Tuple, Union
 
 log = logging.getLogger(__name__)
@@ -70,3 +73,21 @@ def install_sigint_handler(quit_callback: Callable[[], None]) -> Optional[Union[
         return signal.signal(signal.SIGINT, _handler)
     except (ValueError, OSError):
         return None
+
+
+def leave(code: int, busy: bool, end_process: Callable[[int], None] = os._exit) -> None:
+    """Last step of the application, after everything was saved.
+
+    Qt's thread pool waits for its running jobs when the process ends, without a limit. A request that waits for a dead
+    network would keep the closed application in memory, where it still answers as "already running"."""
+    if not busy:
+        return                                    # the normal way out
+    log.info("a background job is still running; ending the process without it")
+    logging.shutdown()
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            if stream is not None:                # a windowed build has none
+                stream.flush()
+        except (OSError, ValueError):
+            pass
+    end_process(code)

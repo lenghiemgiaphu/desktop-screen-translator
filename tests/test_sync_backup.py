@@ -235,5 +235,107 @@ class BackupTests(unittest.TestCase):
         self.assertEqual([p for p in (self.dir / "backups").iterdir() if p.suffix == ".tmp"], [])
 
 
+class NothingIsLostTests(unittest.TestCase):
+    """A side that cannot be seen is not a side where everything was deleted."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.dir = Path(tmp.name)
+        self.cloud = self.dir / "cloud"
+        self.cloud.mkdir()
+        self.remote = self.cloud / "glossary.json"
+        self.g = Glossary(self.dir / "glossary.json", kind="glossary")
+        for word in ("Open", "Close", "Save"):
+            self.g.save_translation(word, "en", "vi", "vi " + word)
+        self.watcher = sync.SyncWatcher()
+
+    def run_sync(self, folder=None):
+        return self.watcher.run(self.g, folder or self.cloud, self.dir)
+
+    def words(self, glossary=None):
+        return {entry["en"] for _id, entry in (glossary or self.g).list_entries()}
+
+    def test_an_unavailable_folder_deletes_nothing_and_syncs_when_it_is_back(self):
+        self.run_sync()
+        self.cloud.rename(self.dir / "unplugged")
+        for _ in range(2):                                                          # it is tried again although nothing changed
+            with self.assertRaises(sync.SyncError):
+                self.run_sync()
+        self.assertEqual(len(self.g), 3)
+        self.g.save_translation("Offline", "en", "vi", "x")
+        (self.dir / "unplugged").rename(self.cloud)
+        self.run_sync()
+        self.assertEqual(self.words(Glossary(self.remote)), {"Open", "Close", "Save", "Offline"})
+
+    def test_a_folder_that_was_never_there_is_not_created(self):
+        with self.assertRaises(sync.SyncError):
+            self.run_sync(self.dir / "not mounted yet")
+        self.assertFalse((self.dir / "not mounted yet").exists())
+
+    def test_a_missing_or_emptied_remote_file_is_written_again(self):
+        self.run_sync()
+        for break_it in (self.remote.unlink, lambda: self.remote.write_text("{}", encoding="utf-8")):
+            break_it()
+            self.run_sync()
+            self.assertEqual((len(self.g), len(Glossary(self.remote))), (3, 3))
+
+    def test_a_lost_local_file_does_not_empty_the_remote_one(self):
+        self.run_sync()
+        self.g.path.unlink()
+        self.g = Glossary(self.g.path, kind="glossary")
+        self.run_sync()
+        self.assertEqual((len(self.g), len(Glossary(self.remote))), (3, 3))
+
+    def test_a_single_deletion_still_reaches_the_other_side(self):
+        self.run_sync()
+        self.g.delete_entry("GL_0002")
+        self.run_sync()
+        self.assertEqual(self.words(Glossary(self.remote)), {"Open", "Save"})
+
+    def test_choosing_another_folder_does_not_delete_what_that_folder_never_had(self):
+        self.run_sync()
+        other = self.dir / "other"
+        other.mkdir()
+        Glossary(other / "glossary.json").save_translation("Print", "en", "vi", "In")
+        self.run_sync(other)
+        self.assertEqual(self.words(), {"Open", "Close", "Save", "Print"})
+
+    def test_an_entry_saved_during_the_merge_is_kept(self):
+        Glossary(self.remote).save_translation("Print", "en", "vi", "In")
+        merge, saved = sync.merge_snapshots, []
+
+        def slow_merge(*args):
+            result = merge(*args)
+            if not saved:
+                saved.append(self.g.save_translation("Meanwhile", "en", "vi", "x"))
+            return result
+        with mock.patch.object(sync, "merge_snapshots", slow_merge):
+            self.run_sync()
+        self.assertEqual(self.words(), {"Open", "Close", "Save", "Print", "Meanwhile"})
+        self.assertEqual(self.words(Glossary(self.remote)), self.words())
+
+    def test_an_edit_made_after_the_merge_is_synced_next_time(self):
+        write, saved = sync._atomic_write_json, []
+
+        def slow_write(path, *args, **kwargs):
+            write(path, *args, **kwargs)
+            if not saved:
+                saved.append(self.g.save_translation("Meanwhile", "en", "vi", "x"))
+        with mock.patch.object(sync, "_atomic_write_json", slow_write):
+            self.run_sync()
+        self.assertNotIn("Meanwhile", self.words(Glossary(self.remote)))
+        self.assertIsNotNone(self.run_sync())
+        self.assertIn("Meanwhile", self.words(Glossary(self.remote)))
+        self.assertIsNone(self.run_sync())                                          # and then there is nothing left to do
+
+    def test_endless_editing_gives_up_without_changing_anything(self):
+        Glossary(self.remote).save_translation("Print", "en", "vi", "In")
+        with mock.patch.object(Glossary, "restore", return_value=False):
+            with self.assertRaises(sync.SyncError):
+                self.run_sync()
+        self.assertEqual(self.words(Glossary(self.remote)), {"Print"})
+
+
 if __name__ == "__main__":
     unittest.main()

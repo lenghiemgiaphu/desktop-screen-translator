@@ -34,6 +34,7 @@ from ui.workers import PipelineJob, WorkerSignals
 log = logging.getLogger(__name__)
 
 POPUP_WIDTH = 445
+RETIRE_POLL_MS = 1000
 MIN_POPUP_SIZE = (360, 140)
 SAVE_FEEDBACK_MS = 1600
 STATUS_MS = 2500
@@ -396,6 +397,19 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         if speech is not None:
             speech.stop()                       # closing the window silences it
         super().closeEvent(event)
+
+    def retire(self) -> None:
+        """A newer popup took over: free this one. A closed window stays in memory (about 4 MB each) until it is deleted."""
+        self._retire_timer = QTimer(self)
+        self._retire_timer.timeout.connect(self._delete_when_idle)
+        self._retire_timer.start(RETIRE_POLL_MS)
+
+    def _delete_when_idle(self) -> None:
+        # A running job still writes its result to the history; an open file dialog or menu may belong to this window.
+        if self.loading or self.isVisible() or QApplication.activeModalWidget() or QApplication.activePopupWidget():
+            return
+        self._retire_timer.stop()
+        self.deleteLater()
 
     def keyPressEvent(self, event):
         if event.key() == Qt.Key_Escape and self.selected_cards():

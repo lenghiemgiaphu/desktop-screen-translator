@@ -77,5 +77,40 @@ class CaptureProfileTests(unittest.TestCase):
         self.assertEqual(self.log, [("apply", "app-a"), ("show", self.profile)])
 
 
+class PopupLifetimeTests(unittest.TestCase):
+    def test_the_previous_popup_is_retired_when_a_new_one_opens(self):
+        log = []
+        old = SimpleNamespace(retire=lambda: log.append("retired"))
+        new = SimpleNamespace(restore_geometry=lambda size_only: None, bring_to_front=lambda: log.append("shown"))
+        ctl = SimpleNamespace(overlay=old, _wire_overlay=lambda _o: None)
+        controller_method("_show_overlay")(ctl, new)
+        self.assertEqual(log, ["retired", "shown"])
+        self.assertIs(ctl.overlay, new)
+
+
+class ShutdownTests(unittest.TestCase):
+    def test_a_failing_step_does_not_leave_the_mark_of_a_crash(self):
+        import logging
+        import time
+        calls = []
+
+        def step(name, fail=False):
+            def run(*_args, **_kwargs):
+                calls.append(name)
+                if fail:
+                    raise OSError(name)
+            return run
+        ctl = SimpleNamespace(
+            unregister_hotkey=step("hotkey", fail=True), extras=SimpleNamespace(shutdown=step("extras", fail=True)),
+            tray=SimpleNamespace(hide=step("tray")), session_guard=SimpleNamespace(end=step("clean exit")), _session_start=0.0,
+            services=SimpleNamespace(speech=SimpleNamespace(stop=step("speech")),
+                                     pool=SimpleNamespace(clear=step("clear"), waitForDone=step("wait"))),
+            telemetry=SimpleNamespace(emit=step("event"), stop=step("telemetry", fail=True)))
+        log = logging.getLogger("test.shutdown")
+        with self.assertLogs(log, "ERROR"):
+            controller_method("shutdown", time=time, log=log)(ctl)
+        self.assertEqual(calls, ["hotkey", "speech", "extras", "tray", "clear", "wait", "event", "telemetry", "clean exit"])
+
+
 if __name__ == "__main__":
     unittest.main()

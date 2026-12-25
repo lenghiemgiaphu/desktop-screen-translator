@@ -47,6 +47,7 @@ log = logging.getLogger(__name__)
 MAINTENANCE_MS = 30_000
 THEME_POLL_MS = 4_000
 HOVER_POLL_MS = 120
+UPDATE_POLL_MS = 60 * 60_000        # asks at most once a day, and again after an hour when it was offline
 
 
 def build_ocr(config) -> AutoOcr:
@@ -55,6 +56,8 @@ def build_ocr(config) -> AutoOcr:
 
 
 class AppExtras(QObject):
+    _hover_busy = False
+
     def __init__(self, controller):
         super().__init__()
         self.ctl = controller
@@ -68,9 +71,9 @@ class AppExtras(QObject):
         self.hover_card = None
         self.native = None
         self._system_dark: Optional[bool] = None
-        self._remote_sig = None
-        self._local_sig = None
+        self.sync_watcher = sync.SyncWatcher()
         self._sync_busy = False
+        self._sync_problem = ""                              # already reported; a retry must not repeat it every 30 seconds
         self._backup_busy = False
         self.throttle = Throttle()
         self.hover_budget = HoverBudget(self.config.get("hover_allow_llm"), self.config.get("hover_llm_per_minute"))
@@ -100,6 +103,9 @@ class AppExtras(QObject):
         self.apply_hover()
         QTimer.singleShot(2500, self.maintenance)
         QTimer.singleShot(4000, self.startup_update_check)
+        self._update_timer = QTimer(self)
+        self._update_timer.timeout.connect(lambda: self.startup_update_check())
+        self._update_timer.start(UPDATE_POLL_MS)
         if not self.config.get("onboarding_done"):
             QTimer.singleShot(1200, self.run_onboarding)
 
@@ -323,8 +329,8 @@ class AppExtras(QObject):
 
     def _hover_tick(self) -> None:
         from ui.lens import hover_capture_rect, modifier_down
-        if not modifier_down(self.config.get("hover_modifier")):
-            return
+        if self._hover_busy or not modifier_down(self.config.get("hover_modifier")):
+            return                                          # one at a time: without a network each request takes seconds
         pos = QCursor.pos()
         self.throttle.moved((pos.x(), pos.y()))
         if not self.throttle.ready():
@@ -356,6 +362,7 @@ class AppExtras(QObject):
                 return None
             tr = services.translator.translate_texts([line], target, ctx, engines=restrict(budget.engines(), allowed))[0]
             return (pos, f"{line}\n→ {tr.translated}") if tr.ok else None
+        self._hover_busy = True
         self.pool.start(_FuncJob("hover", work, self.signals))
 
     # --------------------------------------------------------------------- sync, backups, updates
@@ -381,14 +388,9 @@ class AppExtras(QObject):
         folder = self.config.get("sync_folder")
         if not folder or self._sync_busy:
             return
-        remote = Path(folder) / "glossary.json"
-        changed_remote, self._remote_sig = sync.external_change(remote, self._remote_sig)
-        changed_local, self._local_sig = sync.external_change(self.ctl.glossary.path, self._local_sig)
-        if not (changed_remote or changed_local):
-            return
-        base = cfg_mod.data_dir() / "glossary.sync-base.json"
         self._sync_busy = True
-        self.pool.start(_FuncJob("sync", lambda: sync.sync_once(self.ctl.glossary, remote, base), self.signals))
+        data = cfg_mod.data_dir()
+        self.pool.start(_FuncJob("sync", lambda: self.sync_watcher.run(self.ctl.glossary, folder, data), self.signals))
 
     def startup_update_check(self, force: bool = False) -> None:
         today = date.today().isoformat()
@@ -405,21 +407,21 @@ class AppExtras(QObject):
                 log.warning("backup failed: %s", type(result).__name__)
         elif name == "sync":
             self._sync_busy = False
-            folder = self.config.get("sync_folder")
-            if folder:                                   # remember the post-sync file state: no endless re-sync
-                _c, self._remote_sig = sync.external_change(Path(folder) / "glossary.json", None)
-                _c, self._local_sig = sync.external_change(self.ctl.glossary.path, None)
-            if isinstance(result, sync.SyncError):
-                self.ctl.notify(i18n.tr("sync.failed", reason=str(result)))
-            elif isinstance(result, Exception):
+            problem = (str(result) if isinstance(result, sync.SyncError) else type(result).__name__) if isinstance(result, Exception) else ""
+            if problem and problem != self._sync_problem:
                 log.warning("sync failed: %s", type(result).__name__)
-            elif result.conflicts:
+                if isinstance(result, sync.SyncError):
+                    self.ctl.notify(i18n.tr("sync.failed", reason=problem))
+            self._sync_problem = problem
+            if isinstance(result, sync.SyncReport) and result.conflicts:
                 self.ctl.notify(i18n.tr("sync.conflicts", n=result.conflicts, file=result.conflict_file))
         elif name in ("update", "update_force"):
-            if name == "update":
+            if name == "update" and not isinstance(result, Exception):
                 self.config.update(last_update_check=date.today().isoformat())
             if isinstance(result, updates.ReleaseInfo):
                 self._announce_update(result)
+            elif name == "update_force" and isinstance(result, Exception):
+                self.ctl.notify(i18n.tr("update.failed"))
             elif name == "update_force":
                 self.ctl.notify(i18n.tr("update.latest"))
         elif name == "selection":
@@ -433,7 +435,12 @@ class AppExtras(QObject):
                     self.ctl.show_text_popup(grabbed.text, context, anchor, origin="selection")
                 else:
                     self.ctl.notify(i18n.tr(f"sel.{grabbed.status.value}"))
-        elif name == "hover" and result:
+        elif name == "hover":
+            self._hover_busy = False
+            if isinstance(result, Exception):
+                log.warning("hover translate failed: %s", type(result).__name__)
+            if not isinstance(result, tuple):
+                return
             from ui.lens import HoverCard
             if self.hover_card is None:
                 self.hover_card = HoverCard()
@@ -549,6 +556,7 @@ class AppExtras(QObject):
     def shutdown(self) -> None:
         self._theme_timer.stop()
         self._maintenance.stop()
+        self._update_timer.stop()
         self._hover_timer.stop()
         self.watch.stop()
         self.guide.stop()

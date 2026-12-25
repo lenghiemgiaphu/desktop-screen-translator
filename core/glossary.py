@@ -846,14 +846,19 @@ class Glossary:
         with self._lock:
             return copy.deepcopy(self._raw)
 
-    def restore(self, data: Dict[str, dict]) -> None:
-        """Replace ALL entries with ``data`` (atomic, rolled back if the save fails)."""
+    def restore(self, data: Dict[str, dict], expected: Optional[Dict[str, dict]] = None) -> bool:
+        """Replace ALL entries with ``data`` (atomic, rolled back if the save fails).
+
+        ``expected``: do it only while the store still holds exactly this; ``False`` = it was edited meanwhile, nothing changed."""
         new = copy.deepcopy(dict(data))
 
-        def mutate() -> None:
+        def mutate() -> bool:
+            if expected is not None and self._raw != expected:
+                return False
             self._raw = new
             self._changed = True
-        self._transaction(mutate)
+            return True
+        return bool(self._transaction(mutate))
 
     def pairs(self) -> Dict[Tuple[str, str], int]:
         """``{(source_lang, target_lang): entries}`` for every pair that exists (see entry_pairs)."""

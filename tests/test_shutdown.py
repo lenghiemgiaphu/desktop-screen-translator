@@ -66,5 +66,14 @@ class SigintHandlerTests(unittest.TestCase):
         self.assertEqual(result, [None])
 
 
+class LeaveTests(unittest.TestCase):
+    def test_the_process_is_ended_only_while_a_job_is_running(self):
+        ended = []
+        shutdown.leave(0, busy=False, end_process=ended.append)
+        self.assertEqual(ended, [])
+        shutdown.leave(3, busy=True, end_process=ended.append)
+        self.assertEqual(ended, [3])
+
+
 if __name__ == "__main__":
     unittest.main()

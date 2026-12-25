@@ -29,7 +29,10 @@ from ui.styles import components_qss, dialog_qss
 log = logging.getLogger(__name__)
 START_DELAY_MS = 300            # let the selection overlay disappear from the screen first
 TEXT_SIZES_PT = (14, 12, 10, 8)
-MAX_GRAB_FAILURES = 5
+MAX_GRAB_FAILURES = 5            # grabs in a row while no screen shows the area: the monitor is gone
+NO_SCREEN_POLL_S = 1.0          # the screen exists but cannot be captured: a permission prompt, a change of resolution
+MAX_NO_SCREEN = 120
+ERROR_POLL_S = 5.0
 
 
 def _tuple(rect: QRect) -> rules.Rect:
@@ -129,6 +132,7 @@ class WatchController(QObject):
         self._run = 0                                        # answers of an earlier watch are recognised by their number
         self._failures = 0
         self._problem = ""                                   # last error; shown until a text was read and translated
+        self._setup: Optional[tuple] = None                  # target language and engines of the last translation
         self._cap = MinuteCap(rules.MAX_TRANSLATIONS_PER_MIN)
         self._signals = JobSignals()
         self._signals.done.connect(self._job_done)
@@ -146,6 +150,7 @@ class WatchController(QObject):
             return False
         self.area, self.session = QRect(area), rules.WatchSession()
         self._owner, self._context, self._failures, self._problem = "", AppContext(), 0, ""
+        self._setup = None
         self.card = WatchCard(self.extras.config.get("theme"))
         self.card.stop_clicked.connect(self.stop)
         self.card.place(place[0], QRect(*place[1]))
@@ -197,6 +202,20 @@ class WatchController(QObject):
         return True
 
     def _tick(self) -> None:
+        self._guarded(self._cycle)
+
+    def _guarded(self, step: Callable[[], None]) -> None:
+        """The next tick is scheduled at the end of a cycle, so an unexpected error would stop the watch without a word."""
+        try:
+            step()
+        except Exception as exc:  # noqa: BLE001
+            log.warning("watch step failed: %s", type(exc).__name__)              # never the message: it may quote the screen
+            if self.card is not None:
+                self._problem = tr("watch.failed")
+                self.card.set_state(self._problem)
+            self._next(ERROR_POLL_S)
+
+    def _cycle(self) -> None:
         from ui.snipper import capture_rect, qimage_to_pil
         if not self.active or self.card is None or self._paused(self._status()):
             return
@@ -205,16 +224,12 @@ class WatchController(QObject):
         grab_s = time.monotonic() - started
         if self._paused(self._status()):                     # a window opened during the grab: the picture is thrown away
             return
-        if grabbed is None:                                  # e.g. the monitor was unplugged
-            self._failures += 1
-            if self._failures >= MAX_GRAB_FAILURES:
-                self.stop()
-                self.extras.ctl.notify(tr("watch.lost"))
-            else:
-                self._next()
+        if grabbed is None:
+            self._not_grabbed()
             return
         self._failures = 0
         self.card.set_state(self._problem or tr("watch.on"))
+        self._follow_settings()
         image = qimage_to_pil(grabbed)
         if not self.session.should_read(rules.signature(image), time.monotonic()):
             self._next(rules.next_poll(grab_s))
@@ -222,10 +237,36 @@ class WatchController(QObject):
         ocr = self.extras.ocr_for(self._context)
         self._start(f"ocr:{self._run}", lambda: list(ocr.recognize(image).texts))
 
+    def _not_grabbed(self) -> None:
+        self._failures += 1
+        visible = any(s.geometry().intersects(self.area) for s in QGuiApplication.screens())
+        if self._failures >= (MAX_NO_SCREEN if visible else MAX_GRAB_FAILURES):
+            self.stop()
+            self.extras.ctl.notify(tr("watch.lost"))
+            return
+        if visible and self.card is not None:
+            self.card.set_state(tr("watch.paused_screen"))
+        self._next(NO_SCREEN_POLL_S if visible else rules.POLL_S)
+
+    def _translation_setup(self) -> Tuple[str, Tuple[str, ...], str]:
+        """Target language, engines that may be asked, and which of them are switched on."""
+        profile = self.extras.profile_for(self._context)
+        engines = restrict(CHEAP_ENGINES, profile.get("engines"))           # a paid engine must not run unattended
+        return (profile.get("target_lang") or self.extras.config.get("last_target_lang"), engines,
+                self.extras.ctl.services.translator.engine_fingerprint(engines))
+
+    def _follow_settings(self) -> None:
+        """The user chose another language or engine: translate again although the text on the screen is the same."""
+        if self._setup is not None and self._setup != self._translation_setup():
+            self.session, self._setup, self._problem = rules.WatchSession(), None, ""
+
     def _start(self, name: str, work) -> None:
         self.extras.pool.start(FuncJob(name, work, self._signals))
 
     def _job_done(self, name: str, result) -> None:
+        self._guarded(lambda: self._answer(name, result))
+
+    def _answer(self, name: str, result) -> None:
         step, run = name.split(":")
         if int(run) != self._run or self.card is None:
             return                                           # stopped, or another area was chosen meanwhile
@@ -251,9 +292,8 @@ class WatchController(QObject):
         self._next()
 
     def _translate(self, lines: List[str]) -> None:
-        profile = self.extras.profile_for(self._context)
-        target = profile.get("target_lang") or self.extras.config.get("last_target_lang")
-        engines = restrict(CHEAP_ENGINES, profile.get("engines"))           # a paid engine must not run unattended
+        self._setup = self._translation_setup()
+        target, engines, _enabled = self._setup
         translator, context = self.extras.ctl.services.translator, self._context
         self._start(f"translate:{self._run}", lambda: translator.translate_texts(lines, target, context, engines=engines))
 
