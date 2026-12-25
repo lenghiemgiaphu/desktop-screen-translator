@@ -73,7 +73,10 @@ class BuildReportTests(unittest.TestCase):
                               ("senses.marked", "**-1.4** [-3.9, 1.3]"), ("senses.divergent", "**-2.2** [-4.8, 0.5]"),
                               ("guide.vi", "+8.7 [7.4, 10.0]"), ("guide.zh_CN", "+8.0 [6.9, 9.1]"),
                               ("shortlist.ja", "+6.3 [5.5, 7.0]"), ("shortlist.ko", "+9.5 [8.6, 10.5]"), ("shortlist.fr", "+4.1 [3.4, 4.7]"),
-                              ("shortlist.de", "+6.4 [5.5, 7.3]"), ("shortlist.es", "+3.9 [3.3, 4.5]"), ("shortlist.ru", "+6.5 [5.7, 7.3]")):
+                              ("shortlist.de", "+6.4 [5.5, 7.3]"), ("shortlist.es", "+3.9 [3.3, 4.5]"), ("shortlist.ru", "+6.5 [5.7, 7.3]"),
+                              ("refusing.vi", "+10.4 [9.7, 11.0]"), ("refusing.zh_CN", "+11.4 [10.6, 12.3]"), ("refusing.ja", "+15.0 [14.0, 16.0]"),
+                              ("refusing.ko", "+20.3 [19.2, 21.3]"), ("refusing.fr", "+9.5 [8.6, 10.4]"), ("refusing.de", "+10.2 [9.4, 11.0]"),
+                              ("refusing.es", "+7.8 [7.0, 8.6]"), ("refusing.ru", "+9.4 [8.6, 10.2]")):
             self.assertIn(written, questions)
             self.assertEqual(reg[name + ".effect"](), written.replace("*", "").replace("+", ""))
 

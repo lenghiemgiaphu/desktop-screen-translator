@@ -80,7 +80,7 @@ def p_value(x) -> str:
     return "< 0.001" if float(x) < 0.001 else f"= {float(x):.{3 if float(x) < 0.1 else 2}f}"
 
 
-REPORTED = ("x1_natural", "x1_soft", "x1_senses", "x7_guide", "x8_shortlist")          # experiments on human translations; everything else is not quoted
+REPORTED = ("x1_natural", "x1_soft", "x1_senses", "x7_guide", "x8_shortlist", "x9_verify")     # experiments on human translations; everything else is not quoted
 SHORTLIST_LANGS = ("ja", "ko", "fr", "de", "es", "ru")
 Registry = Dict[str, Callable[[], str]]
 
@@ -146,6 +146,15 @@ def build_registry(results: Path, study_results: Path, input_roots: Dict[str, Di
         else:
             for key, fmt in (("shown", pct), ("places", lambda v: f"{v:.2f}"), ("empty", pct)):
                 reg[f"{prefix}.{key}"] = seeds(name, "marking", key, fmt, lang=lang)
+        prefix = f"refusing.{lang}"
+        add(prefix, "x9_verify", table="gain", lang=lang)
+        for h in "ab":
+            reg[f"{prefix}.verdict_{h}"] = lambda key=f"H8{h} {lang}": str(doc("x9_verify")["verdicts"][key])
+        for key in ("wrong_share", "present_right"):
+            def per_seed(key: str = key, lang: str = lang) -> str:
+                rows = [row("x9_verify", "refusing", lang=lang, arm="verified", seed=s) for s in ("1", "2", "3")]
+                return " / ".join("no limit" if r["limit"] is None else pct(r[key]) for r in rows)
+            reg[f"{prefix}.{key}"] = per_seed
     return reg
 
 
@@ -158,7 +167,9 @@ def default_input_roots() -> Dict[str, Dict[str, Path]]:
             "x1_soft": {"sources": natural / "sources_heldout.json", "config": config},
             "x1_senses": {"sources": natural / "sources.json", "sources_heldout": natural / "sources_heldout.json", "config": config},
             "x7_guide": {"sources": natural / "sources.json", "sources_heldout": natural / "sources_heldout.json", "config": encoder},
-            "x8_shortlist": {"sources_heldout": natural / "sources_heldout.json", "config": encoder}}
+            "x8_shortlist": {"sources_heldout": natural / "sources_heldout.json", "config": encoder},
+            "x9_verify": {"sources": natural / "sources.json", "sources_heldout": natural / "sources_heldout.json", "encoder": encoder,
+                          "config": ROOT / "experiments" / "configs" / "x9_verify.json", "sources_refusal": natural / "sources_refusal.json"}}
 
 
 AUTHOR_NOTE = re.compile(r"\*\(author: (.+?)\)\*", re.DOTALL)

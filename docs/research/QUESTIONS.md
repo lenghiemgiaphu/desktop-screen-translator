@@ -414,7 +414,8 @@ The assistant chose this follow-up while the owner was away; the owner published
 
 ## RQ8 - Can a second model that reads both labels together tell when the control is not there?
 
-Written on 2026-12-25 after the results of RQ6 and RQ7. **Status: NOT RUN. The test needs new translation files, and the owner has not yet agreed to download them.** The assistant chose this follow-up while the owner was away.
+Written on 2026-12-25 after the results of RQ6 and RQ7. **Status: ran once on 2026-12-25. H8a is supported in five of eight languages, H8b is refuted in all eight.** The assistant chose this follow-up while the owner was away;
+the owner published the criteria and agreed to the download before the run.
 
 * **Why.** H6b was refuted: when the control is missing, the encoder points at a close relative. A look at such mistakes on the development and calibration programs of RQ6 shows one pattern: mostly a single word differs
   ("Minimum GOP size" for "Maximum GOP size", "Install Windows Service" for "Uninstall Windows Service"). The encoder turns a label into one vector before anything is compared, and these vectors are nearly equal.
@@ -454,6 +455,31 @@ Written on 2026-12-25 after the results of RQ6 and RQ7. **Status: NOT RUN. The t
 * **Threats.** Those of RQ6, and: (1) part of the counted mistakes are not mistakes for a user ("Rename Folder" for "Rename Directory"; "MTP Device" for "MTP devices"), which makes the test stricter than practice by an unknown amount; nobody has judged
   these cases by hand. (2) Half of the screens lack the control; the share of wrong answers depends on this choice. (3) The stand-in is a neighbour in the file and the training mistakes are chosen the same way, so the verifier is trained for this kind of screen.
   (4) Some candidates belong to GNOME and share translators with the training programs. (5) The model comes from the same small encoder; a larger one was not tried.
+* **Result** (`results/x9_verify.json`, run once on 2026-12-25). The criteria, code and weights were published in commit `0b4594c`; the run used that commit plus one local commit (`8d1ad86`) that only adds the list of pinned files, so its hash is
+  not on GitHub. New programs, by the rule: **gnucash, kicad, geany, transmission, poedit, dia** (audacious had no usable file at the listed path in vi). Unseen terms; values per seed in %; `-` = no limit found.
+
+  | | terms | right on present screens, `similarity` -> `verified` | gain [95 % CI] | wrong among answers (<= 5) | right on present screens (>= 60) | `reach` | H8a | H8b |
+  | :-- | --: | --: | --: | --: | --: | --: | :-- | :-- |
+  | vi | 3567 | 3.3 -> 13.6 % | +10.4 [9.7, 11.0] | - / 2.3 / 1.4 | - / 23.9 / 17.3 | 31.5 -> 40.8 | yes | **no** |
+  | zh-CN | 4197 | 36.4 -> 47.8 % | +11.4 [10.6, 12.3] | 5.3 / 5.0 / 4.0 | 49.8 / 49.7 / 44.7 | 37.6 -> 49.4 | **no** | **no** |
+  | ja | 3978 | 39.7 -> 54.7 % | +15.0 [14.0, 16.0] | 4.7 / 4.8 / 4.7 | 54.8 / 57.1 / 52.7 | 44.1 -> 55.7 | yes | **no** |
+  | ko | 3981 | 28.2 -> 48.4 % | +20.3 [19.2, 21.3] | 4.0 / 4.0 / 4.2 | 48.4 / 49.8 / 47.6 | 41.2 -> 51.9 | yes | **no** |
+  | fr | 3544 | 49.9 -> 59.4 % | +9.5 [8.6, 10.4] | 4.4 / 4.5 / 4.8 | 59.5 / 59.7 / 59.5 | 55.0 -> 60.7 | yes | **no** |
+  | de | 4176 | 43.5 -> 53.7 % | +10.2 [9.4, 11.0] | 5.9 / 5.1 / 5.9 | 54.5 / 52.8 / 54.4 | 45.9 -> 52.0 | **no** | **no** |
+  | es | 4249 | 57.5 -> 65.3 % | +7.8 [7.0, 8.6] | 6.0 / 5.6 / 5.6 | 65.8 / 65.4 / 65.3 | 54.3 -> 62.2 | **no** | **no** |
+  | ru | 4287 | 30.6 -> 40.0 % | +9.4 [8.6, 10.2] | 3.0 / 3.0 / 2.7 | 40.4 / 40.7 / 39.6 | 42.7 -> 51.6 | yes | **no** |
+
+  * **H8b is refuted in all eight languages.** The verifier is not good enough for a single answer. fr missed the 60 % by half a point at an allowed share of wrong answers; ja and ko kept within 5 % wrong with 48 to 57 % right; de, es and zh-CN
+    exceeded 5 % wrong; ru reached 40 %; in vi one seed found no limit.
+  * **H8a is supported in vi, ja, ko, fr and ru** and **refuted in zh-CN, de and es**, there only because at least one seed gave more than 5 % wrong answers. The gain itself is 8 to 20 points in every language, every Holm p is 0.0004, and every interval
+    over the six programs lies above 0.
+  * The support in vi is worth little: the rule counts a seed without a limit as "no answers", not as a failure of H8a. Vietnamese goes from 3 to 14 % right answers.
+  * At equal shares of wrong answers (`reach`, uses the solutions) the verifier adds 6 to 12 points. Part of the larger gain of H8a in ko comes from limits that were stricter than necessary for `similarity`.
+  * **Limits do not carry over well.** They were set so that the bound stays below 5 % on the calibration programs, yet 7 of the 23 limits of `verified` gave more than 5 % on the new ones; dia and gnucash were the hardest. This is threat 3 of RQ6, now
+    observed.
+  * The expectation written before the run was too optimistic for H8b in ja, fr, de and es and too pessimistic for H8a in vi.
+  * The verifier adds 0.02 s per instruction on 4 CPU cores (median).
+* **Consequence.** By the decision rule nothing is built into the guide. The six programs are used up for this question in all eight languages.
 
 ## Amendments
 
@@ -476,6 +502,7 @@ Written on 2026-12-25 after the results of RQ6 and RQ7. **Status: NOT RUN. The t
 | 2026-12-24, thirteenth entry (after the RQ6 result, before X8 was run on any program) | RQ7 / H7a / H7b added: marking up to three places, to be tested in six languages that X7 did not score. | Suggested by the refuted H6b and an exploratory number, so it needs data that did not suggest it. |
 | 2026-12-25, fourteenth entry (**after** the RQ7 result) | RQ7: result added. Hypotheses, bounds and the decision rule are unchanged, although ko and de missed one bound by about 1 point or less. | The run of X8 from commit `071576a`. The four test programs are now used up in all eight languages. |
 | 2026-12-25, fifteenth entry (after the RQ7 result, before any new program was downloaded) | RQ8 / H8a / H8b added: refusing with a verifier that reads both labels together, to be tested on programs that no experiment has used. | Suggested by the refuted H6b and by a look at the wrong answers on the development and calibration programs, so it needs data that did not suggest it. |
+| 2026-12-25, sixteenth entry (**after** the RQ8 result) | RQ8: result added. Hypotheses, bounds and the decision rule are unchanged, although fr missed one bound by half a point. | The run of X9. The six new programs are now used up. |
 
 ## Reproduction
 

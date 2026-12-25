@@ -6,4 +6,5 @@ recorded, so they are a mechanism check and not evidence.
 `x4_watch*` is tracked as well: watch mode gates on SYNTHETIC streams with real Tesseract, a mechanism check (`docs/research/QUESTIONS.md`, RQ4).
 `x7_guide*` is tracked: the one test run of RQ6, from the clean commit `7aae326`. `x7_errors*` is an exploratory look at its wrong answers, made after the result was known; quote it only as such.
 `x8_shortlist*` is tracked: the one test run of RQ7, from the clean commit `071576a`.
+`x9_verify*` is tracked: the one test run of RQ8, from the published commit `0b4594c` plus a local commit that only adds `data/uict_natural/sources_refusal.json`.
 A file whose JSON `banner` or first CSV line says NOT FOR REPORTING / SYNTHETIC must never be quoted.

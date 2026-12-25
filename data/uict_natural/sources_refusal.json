@@ -1,0 +1,330 @@
+{
+ "note": "New test programs of RQ8, chosen by the rule written there. Translations belong to their authors; none is copied into this repository.",
+ "log": [
+  {
+   "name": "gnucash",
+   "kept": true,
+   "labels": {
+    "vi": 998,
+    "zh_CN": 1723,
+    "ja": 1775,
+    "ko": 1919,
+    "fr": 1884,
+    "de": 1902,
+    "es": 2011,
+    "ru": 1941
+   }
+  },
+  {
+   "name": "kicad",
+   "kept": true,
+   "labels": {
+    "vi": 4516,
+    "zh_CN": 4462,
+    "ja": 4566,
+    "ko": 3760,
+    "fr": 4528,
+    "de": 4886,
+    "es": 3917,
+    "ru": 4608
+   }
+  },
+  {
+   "name": "geany",
+   "kept": true,
+   "labels": {
+    "vi": 402,
+    "zh_CN": 521,
+    "ja": 520,
+    "ko": 450,
+    "fr": 503,
+    "de": 535,
+    "es": 570,
+    "ru": 559
+   }
+  },
+  {
+   "name": "transmission",
+   "kept": true,
+   "labels": {
+    "vi": 193,
+    "zh_CN": 241,
+    "ja": 241,
+    "ko": 230,
+    "fr": 244,
+    "de": 233,
+    "es": 238,
+    "ru": 254
+   }
+  },
+  {
+   "name": "poedit",
+   "kept": true,
+   "labels": {
+    "vi": 293,
+    "zh_CN": 292,
+    "ja": 296,
+    "ko": 293,
+    "fr": 295,
+    "de": 291,
+    "es": 300,
+    "ru": 294
+   }
+  },
+  {
+   "name": "audacious",
+   "kept": false,
+   "labels": {}
+  },
+  {
+   "name": "dia",
+   "kept": true,
+   "labels": {
+    "vi": 1344,
+    "zh_CN": 1448,
+    "ja": 1175,
+    "ko": 1169,
+    "fr": 593,
+    "de": 1343,
+    "es": 1436,
+    "ru": 1494
+   }
+  }
+ ],
+ "programs": [
+  {
+   "name": "gnucash",
+   "repository": "https://github.com/Gnucash/gnucash",
+   "commit": "6301106e3ab787122df64b5b96a0207923d297b0",
+   "files": {
+    "vi": {
+     "url": "https://raw.githubusercontent.com/Gnucash/gnucash/6301106e3ab787122df64b5b96a0207923d297b0/po/vi.po",
+     "sha256": "a7ace6834f45ed62e0298cd5b441bf212815cb2248b9c3e10830dc658c0c8fca"
+    },
+    "zh_CN": {
+     "url": "https://raw.githubusercontent.com/Gnucash/gnucash/6301106e3ab787122df64b5b96a0207923d297b0/po/zh_CN.po",
+     "sha256": "0ac31e846fade02fae06bb4fba53134c27a8efbc110d6fab4227f1dd5322812b"
+    },
+    "ja": {
+     "url": "https://raw.githubusercontent.com/Gnucash/gnucash/6301106e3ab787122df64b5b96a0207923d297b0/po/ja.po",
+     "sha256": "e0f8e3bbf6ec2024bf1df30253df89364befc53314fca382dc03bc6234116471"
+    },
+    "ko": {
+     "url": "https://raw.githubusercontent.com/Gnucash/gnucash/6301106e3ab787122df64b5b96a0207923d297b0/po/ko.po",
+     "sha256": "210a188a77a470da2e7555e79037b3e73814165d8934091803385279946279e1"
+    },
+    "fr": {
+     "url": "https://raw.githubusercontent.com/Gnucash/gnucash/6301106e3ab787122df64b5b96a0207923d297b0/po/fr.po",
+     "sha256": "6fbbe38237ace7e006b3caa260f100ff84a5ab1331e60cdb6745cc50dee381f5"
+    },
+    "de": {
+     "url": "https://raw.githubusercontent.com/Gnucash/gnucash/6301106e3ab787122df64b5b96a0207923d297b0/po/de.po",
+     "sha256": "11b4c39b1114af3f55f51a670c2719e4ba5386b1b1967e51cfd88380c9bda226"
+    },
+    "es": {
+     "url": "https://raw.githubusercontent.com/Gnucash/gnucash/6301106e3ab787122df64b5b96a0207923d297b0/po/es.po",
+     "sha256": "7c5e81a542af0dda93072ab418d5394f0e38e49411dade0bb30746a6ca79988e"
+    },
+    "ru": {
+     "url": "https://raw.githubusercontent.com/Gnucash/gnucash/6301106e3ab787122df64b5b96a0207923d297b0/po/ru.po",
+     "sha256": "a0de8fb54a3b89e8e7845a779daa457394f69ab61791a9eb8c6d5537854e65a3"
+    }
+   }
+  },
+  {
+   "name": "kicad",
+   "repository": "https://gitlab.com/kicad/code/kicad",
+   "commit": "66dc8bce3cc5eda1d88fc2b71d4c55594890e2d2",
+   "files": {
+    "vi": {
+     "url": "https://gitlab.com/kicad/code/kicad/-/raw/66dc8bce3cc5eda1d88fc2b71d4c55594890e2d2/translation/pofiles/vi.po",
+     "sha256": "8a4bf1b9f0568f85be4eb2f8cf9391392e7fad606ec91cbcf826fb5350da30e2"
+    },
+    "zh_CN": {
+     "url": "https://gitlab.com/kicad/code/kicad/-/raw/66dc8bce3cc5eda1d88fc2b71d4c55594890e2d2/translation/pofiles/zh_CN.po",
+     "sha256": "6afeb60a9aa5bd315e9cb7a8b2f9853ad7eff7dd154bf5e7e4ab06761e817398"
+    },
+    "ja": {
+     "url": "https://gitlab.com/kicad/code/kicad/-/raw/66dc8bce3cc5eda1d88fc2b71d4c55594890e2d2/translation/pofiles/ja.po",
+     "sha256": "4b6056bd91b59c46f4539478fc4a3bca7c670c302a7eb3f0080a942ca8bbbc49"
+    },
+    "ko": {
+     "url": "https://gitlab.com/kicad/code/kicad/-/raw/66dc8bce3cc5eda1d88fc2b71d4c55594890e2d2/translation/pofiles/ko.po",
+     "sha256": "f1f7909ab15827b3882ad90b0dbb2d234de3cea4df9cb1541158c27068f1173a"
+    },
+    "fr": {
+     "url": "https://gitlab.com/kicad/code/kicad/-/raw/66dc8bce3cc5eda1d88fc2b71d4c55594890e2d2/translation/pofiles/fr.po",
+     "sha256": "ea5dd23c9016242f7f65ac872e8a653dc7ac8bbac6edd446661ce4cd061d9389"
+    },
+    "de": {
+     "url": "https://gitlab.com/kicad/code/kicad/-/raw/66dc8bce3cc5eda1d88fc2b71d4c55594890e2d2/translation/pofiles/de.po",
+     "sha256": "2a253915848d1d77294dd84869f4f992a5c55ee118d77dacb84a9ea568994e5c"
+    },
+    "es": {
+     "url": "https://gitlab.com/kicad/code/kicad/-/raw/66dc8bce3cc5eda1d88fc2b71d4c55594890e2d2/translation/pofiles/es.po",
+     "sha256": "586e4c905badea10fee0e6e1b6534d50dd6add9abc560c4f7431c318bb5b497c"
+    },
+    "ru": {
+     "url": "https://gitlab.com/kicad/code/kicad/-/raw/66dc8bce3cc5eda1d88fc2b71d4c55594890e2d2/translation/pofiles/ru.po",
+     "sha256": "191216cf8319ff7e698835ebdab608fe7f1426c7f651bb4fadb78e7d4ca630df"
+    }
+   }
+  },
+  {
+   "name": "geany",
+   "repository": "https://github.com/geany/geany",
+   "commit": "36d963df7c490cce6713f03afd994bf2633cf503",
+   "files": {
+    "vi": {
+     "url": "https://raw.githubusercontent.com/geany/geany/36d963df7c490cce6713f03afd994bf2633cf503/po/vi.po",
+     "sha256": "10ac612a7a34d476469176107c5d274b03e63ed9e4ecf29522ce33a9ad13218b"
+    },
+    "zh_CN": {
+     "url": "https://raw.githubusercontent.com/geany/geany/36d963df7c490cce6713f03afd994bf2633cf503/po/zh_CN.po",
+     "sha256": "a50aea394844504791a4e1211b925a360c88ffb4fac96876e1a0b0875be2a061"
+    },
+    "ja": {
+     "url": "https://raw.githubusercontent.com/geany/geany/36d963df7c490cce6713f03afd994bf2633cf503/po/ja.po",
+     "sha256": "6afe0df30cf9e68326bbb3f412efeaa056d46d8582d486d920afff501d5df499"
+    },
+    "ko": {
+     "url": "https://raw.githubusercontent.com/geany/geany/36d963df7c490cce6713f03afd994bf2633cf503/po/ko.po",
+     "sha256": "7e3d16d27cba70c0c002c8965658716938f7c9e7f251b4c4a85b5d755429e3d6"
+    },
+    "fr": {
+     "url": "https://raw.githubusercontent.com/geany/geany/36d963df7c490cce6713f03afd994bf2633cf503/po/fr.po",
+     "sha256": "2e28417ee69f57da3017da6a90ea9f0e32e354af5948c3440da5e634dc41dc26"
+    },
+    "de": {
+     "url": "https://raw.githubusercontent.com/geany/geany/36d963df7c490cce6713f03afd994bf2633cf503/po/de.po",
+     "sha256": "95347416b5df0f67029981ee78f724ad62198d6216bdc4b405ab5335de38afa0"
+    },
+    "es": {
+     "url": "https://raw.githubusercontent.com/geany/geany/36d963df7c490cce6713f03afd994bf2633cf503/po/es.po",
+     "sha256": "6a422012e96864ba429d777ac8d6900e061c1c17db7d12fe932f72dca1b17aa3"
+    },
+    "ru": {
+     "url": "https://raw.githubusercontent.com/geany/geany/36d963df7c490cce6713f03afd994bf2633cf503/po/ru.po",
+     "sha256": "6a356b8f4638560042196bb2396a2fa62338df956f98f2e7e1f40381948312b8"
+    }
+   }
+  },
+  {
+   "name": "transmission",
+   "repository": "https://github.com/transmission/transmission",
+   "commit": "4c99ee734cd91797f003b66efc371c7e5915ece2",
+   "files": {
+    "vi": {
+     "url": "https://raw.githubusercontent.com/transmission/transmission/4c99ee734cd91797f003b66efc371c7e5915ece2/po/vi.po",
+     "sha256": "a43aac14ec3da12716002ad704dc136756287072baa3246c20b104f9d7fce58c"
+    },
+    "zh_CN": {
+     "url": "https://raw.githubusercontent.com/transmission/transmission/4c99ee734cd91797f003b66efc371c7e5915ece2/po/zh_CN.po",
+     "sha256": "fe311bac7648e3d8f3b5f1bf0e311d6d778285a08d0ff116ce361c3056dfeec2"
+    },
+    "ja": {
+     "url": "https://raw.githubusercontent.com/transmission/transmission/4c99ee734cd91797f003b66efc371c7e5915ece2/po/ja.po",
+     "sha256": "58dc39f9abd168949d593a75d3750d289d5d2c7da206744761d4ccf6b41ebb26"
+    },
+    "ko": {
+     "url": "https://raw.githubusercontent.com/transmission/transmission/4c99ee734cd91797f003b66efc371c7e5915ece2/po/ko.po",
+     "sha256": "346de9e5ab461885d850807719ec8ef7eb0f292367c9de6a164c21d4dcaaf687"
+    },
+    "fr": {
+     "url": "https://raw.githubusercontent.com/transmission/transmission/4c99ee734cd91797f003b66efc371c7e5915ece2/po/fr.po",
+     "sha256": "e1a6619ae3e33245cb4f96b8ab8115315b1f8c3ded2119a1908a2925ac1e94dd"
+    },
+    "de": {
+     "url": "https://raw.githubusercontent.com/transmission/transmission/4c99ee734cd91797f003b66efc371c7e5915ece2/po/de.po",
+     "sha256": "ad7ff9614aab33f106531b0b767b3663d0881a097e871aef42a7b7aa77cba590"
+    },
+    "es": {
+     "url": "https://raw.githubusercontent.com/transmission/transmission/4c99ee734cd91797f003b66efc371c7e5915ece2/po/es.po",
+     "sha256": "3b500d129d9f87a34cea0a2d024768b09f48b7ab779abfbbcfa467e1128e0750"
+    },
+    "ru": {
+     "url": "https://raw.githubusercontent.com/transmission/transmission/4c99ee734cd91797f003b66efc371c7e5915ece2/po/ru.po",
+     "sha256": "c8ff879d1043a137d18c562b2a2d76fa8e0eb6156949e434cb8fc62c6f68eb0b"
+    }
+   }
+  },
+  {
+   "name": "poedit",
+   "repository": "https://github.com/vslavik/poedit",
+   "commit": "dc7ee77f409362b2dc34c8d81c61cba42329eb65",
+   "files": {
+    "vi": {
+     "url": "https://raw.githubusercontent.com/vslavik/poedit/dc7ee77f409362b2dc34c8d81c61cba42329eb65/locales/vi.po",
+     "sha256": "6426e0aa8621c2200073ca9c1dcfc6e6cdb67989e19c0b3634b005d5d4dc7ba7"
+    },
+    "zh_CN": {
+     "url": "https://raw.githubusercontent.com/vslavik/poedit/dc7ee77f409362b2dc34c8d81c61cba42329eb65/locales/zh_CN.po",
+     "sha256": "108b4db1be9a71d46719b5ab5ff70279ad2f0f8bdb8488ac1ef06d7032d59e9a"
+    },
+    "ja": {
+     "url": "https://raw.githubusercontent.com/vslavik/poedit/dc7ee77f409362b2dc34c8d81c61cba42329eb65/locales/ja.po",
+     "sha256": "a4c65509d70dbbeb83b38ba123789e606e797598f6c56f904ad01b7b4dd51c65"
+    },
+    "ko": {
+     "url": "https://raw.githubusercontent.com/vslavik/poedit/dc7ee77f409362b2dc34c8d81c61cba42329eb65/locales/ko.po",
+     "sha256": "b3a48e15ce7222cd1e30f58191c5db4e9bda7accf8b8a48b75637558dab1ffab"
+    },
+    "fr": {
+     "url": "https://raw.githubusercontent.com/vslavik/poedit/dc7ee77f409362b2dc34c8d81c61cba42329eb65/locales/fr.po",
+     "sha256": "24f76015e8600c52bb735ee229ddbd9ed30cbece18ecd37c6e3c5592cd80ef9b"
+    },
+    "de": {
+     "url": "https://raw.githubusercontent.com/vslavik/poedit/dc7ee77f409362b2dc34c8d81c61cba42329eb65/locales/de.po",
+     "sha256": "356b88cce546f7025eb1b60fadd465ab76a7dcab03bf7701af9583ca635168af"
+    },
+    "es": {
+     "url": "https://raw.githubusercontent.com/vslavik/poedit/dc7ee77f409362b2dc34c8d81c61cba42329eb65/locales/es.po",
+     "sha256": "6b5bd9a5587e568b69253e355d63fd48d6466706948d3070109a490c4669fbb3"
+    },
+    "ru": {
+     "url": "https://raw.githubusercontent.com/vslavik/poedit/dc7ee77f409362b2dc34c8d81c61cba42329eb65/locales/ru.po",
+     "sha256": "b1740731bbef18a2b9f4ba495265edcb7d52b7eb2b8e7bb03adf54beeb9ecec9"
+    }
+   }
+  },
+  {
+   "name": "dia",
+   "repository": "https://github.com/GNOME/dia",
+   "commit": "893e23f2e09a2d03eaa1e56e502548c99214723d",
+   "files": {
+    "vi": {
+     "url": "https://raw.githubusercontent.com/GNOME/dia/893e23f2e09a2d03eaa1e56e502548c99214723d/po/vi.po",
+     "sha256": "b6f37f486b66137685208e2aa4a466e28e6d73990edcbdb403caad2875a92f15"
+    },
+    "zh_CN": {
+     "url": "https://raw.githubusercontent.com/GNOME/dia/893e23f2e09a2d03eaa1e56e502548c99214723d/po/zh_CN.po",
+     "sha256": "b2ffcc0f3a4dbe34a652306c152c3cf76c4534505b3324e0daa68a13da40455a"
+    },
+    "ja": {
+     "url": "https://raw.githubusercontent.com/GNOME/dia/893e23f2e09a2d03eaa1e56e502548c99214723d/po/ja.po",
+     "sha256": "f29f3fb73040d4ff29bc773f84d47d4b54381bc9b84679e36de218040d54dfaa"
+    },
+    "ko": {
+     "url": "https://raw.githubusercontent.com/GNOME/dia/893e23f2e09a2d03eaa1e56e502548c99214723d/po/ko.po",
+     "sha256": "b4564a9a148e9ee4e8d6d09b2bc1ddef17c79576fa42cb3b2f2924770967f9f3"
+    },
+    "fr": {
+     "url": "https://raw.githubusercontent.com/GNOME/dia/893e23f2e09a2d03eaa1e56e502548c99214723d/po/fr.po",
+     "sha256": "82e58d28c1e29ae25408aa3ded1a76ffc37cc9a4cc1352114bcd1d4729c865f4"
+    },
+    "de": {
+     "url": "https://raw.githubusercontent.com/GNOME/dia/893e23f2e09a2d03eaa1e56e502548c99214723d/po/de.po",
+     "sha256": "2c925fb123ae7753dce3c69731e730541cb63a147bc005d6126b0e84870eef46"
+    },
+    "es": {
+     "url": "https://raw.githubusercontent.com/GNOME/dia/893e23f2e09a2d03eaa1e56e502548c99214723d/po/es.po",
+     "sha256": "74db9f3f8f0bec0fcb27884ebb8602676bddb26ac6a9409e7e36d8e90739ae37"
+    },
+    "ru": {
+     "url": "https://raw.githubusercontent.com/GNOME/dia/893e23f2e09a2d03eaa1e56e502548c99214723d/po/ru.po",
+     "sha256": "ab0016f2853c3455fbf8fe35432f1f1f5e1e6b3e67cacc84f74c8b4e7989afcb"
+    }
+   }
+  }
+ ]
+}
