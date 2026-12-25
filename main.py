@@ -168,7 +168,7 @@ def build_app():
             self.snipper.captured.connect(self.on_captured)
             self.snipper.mode_changed.connect(self._set_snip_mode)
             self.snipper.mode_started.connect(self._start_snip_mode)
-            self.snipper.language_picked.connect(lambda name: self.config.update(last_target_lang=name))
+            self.snipper.language_picked.connect(self._pick_language)
             self.snipper.command_picked.connect(self._run_bar_command)
             self.overlay = None
             self.hotkey_handles = {}
@@ -177,6 +177,7 @@ def build_app():
             self.last_capture_context = None
             self._area_for = None                 # controller (watch mode, guide) that gets the next chosen area
             self._lens_next = False               # the next capture ends with the Lens over the original text
+            self._picked_lang = None              # language chosen in the bar: for the next capture it wins over profile and popup
             self._in_place_target = None          # overlay that "Select a new area..." must update in place
             self._error_notified = False
             self.glossary_window = None           # one Glossary Manager, one Database Manager (single instance)
@@ -445,7 +446,16 @@ def build_app():
             self._in_place_target = in_place if isinstance(in_place, MultiLineOverlay) else None
             self._area_for = None
             self._lens_next = False
-            self.snipper.start(self.extras.detect_context(), mode=mode, with_bar=with_bar and self._in_place_target is None)
+            if not self.snipper.isVisible():         # the hotkey again: the bar still shows the chosen language
+                self._picked_lang = None
+            context, pinned = self.extras.detect_context(), self._pinned_overlay()
+            # The bar names the language that the next capture will really get (see on_captured).
+            language = pinned.target_lang if pinned is not None else self.extras.profile_for(context).get("target_lang")
+            self.snipper.start(context, mode=mode, with_bar=with_bar and self._in_place_target is None, target_lang=language)
+
+        def _pick_language(self, name: str) -> None:
+            self._picked_lang = name
+            self.config.update(last_target_lang=name)
 
         def _set_snip_mode(self, mode: str) -> None:
             """The bar of the region selector: what the next area is for."""
@@ -517,9 +527,12 @@ def build_app():
                 self.overlay.close()
             # Always, also for a reused popup: the engines / OCR of the previous application must not read this one.
             profile = self.extras.apply_profile(context)
+            picked, self._picked_lang = self._picked_lang, None
             if reuse is not None:         # "new area" or pinned: same window, position, size and language
-                reuse.update_capture(image, context, rect, profile=profile)
+                reuse.update_capture(image, context, rect, profile=profile, target_lang=picked)
             else:
+                if picked is not None:
+                    profile = {**profile, "target_lang": picked}
                 self._show_overlay(MultiLineOverlay(self.services, rect=rect, image=image, context=context, profile=profile))
             if lens_next:
                 self._show_lens_when_ready(self.overlay)

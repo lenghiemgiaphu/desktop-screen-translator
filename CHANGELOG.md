@@ -46,6 +46,14 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
   - stuck requests are limited per engine.
 - When every allowed engine is paused only because the network failed, the next capture asks them again at once. Before, translation could stay off for up to 5 minutes after the network was back.
 ### Fixed
+- **Capture bar:** the language chosen in the bar was ignored when a popup was pinned or the application's profile sets a language. It now counts for that capture, and the bar shows the
+  language that the capture will really get. Watch mode still follows the profile.
+- **Capture bar:** `F8` while the guide or *Select a new area* waited for its area turned the next drag into an ordinary translation without a word. The bar now appears and shows the mode.
+- **On-screen guide:** starting new instructions from the capture bar and then pressing `Esc` left the running guide with the new steps under the old card. It now keeps its own steps.
+- **On-screen guide (privacy):** with one of the app's own cards or a second program inside the area, the engine limit of the program's profile could be missed, and the pasted label could go to
+  an engine that the profile excludes. The limits of all programs found in the area now hold together. Screen text was never sent.
+- The frames, the guide card, the corner marks and the hover card are left out of screenshots (Windows 10 2004 and later), so watch mode and the next capture do not read them. A pinned popup is
+  left out while the guide looks. **Not yet tried on a real desktop.**
 - **On-screen guide:** an error while the screen was being read could leave the guide running without its card, and so without a *Stop* button. The card now always comes back and says that the screen could not be read.
 - **Sync folder could empty the Glossary.** When the sync folder or its `glossary.json` was missing (drive unplugged, cloud folder not mounted yet, file deleted), the next sync took this for "everything was
   deleted" and removed every entry that was not edited since the last sync. The other direction was affected too: a lost local file could empty the shared copy, and choosing another folder could delete entries.

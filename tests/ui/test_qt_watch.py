@@ -325,3 +325,9 @@ def test_a_paused_watch_is_shown_in_words_and_colour_and_nothing_is_clipped(qtbo
         qtbot.waitExposed(card)
         assert card.state.height() >= card.state.heightForWidth(card.state.width())
         assert card.grab().toImage().pixelColor(width // 2, 4).alpha() == 255        # round corners, but a solid inside
+
+
+def test_the_window_that_fills_most_of_the_area_comes_first(qtbot, monkeypatch):
+    points = iter([7] + [5] * 14)
+    monkeypatch.setattr(ui_watch.context_detector, "get_window_at_point", lambda _x, _y: next(points))
+    assert [w.process_name for w in ui_watch.windows_in(AREA, lambda hwnd: AppContext(f"app{hwnd}.exe"))] == ["app5.exe", "app7.exe"]

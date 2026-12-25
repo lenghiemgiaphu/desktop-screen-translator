@@ -87,9 +87,12 @@ class SnippingWidget(QWidget):
         self._context = None
 
     # ------------------------------------------------------------------ flow
-    def start(self, context, mode: str = AREA, with_bar: bool = True) -> None:
-        """``with_bar=False``: the area is already meant for something ("Select a new area", the on-screen guide)."""
+    def start(self, context, mode: str = AREA, with_bar: bool = True, target_lang: Optional[str] = None) -> None:
+        """``with_bar=False``: the area is already meant for something ("Select a new area", the on-screen guide).
+        ``target_lang``: the language the bar shows, when it is not the last one used."""
         if self.isVisible():
+            if with_bar and self.bar is None:       # the hotkey while the guide waits for its area: show what a drag does now
+                self._build_bar(mode, True, target_lang)
             self.pick_mode(mode)                    # the hotkey again: the bar and its listeners stay in step
             return
         screens = QGuiApplication.screens()
@@ -100,20 +103,20 @@ class SnippingWidget(QWidget):
         self._virtual = screens[0].virtualGeometry()
         self.setGeometry(self._virtual)
         self._begin = self._end = None
-        self._build_bar(mode, with_bar)
+        self._build_bar(mode, with_bar, target_lang)
         self.show()
         self.raise_()
         self.activateWindow()
         self.setFocus()
 
-    def _build_bar(self, mode: str, with_bar: bool) -> None:
+    def _build_bar(self, mode: str, with_bar: bool, target_lang: Optional[str] = None) -> None:
         """A new bar for every capture, so it always has the current theme and language."""
         self._drop_bar()
         get = self._config.get if self._config is not None else {}.get
         theme = get("theme") or DEFAULT_THEME
         self.hint = CaptureHint(theme, self)
         if with_bar:
-            self.bar = CaptureBar(theme, get("last_target_lang") or DEFAULT_TARGET_LANG, mode, self)
+            self.bar = CaptureBar(theme, target_lang or get("last_target_lang") or DEFAULT_TARGET_LANG, mode, self)
             self.bar.mode_picked.connect(lambda m: self.pick_mode(m, start=True))
             self.bar.language_picked.connect(self.language_picked)
             self.bar.command_picked.connect(self._run_command)

@@ -10,6 +10,25 @@ Start with the diagnosis, which reports missing packages, the Tesseract path and
 python main.py --check
 ```
 
+## Before the v4.2.0 tag (about 30 minutes, real desktop)
+Everything new in this version ran only in automated tests and on a virtual Linux desktop. Use a build with a file `portable.flag` next to the exe, so that your own data is not touched.
+Record date, Windows build and result for every line. The first five decide about the release; the sections further down have the details.
+
+- [ ] The exe starts (note any SmartScreen / Smart App Control message). `F8` and an immediate drag translate a few lines. Disconnect the network, capture a new line, connect it again, press *Retry*: it is translated.
+- [ ] **Privacy, watch:** watch an area of Notepad, move another window over it, then open the password manager: *Paused* both times. Repeat once at 125 or 150 % scaling.
+- [ ] **Privacy, guide:** only Google enabled, profile `notepad.exe` = `offline`. Guide with `Click Zebra` over Notepad: the card says that the profile allows none of the enabled engines. Repeat while a watch card lies inside the area.
+- [ ] **Watch and guide together:** watch an area with menu labels, start the guide on the same area with a label that is there twice. The numbers of the frames never appear in the watch card.
+- [ ] Quit from the tray while watch and guide run: tray icon and process are gone within 3 seconds, no crash message at the next start.
+- [ ] Press `F8` while the guide and the watch are visible: their frames, cards and corner marks are not in the frozen picture (needs Windows 10 2004 or later).
+- [ ] Pin the popup over a program that the guide reads, press *Look again*: the frame never points at text of the popup, and the popup does not flicker.
+- [ ] Popup pinned: `F8`, choose another language in the bar, drag: the popup changes to that language. Repeat with an application whose profile sets a language.
+- [ ] Guide running: `F8` > *Guide*, paste other steps, *Choose*, then `Esc`: the old guide still works with its own steps.
+- [ ] Guide asks for its area: press `F8`: the bar appears, and a drag translates.
+- [ ] Bar > *Selected text* with a word selected in Notepad and in Chrome: that word is translated.
+- [ ] Result window at your usual scaling and at 150 %, Vietnamese and English: nothing is clipped, the `⋯` menu holds Export, History and Glossary.
+- [ ] Only if you have a key: *Google Cloud* > *Test connection*, one capture; then a minute of watch mode: the console shows no requests from watch mode.
+- [ ] Tray > What's new shows the 4.2.0 notes.
+
 ## Before the v4.1.0 tag (about 15 minutes, real desktop)
 Use a build with a file `portable.flag` next to the exe, so that your own data is not touched. Record date, Windows build and result for every line.
 

@@ -172,9 +172,10 @@ class WiringTests(unittest.TestCase):
     def setUp(self):
         self.log = []
         self.watch = SimpleNamespace(active=False, stop=lambda: self.log.append("stop"), start=lambda r: self.log.append(("watch", r)))
-        self.ctl = SimpleNamespace(overlay=None, _area_for=None, _lens_next=False, _in_place_target=None, services=None,
-                                   extras=SimpleNamespace(watch=self.watch, apply_profile=lambda _c: {}, detect_context=lambda: "ctx"),
-                                   snipper=SimpleNamespace(start=lambda _c, **_k: self.log.append("snip")),
+        self.ctl = SimpleNamespace(overlay=None, _area_for=None, _lens_next=False, _picked_lang=None, _in_place_target=None, services=None,
+                                   extras=SimpleNamespace(watch=self.watch, apply_profile=lambda _c: {}, profile_for=lambda _c: {},
+                                                          detect_context=lambda: "ctx"),
+                                   snipper=SimpleNamespace(start=lambda _c, **_k: self.log.append("snip"), isVisible=lambda: False),
                                    _pinned_overlay=lambda: None, _show_overlay=lambda o: self.log.append("popup"))
         request = controller_method("request_snip", MultiLineOverlay=SimpleNamespace, capture_bar=MODES)
         self.ctl.request_snip = lambda **k: request(self.ctl, **k)

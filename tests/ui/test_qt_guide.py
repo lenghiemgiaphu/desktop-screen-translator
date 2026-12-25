@@ -28,7 +28,7 @@ def desk(qtbot, services, config, monkeypatch):
     ocr = desk.ocr = SimpleNamespace(recognize=recognize, lang="eng+vie")
     extras = SimpleNamespace(
         config=config, pool=SimpleNamespace(start=lambda job: job.run() if desk.jobs is None else desk.jobs.append(job)),
-        ctl=SimpleNamespace(services=services, choose_area=desk.chosen.append), detect_context=lambda _h=0: desk.windows[0],
+        ctl=SimpleNamespace(services=services, choose_area=desk.chosen.append, overlay=None), detect_context=lambda _h=0: desk.windows[0],
         ocr_for=lambda _c: ocr, profile_for=lambda _c: {})
     monkeypatch.setattr("ui.snipper.capture_rect", grab)
     monkeypatch.setattr("ui.snipper.qimage_to_pil", lambda image: image)
@@ -182,3 +182,45 @@ def test_suggestions_are_off_until_ticked(desk, config):
     desk.guide.look(retry=True)
     desk.look()
     assert desk.guide.frames.sure and state(desk) == tr("guide.found", seen="VI:Merge visible")
+
+
+def test_a_running_guide_keeps_its_steps_when_the_area_for_new_ones_is_cancelled(desk):
+    desk.begin("Click Layer\nClick Other")
+    desk.look()
+    desk.guide.ask()                                                      # "Guide" in the capture bar, while a guide is running
+    desk.guide.dialog.text.setPlainText("Click Merge")
+    desk.guide.dialog.submit()
+    controller = desk.chosen.pop()                                        # Esc: start() is not called
+    desk.guide.go(1)
+    assert desk.guide.card.text.text() == "Click Other"
+    controller.start(AREA)
+    assert [step.label for step in desk.guide.steps] == ["Merge"]
+
+
+def test_engine_limits_hold_when_our_own_card_or_a_second_program_is_in_the_area(desk, backend, monkeypatch):
+    """The first window found may be our own card, which has no profile: its missing limit must not replace the program's."""
+    limits = {"paint.exe": {"engines": ["offline"]}, "notes.exe": {"engines": ["google", "offline"]}}
+    desk.guide.extras.profile_for = lambda context: limits.get(context.process_name, {})
+    monkeypatch.setattr(ui_guide.sys, "platform", "win32")
+    paint, notes = AppContext("paint.exe", "Paint"), AppContext("notes.exe", "Notes")
+    for desk.windows in ([AppContext(), paint], [notes, paint], [paint, notes]):
+        desk.begin("Click Layer")
+        desk.look()
+        assert backend.calls == []
+    desk.windows = [AppContext(), notes]
+    desk.begin("Click Layer")
+    desk.look()
+    assert [call[0] for call in backend.calls] == ["Layer"]
+
+
+def test_a_pinned_popup_is_left_out_of_the_picture(desk, monkeypatch):
+    log = []
+    popup = SimpleNamespace(isVisible=lambda: True)
+    monkeypatch.setattr(ui_guide.zorder, "exclude_from_capture", lambda widget, on=True: log.append((widget is popup, on)) or True)
+    desk.guide.extras.ctl.overlay = popup
+    grab = ui_guide.GuideController._read_screen
+    desk.begin("Click Layer")
+    log.clear()
+    grab(desk.guide)
+    assert log[:2] == [(True, True), (True, False)]                       # left out, then visible to other captures again
+    assert all(on for is_popup, on in log if not is_popup) and len(log) > 2        # the frames and the card stay left out

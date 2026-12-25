@@ -9,11 +9,12 @@ do when the popup loses focus is the pure function :func:`plan_deactivation`.
 """
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
 import sys
 from dataclasses import dataclass
-from typing import Optional
+from typing import Iterator, Optional
 
 log = logging.getLogger(__name__)
 
@@ -163,3 +164,16 @@ def exclude_from_capture(widget, on: bool = True) -> bool:
         return bool(func(ctypes.c_void_p(_hwnd(widget)), WDA_EXCLUDEFROMCAPTURE if on else WDA_NONE))
     except Exception:  # noqa: BLE001 - older Windows: the function exists but rejects the flag
         return False
+
+
+@contextlib.contextmanager
+def left_out_of_capture(widget) -> Iterator[bool]:
+    """Leave ``widget`` out of the pictures taken inside the block, without hiding it. Yields False where that is not possible."""
+    excluded = exclude_from_capture(widget, True)
+    try:
+        if excluded:
+            dwm_flush()
+        yield excluded
+    finally:
+        if excluded:
+            exclude_from_capture(widget, False)

@@ -32,8 +32,9 @@ class FakeOverlay:
     def close(self):
         self.log.append("close")
 
-    def update_capture(self, image, context, rect=None, profile=None):
+    def update_capture(self, image, context, rect=None, profile=None, target_lang=None):
         self.log.append(("update", context, profile))
+        self.target_lang = target_lang
 
 
 class CaptureProfileTests(unittest.TestCase):
@@ -45,7 +46,8 @@ class CaptureProfileTests(unittest.TestCase):
             self.log.append(("apply", context))
             return self.profile
         self.overlay = FakeOverlay(self.log)
-        self.ctl = SimpleNamespace(overlay=self.overlay, _in_place_target=None, _area_for=None, _lens_next=False, services=None,
+        self.ctl = SimpleNamespace(overlay=self.overlay, _in_place_target=None, _area_for=None, _lens_next=False, _picked_lang=None,
+                                   services=None,
                                    extras=SimpleNamespace(apply_profile=apply_profile),
                                    _pinned_overlay=lambda: self.overlay if self.overlay.pinned else None,
                                    _show_overlay=lambda overlay: self.log.append(("show", overlay)))
@@ -68,6 +70,37 @@ class CaptureProfileTests(unittest.TestCase):
         self.overlay.pinned = False
         self.capture()
         self.assertEqual(self.log, ["close", ("apply", "app-b"), ("show", self.profile)])
+
+    def test_the_language_picked_in_the_bar_wins_for_one_capture(self):
+        self.profile["target_lang"] = "English"
+        self.ctl._picked_lang = "Japanese"
+        self.capture()                                                    # pinned popup: it would keep its own language
+        self.assertEqual(self.overlay.target_lang, "Japanese")
+        self.capture()
+        self.assertIsNone(self.overlay.target_lang)
+        self.overlay.pinned, self.ctl._picked_lang = False, "Japanese"
+        self.capture()                                                    # new popup: the profile would decide
+        self.assertEqual(self.log[-1], ("show", {"engines": ["offline"], "target_lang": "Japanese"}))
+        self.assertEqual(self.profile["target_lang"], "English")
+
+    def test_the_bar_names_the_language_of_the_next_capture(self):
+        started = []
+        self.profile["target_lang"], self.overlay.target_lang = "English", "Korean"
+        self.ctl.extras.detect_context = lambda: "app-b"
+        self.ctl.extras.profile_for = lambda _context: self.profile
+        self.ctl.snipper = SimpleNamespace(start=lambda _context, **options: started.append(options["target_lang"]), isVisible=lambda: False)
+        request_snip = controller_method("request_snip", capture_bar=SimpleNamespace(AREA="area"), MultiLineOverlay=FakeOverlay)
+        self.ctl._picked_lang = "Japanese"                                # left over from a cancelled capture
+        request_snip(self.ctl)
+        self.overlay.pinned = False
+        request_snip(self.ctl)
+        self.profile.pop("target_lang")
+        request_snip(self.ctl)
+        self.assertEqual(started, ["Korean", "English", None])            # None = the language used last
+        self.assertIsNone(self.ctl._picked_lang)
+        self.ctl._picked_lang, self.ctl.snipper.isVisible = "Japanese", lambda: True
+        request_snip(self.ctl)                                            # the hotkey again while the bar shows the choice
+        self.assertEqual(self.ctl._picked_lang, "Japanese")
 
     def test_retranslate_without_a_popup_uses_the_profile_of_the_last_capture(self):
         self.ctl.overlay = None

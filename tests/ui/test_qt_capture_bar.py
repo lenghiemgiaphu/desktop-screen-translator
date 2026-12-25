@@ -94,6 +94,15 @@ def test_without_the_bar_only_the_hint_is_shown(snipper):
     assert snipper.log[0][0] == "captured"
 
 
+def test_the_hotkey_during_a_selection_without_the_bar_brings_the_bar(snipper):
+    """The guide waits for its area and the user presses F8: the next drag translates, so the screen must say so."""
+    snipper.start("ctx", with_bar=False)
+    first = snipper.hint.text()
+    snipper.start("ctx", target_lang="Korean")
+    assert snipper.bar.isVisible() and snipper.bar.mode == capture_bar.AREA and "Korean" in snipper.bar.language_btn.text()
+    assert snipper.hint.text() != first and snipper.log == [("changed", "area")]
+
+
 def test_language_and_menu(snipper, qtbot):
     snipper.start("ctx")
     japanese = next(a for a in snipper.bar.language_menu.actions() if a.text() == "Japanese")

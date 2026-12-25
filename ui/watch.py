@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import sys
 import time
+from collections import Counter
 from typing import Callable, List, Optional, Sequence, Tuple
 
 from PyQt5.QtCore import QObject, QRect, Qt, QTimer, pyqtSignal
@@ -49,12 +50,13 @@ def physical_point(point: Tuple[int, int], origin: Tuple[int, int], dpr: float) 
 
 
 def windows_in(area: QRect, detect: Callable[[int], AppContext]) -> List[AppContext]:
-    """Contexts of the windows at the sample points of ``area`` (``AppContext()`` where no window could be identified)."""
+    """Contexts of the windows at the sample points of ``area`` (``AppContext()`` where no window could be identified), the window
+    at most of the points first."""
     screen = QGuiApplication.screenAt(area.center()) or QGuiApplication.primaryScreen()
     origin, dpr = screen.geometry().topLeft(), screen.devicePixelRatio()
-    handles = {context_detector.get_window_at_point(*physical_point(p, (origin.x(), origin.y()), dpr))
-               for p in rules.sample_points(_tuple(area))}
-    return [detect(h) if h else AppContext() for h in handles]
+    handles = Counter(context_detector.get_window_at_point(*physical_point(p, (origin.x(), origin.y()), dpr))
+                      for p in rules.sample_points(_tuple(area)))
+    return [detect(h) if h else AppContext() for h, _points in handles.most_common()]
 
 
 class WatchCorners(QWidget):
@@ -208,6 +210,7 @@ class WatchController(QObject):
         self.corners = WatchCorners(theme, self.area)
         self.corners.show()
         zorder.set_topmost(self.corners, True)
+        zorder.exclude_from_capture(self.corners, True)      # outside this area, but perhaps inside the next capture or the guide's
         self.card = WatchCard(theme)
         self.card.stop_clicked.connect(self.stop)
         self.card.area_clicked.connect(lambda: self.extras.ctl.choose_area(self))    # Esc there: this watch goes on

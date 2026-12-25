@@ -35,6 +35,7 @@ The default *Google* engine needs no key and has no place for one. *Google Cloud
 
 Cost: the first 500 000 characters of a month are free, then 20 USD per million characters. A budget alert only informs you; to stop spending, lower the
 API's daily character quota in the console. Hover translate and watch mode never use this engine, because they run without a key press for each request.
+The on-screen guide may use it: each new step or *Look again* translates one label, if it is not already in the glossary or the memory.
 The key is sent in a header, never in a URL. Anyone who has the key can spend your money: never commit it or paste it into a chat.
 
 ## Error handling

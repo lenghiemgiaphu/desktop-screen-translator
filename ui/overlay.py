@@ -912,12 +912,17 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         for action in self.domain_menu.actions():
             action.setChecked(action.data() == self.domain_override)
 
-    def update_capture(self, image, context: Optional[AppContext], rect=None, profile: Optional[dict] = None) -> None:
+    def update_capture(self, image, context: Optional[AppContext], rect=None, profile: Optional[dict] = None,
+                       target_lang: Optional[str] = None) -> None:
         """Show a new capture inside this window instead of closing and recreating it (pinned
         windows for new captures; every window for Re-scan / "Select a new area").
 
         ``profile`` is the captured application's profile. Its engines apply to the new job; the language and the
-        compact mode of the open window are kept, like its position and size."""
+        compact mode of the open window are kept, like its position and size. ``target_lang``: the user chose another
+        language for this capture."""
+        if target_lang in LANG_MAP:
+            self.target_lang = target_lang
+            self._set_combo_text(target_lang)
         self.context = context
         self.profile = dict(profile or {})
         if rect is not None:

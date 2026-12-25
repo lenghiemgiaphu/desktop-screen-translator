@@ -116,6 +116,7 @@ class HoverCard(QLabel):
             y = cursor.y() - self.height() - 12
         self.move(max(avail.left(), x), max(avail.top(), y))
         self.show()
+        zorder.exclude_from_capture(self, True)              # it may lie over an area that is being watched
         self._timer.start(ms)
 
 

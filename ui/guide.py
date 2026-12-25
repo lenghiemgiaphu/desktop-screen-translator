@@ -6,6 +6,7 @@ only the label from the pasted instructions is translated. Matching and its limi
 """
 from __future__ import annotations
 
+import contextlib
 import logging
 import sys
 from typing import List, Optional, Tuple
@@ -16,6 +17,7 @@ from PyQt5.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QHBoxL
                              QVBoxLayout, QWidget)
 
 from core import guide as rules
+from core.context_detector import AppContext
 from core.i18n import tr
 from core.languages import LANG_MAP, OCR_PACKS
 from core.lens_layout import map_box_to_screen
@@ -97,6 +99,7 @@ class GuideFrames(QWidget):
         self.setGeometry(area.adjusted(-FRAME_MARGIN * 2, -FRAME_MARGIN * 2, FRAME_MARGIN * 2, FRAME_MARGIN * 2))
         self.show()
         zorder.set_topmost(self, True)
+        zorder.exclude_from_capture(self, True)              # its numbers must not be read by watch mode or by the next capture
         self.update()
 
     def paintEvent(self, _event) -> None:
@@ -198,6 +201,7 @@ class GuideController(QObject):
         self.steps: List[rules.Step] = []
         self.index = 0
         self._language = ""
+        self._chosen: Tuple[List[rules.Step], str] = ([], "")   # steps and language that still wait for their area
         self._run = 0                                        # answers for an earlier step or guide are recognised by their number
         self._retry = False
         self._signals = JobSignals()
@@ -224,7 +228,7 @@ class GuideController(QObject):
             self.dialog = None
 
     def _steps_given(self, steps: List[rules.Step], language: str) -> None:
-        self.steps, self._language = steps, language
+        self._chosen = steps, language                       # a running guide goes on with its own steps if the user presses Esc now
         if self.dialog is not None and self.dialog.suggestions.isChecked() != self.extras.config.get("guide_suggestions"):
             self.extras.config.update(guide_suggestions=self.dialog.suggestions.isChecked())
         self.extras.ctl.choose_area(self)
@@ -232,6 +236,7 @@ class GuideController(QObject):
     def start(self, area: QRect) -> None:
         """Called with the area that the user chose for the program."""
         self.stop()
+        self.steps, self._language = self._chosen
         screen = QGuiApplication.screenAt(area.center()) or QGuiApplication.primaryScreen()
         self.area = area.intersected(screen.geometry())      # the same part that capture_rect() returns
         self._screen, self._dpr = screen.availableGeometry(), float(screen.devicePixelRatio())
@@ -291,6 +296,7 @@ class GuideController(QObject):
         self.card.place(self._screen, list(boxes))
         self.card.show()
         zorder.set_topmost(self.card, True)
+        zorder.exclude_from_capture(self.card, True)
 
     def _failed(self, error: Exception) -> None:
         log.warning("guide failed: %s", type(error).__name__)                      # never the message: it may quote the screen
@@ -310,14 +316,17 @@ class GuideController(QObject):
         if any(w.sensitive for w in windows):
             self._show(tr("guide.sensitive"))
             return
-        grabbed = capture_rect(self.area)
+        popup = self.extras.ctl.overlay                      # a pinned popup shows labels and translations: never point at it
+        with zorder.left_out_of_capture(popup) if popup is not None and popup.isVisible() else contextlib.nullcontext():
+            grabbed = capture_rect(self.area)
         if grabbed is None:
             self._show(tr("guide.failed"))
             return
-        image, context = qimage_to_pil(grabbed), windows[0]
+        known = [w for w in windows if w.process_name]       # the others are our own cards, or cannot be identified
+        image, context = qimage_to_pil(grabbed), (known or windows)[0]
         label, language, retry = self.steps[self.index].label, self._language, self._retry
         ocr, translator = self.extras.ocr_for(context), self.extras.ctl.services.translator
-        engines, suggestions = self.extras.profile_for(context).get("engines"), self.extras.config.get("guide_suggestions")
+        engines, suggestions = self._allowed_engines(known), self.extras.config.get("guide_suggestions")
 
         def work():
             translation = translator.translate_texts([label], language, context, use_failure_cache=not retry, engines=engines)[0]
@@ -327,6 +336,11 @@ class GuideController(QObject):
             return answer, rules.suggest(forms, seen) if suggestions and answer.status == rules.MISSING else (), translation, ocr
         self._show(tr("guide.looking", label=label))
         self.extras.pool.start(FuncJob(f"guide:{self._run}", work, self._signals))
+
+    def _allowed_engines(self, windows: List[AppContext]) -> Optional[Tuple[str, ...]]:
+        """The engines that the profiles of all ``windows`` allow; ``None`` = no profile sets a limit."""
+        limits = [limit for limit in (self.extras.profile_for(w).get("engines") for w in windows) if limit]
+        return tuple(e for e in limits[0] if all(e in limit for limit in limits)) if limits else None
 
     def _job_done(self, name: str, result) -> None:
         if name != f"guide:{self._run}" or self.card is None:

@@ -53,7 +53,7 @@ on the enabled engines in order; the glossary, the database and the cache are al
   (tests grep for this).
 * **On-screen guide** (only when you press a button of it) reads one area once per look. If a window at one of 15 points of the area is sensitive, nothing is read (same known gap as watch
   mode). The recognised text is compared on this computer and is neither sent nor stored. The label from the instructions you pasted is translated like any other text, so an online engine
-  may receive it and the translation memory may keep it. The pasted instructions stay in memory until the app closes.
+  may receive it (only one that the profiles of all programs found in the area allow) and the translation memory may keep it. The pasted instructions stay in memory until the app closes.
 * **Watch mode** (only while you run it) reads one area again and again, so what is on the screen can change while it runs. Before and after each grab it
   checks the windows at 15 points of the area and the foreground window. If another application, an unknown window or a sensitive application is found, it pauses
   and drops the picture. Known gap: a window small enough to fit between the points is not noticed. Text goes only to the free engines that are

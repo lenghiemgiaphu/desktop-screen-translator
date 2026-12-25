@@ -264,8 +264,9 @@ def test_a_reused_popup_translates_with_the_engines_of_the_new_application(qtbot
                            profile={"engines": ["offline"], "target_lang": "Japanese"})
     assert log == [("google", ["first unseen line"]), ("offline", ["second unseen line"])]
     assert overlay.target_lang == language                          # documented: the open window keeps its language
-    overlay.update_capture(object(), AppContext("c.exe", "C"), QRect(0, 0, 50, 50), profile={})
+    overlay.update_capture(object(), AppContext("c.exe", "C"), QRect(0, 0, 50, 50), profile={}, target_lang="Japanese")
     assert "engines" not in overlay.profile                         # the restriction does not stick to the next application
+    assert overlay.target_lang == "Japanese" and overlay.lang_combo.currentText() == "Japanese"      # chosen in the capture bar
 
 
 def test_whats_new_shows_the_notes_of_the_running_version(qtbot, monkeypatch):
