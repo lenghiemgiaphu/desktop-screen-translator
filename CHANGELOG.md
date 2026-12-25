@@ -2,6 +2,17 @@
 All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Older history: `docs/CHANGES_v2.md`.
 
 ## [Unreleased]
+
+## [4.2.0] - "Capture bar, watch mode and a safer glossary sync" (2026-12-25)
+**Update recommended if you use a sync folder:** up to 4.1.1, a missing sync folder (drive unplugged, cloud folder not ready) could empty the Glossary.
+
+- **Capture bar:** after `F8`, choose between translating an area, Watch, Guide, Lens and selected text. Dragging at once still translates.
+- **Watch mode:** the translation of a chosen area is renewed when its text changes. It pauses when another or a sensitive window appears, and uses free engines only.
+- **On-screen guide (prototype):** paste the steps of a tutorial, and the control that each step names is framed.
+- **Google Cloud engine:** the official API with your own key, off by default.
+- **New result window**, a shorter tray menu and a complete Vietnamese interface.
+- **Fixed:** memory that grew with every popup, slow exit, and translation that stayed off after the network was back.
+
 ### Added
 - **On-screen guide, first prototype** (tray menu; `core/guide.py`, `ui/guide.py`): paste the steps of a tutorial, choose the program's area, and the control that each step names is framed, also when the
   program is shown in another language. It points only at text read from the screen, says so when it finds nothing or several places, and translates only the pasted label. The limits are set by hand,

@@ -13,7 +13,7 @@ Python · PyQt5 · Tesseract OCR · Win32 API (ctypes)
 [![Target](https://img.shields.io/badge/Target-Windows%2010%2F11-0078D6?style=flat-square&logo=windows&logoColor=white)](#8-installation)
 [![License](https://img.shields.io/badge/License-MIT-16A34A?style=flat-square)](./LICENSE)
 
-[Overview](#1-overview) · [Architecture](#3-architecture) · [Technical highlights](#4-technical-highlights) · [Evaluation](#6-experimental-evaluation) · [Install](#8-installation) · [Limitations](#11-limitations) · [v3.0](#14-whats-new-in-v30) · [v4.0.2](#15-whats-new-in-v402) · [v4.1.0](#16-whats-new-in-v410)
+[Overview](#1-overview) · [Architecture](#3-architecture) · [Technical highlights](#4-technical-highlights) · [Evaluation](#6-experimental-evaluation) · [Install](#8-installation) · [Limitations](#11-limitations) · [v3.0](#14-whats-new-in-v30) · [v4.0.2](#15-whats-new-in-v402) · [v4.1.0](#16-whats-new-in-v410) · [v4.2.0](#17-whats-new-in-v420)
 
 </div>
 
@@ -104,7 +104,7 @@ It started as a single-file prototype (`snipping_tool.py`). This version is a mo
 | **Multi-monitor + High-DPI** | Captures every monitor; the crop is taken from the physical-resolution grab of the monitor holding the selection. |
 | **Persistent settings** | `config.json` (auto-created) and a Settings dialog: hotkeys, Tesseract path, OCR packs, grouping, dark-mode inversion, TTS backend/rate, local history on/off, telemetry opt-in. |
 | **Academic Light / Studio Dark themes** | Token-driven theme engine (`ui/styles.py`). The default *Academic Light* palette is paper-inspired and every text/background pair is checked against WCAG AA (>= 4.5:1) by the unit tests. Switch in Settings -> Appearance. |
-| **Capture bar** (unreleased, not yet tried on a real desktop) | After `F8`: five modes (area, Watch, Guide, Lens, selected text), the target language and a menu, over the frozen screenshot. Dragging at once translates as before; `Tab` changes the mode. |
+| **Capture bar** (v4.2.0, not yet tried on a real desktop) | After `F8`: five modes (area, Watch, Guide, Lens, selected text), the target language and a menu, over the frozen screenshot. Dragging at once translates as before; `Tab` changes the mode. |
 | **Result rows** | Translation on top, original under it, caption with the source of the answer. Only the active row shows its buttons (read aloud, save, more, copy). With a dedicated reading sub-line under whichever text is CJK (Chinese, Japanese, or Korean). |
 | **Pin (`📌`)** | A pinned overlay stays where it is, ignores `Esc`, and is updated in place by new captures. |
 | **Context domain lock** | A menu behind the application name in the footer (`Auto, Academic, IDE, Office, Browser, Design, Gaming, General`) overrides the detected domain and re-translates immediately, e.g. to read a paper inside Chrome as `Academic`. |
@@ -114,13 +114,13 @@ It started as a single-file prototype (`snipping_tool.py`). This version is a mo
 | **Translation engine chain** (v3.0) | Ordered, optional engines with per-engine pacing, back-off, circuit breaker and automatic fallback: Google (default, only one enabled), MyMemory, LibreTranslate, **offline** (Argos packs), DeepL, Azure, Google Cloud (own key), and a **context-aware AI engine** (Anthropic or any OpenAI-compatible endpoint). The badge names the engine that answered. See section 14.2 and [`docs/ENGINES.md`](docs/ENGINES.md). |
 | **OCR backends** (v3.0) | Tesseract (default), Windows built-in OCR, RapidOCR (ONNX); `Auto` picks per script and falls back on empty / weak results. |
 | **Lens, hover, selection** (v3.0) | Translated text drawn over the original region (click-through, never captured); hold a key and hover to translate a line; select several cards (click / Ctrl / Shift) to save, export or copy only those. |
-| **Watch mode** (unreleased, not yet tried on a real desktop) | Choose an area; its translation appears next to it and is renewed only when the text changes. Pauses when another window covers the area or a sensitive application is in front. Free engines only, nothing goes to the history. See section 14.4. |
-| **On-screen guide** (unreleased prototype, not yet tried on a real desktop) | Paste tutorial steps; the control that each step names is framed on the screen, also in a program shown in another language. Refuses instead of guessing. Text labels only. |
+| **Watch mode** (v4.2.0, not yet tried on a real desktop) | Choose an area; its translation appears next to it and is renewed only when the text changes. Pauses when another window covers the area or a sensitive application is in front. Free engines only, nothing goes to the history. See section 14.4. |
+| **On-screen guide** (v4.2.0 prototype, not yet tried on a real desktop) | Paste tutorial steps; the control that each step names is framed on the screen, also in a program shown in another language. Refuses instead of guessing. Text labels only. |
 | **Study** (v3.0) | SM-2 spaced repetition on your Glossary (term / translation / listening / reading cards), quiz mode, statistics and streaks, Anki `.apkg` export, plus a speech-rate selector next to the Speak button (v4.0.2). |
 | **Glossary power tools** (v3.0) | Duplicate / conflict resolver, bulk edit, find & replace, import preview (CSV, XLSX, Anki, TMX / TBX, JSON), per-application rules, custom domains, sync folder, rolling backups. |
 | **Command palette** (v3.0) | `Ctrl+K` in the popup and in the manager: fuzzy actions and, in the manager, entries. |
 | **Themes** (v3.0) | Academic Light, Studio Dark, Midnight Glass, Sepia Paper and *System* (follows Windows live); optional Windows accent colour; visual effects Full / Reduced / Off. |
-| **Languages of the UI** (v3.0) | English and Vietnamese (`core/i18n.py`; every key exists in both - tested). The tray menu, command palette, card menu, study window, Settings and the first-run guide use it; since the unreleased version also the popup, its status texts and the messages of the tray icon. |
+| **Languages of the UI** (v3.0) | English and Vietnamese (`core/i18n.py`; every key exists in both - tested). The tray menu, command palette, card menu, study window, Settings and the first-run guide use it; since v4.2.0 also the popup, its status texts and the messages of the tray icon. |
 
 Target languages: English · Vietnamese · Chinese (Simplified / Traditional) · Japanese · Korean · French · German · Spanish · Russian · Thai.
 
@@ -704,7 +704,18 @@ Full list: [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
-## 17. License
+## 17. What's new in v4.2.0
+
+- **Capture bar, watch mode, on-screen guide (prototype)** and a new result window; the official **Google Cloud** engine with the user's own key, off by default.
+- **Glossary sync** never deletes entries because a folder or file is missing.
+- **One translation path** for the default setup and for several engines (`core/engines/chain.py`).
+- **Research.** X1 v4 (no gain shown), X4 (synthetic streams only) and X7 (finding supported, refusing refuted); see `docs/research/QUESTIONS.md`.
+
+Full list: [`CHANGELOG.md`](CHANGELOG.md).
+
+---
+
+## 18. License
 
 The source code in this repository is MIT, see [`LICENSE`](./LICENSE). **Binary releases bundle PyQt5, which is available under GPLv3
 or a commercial licence; they are therefore distributed under GPL-3.0-or-later terms with the corresponding source** (decision #35;

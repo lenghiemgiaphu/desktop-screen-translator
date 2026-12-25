@@ -143,7 +143,7 @@ Use a build with a file `portable.flag` next to the exe, so that your own data i
 - [ ] Put garbage into `glossary.json`, restart, press the save icon -> the old file is kept as `glossary.json.corrupt`
 - [ ] **Not covered by automation:** z-order / focus of the result window and the Win32 foreground detection (unchanged in this release)
 
-## Capture bar, result window and watch card (unreleased - never run on a real desktop)
+## Capture bar, result window and watch card (v4.2.0 - never run on a real desktop)
 - [ ] `F8`, then drag at once: the translation appears as before; the bar disappears while dragging and is not in the captured picture.
 - [ ] `F8` with the mouse on the second monitor (also with another scale, also left of the main one): the bar is at the top centre of THAT monitor, the hint at its bottom.
 - [ ] `Tab`, `Shift+Tab` and the arrow keys change the mode and the hint; `Enter` starts *Guide* and *Selected text*; `Esc` and right click leave from every mode.
