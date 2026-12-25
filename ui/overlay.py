@@ -73,7 +73,7 @@ class MultiLineOverlay(PinnableWindow, QWidget):
     Both can be moved and resized from every edge.
     """
 
-    close_requested = pyqtSignal()
+    closed = pyqtSignal()
     pin_toggled = pyqtSignal(bool)
     domain_changed = pyqtSignal(str)
     history_requested = pyqtSignal()
@@ -431,6 +431,7 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         if speech is not None:
             speech.stop()                       # closing the window silences it
         super().closeEvent(event)
+        self.closed.emit()
 
     def retire(self) -> None:
         """A newer popup took over: free this one. A closed window stays in memory (about 4 MB each) until it is deleted."""

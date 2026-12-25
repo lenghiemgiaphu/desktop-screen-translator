@@ -40,6 +40,15 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(labels("Then click Zoom In."), ["Zoom In"])
         self.assertEqual(labels("click save"), ["save"])
 
+    def test_a_label_may_begin_with_a_verb(self):
+        for text, expected in (("Click Edit > Select All", ["Edit", "Select All"]), ("Edit > Select All", ["Edit", "Select All"]),
+                               ("Click Open Recent", ["Open Recent"]), ("Click Open File > Save As", ["Open File", "Save As"]),
+                               ("Go to Help > Check for Updates", ["Help", "Check for Updates"]),
+                               ("Select Go to Line from the menu", ["Go to Line"]), ("Press Open and click Save", ["Open", "Save"]),
+                               ("click Select All then click Copy", ["Select All", "Copy"]), ("Open Settings", ["Settings"])):
+            with self.subTest(text):
+                self.assertEqual(labels(text), expected)
+
     def test_steps_without_a_control_are_kept(self):
         steps = guide.parse_steps("Wait until the export finishes.\n\nPress Ctrl+S to save\nOpen the file you want")
         self.assertEqual([s.label for s in steps], ["", "", ""])

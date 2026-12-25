@@ -1,12 +1,19 @@
 # Changelog
 All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Older history: `docs/CHANGES_v2.md`.
 
-## [Unreleased]
+## [4.3.0] - "Faster captures and redrawn windows" (2026-12-25)
+This version closes the feature work: from here on only fixes.
+
+- **Much faster captures:** loaded Tesseract processes wait between captures. On the owner's Windows computer with ten languages the median fell from 3.9 to 0.4 s (synthetic screens, network not counted). It needs memory: about 750 MB there. *Settings > OCR > Keep Tesseract ready* switches it off.
+- **Settings, history, Glossary and the first-run guide** redrawn, completely in Vietnamese and English, with a search that ignores accents.
+- **Fixed:** `F8` while Settings was open left a selector that could not be closed; the Lens stayed on the screen after its window was closed; damaged OCR language packs were skipped without a word.
+
 ### Changed
 - **Captures no longer wait for Tesseract to load its languages.** Loaded processes wait between captures (*Settings > OCR > Keep Tesseract ready*, on by default). On the owner's Windows computer with ten languages, loading
-  took about 3 s of every capture. The text is the same. The price is memory: about 375 MB for each of two processes there; they stop after 30 minutes without a capture.
+  took about 3 s of every capture. Measured there on synthetic screens, without the network: median 3881 -> 428 ms, a single line 3299 -> 295 ms, the same text everywhere; only a page of 24 lines
+  stays above one second (`docs/PERFORMANCE.md`). The price is memory: about 375 MB for each of two processes there; they stop after 30 minutes without a capture.
 - **Translations appear sooner after a capture.** Tesseract loads its language models while the area is still being selected. On a Linux test machine with synthetic screens the median time from the release of the
-  mouse to the cards fell from 348 to 111 ms without the network, with the same text. No gain for one-line areas, re-scan, watch mode and hover. **Not measured on Windows** (`docs/PERFORMANCE.md`).
+  mouse to the cards fell from 348 to 111 ms without the network, with the same text. No gain for one-line areas, re-scan, watch mode and hover. On Windows with ten languages this step alone saved less (3410 -> 2805 ms); the entry above closes the rest.
 - The connection to Google is reused for up to 60 s, without cookies. Nothing is contacted before there is a line to translate.
 - **Settings, history, Glossary and the first-run guide redrawn** in the style of the capture bar (`ui/form_kit.py`), in all four themes and completely in Vietnamese. **Not yet tried on a real desktop.**
   - *Settings:* a search box (`Ctrl+F`), pictures to choose the theme, one line of explanation where it is needed. Options that have no effect at the moment are disabled.
@@ -15,6 +22,13 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
   - *First run:* four new steps. It can look for Tesseract again after the installation, and it refuses a capture key that another function uses.
 - **Search ignores accents** in these windows: `cai dat` finds `Cài đặt`. In the Glossary the words may stand in any order.
 ### Fixed
+- **`F8` while Settings or another dialog was open** put a selector over the whole screen that took no click, and `Esc` closed the dialog behind it. Hotkeys and the tray menu now bring the open dialog to the front;
+  a dialog that opens during a selection (an update notice, say) closes the selector.
+- **The Lens stayed on the screen** after its window was closed and during the next capture, and it appeared even when the window had been closed before the translation was ready.
+- Running the first-run guide from Settings and then pressing *Save* wrote the old hotkey, theme and Tesseract path back.
+- **On-screen guide:** labels that begin with a verb were cut: *Edit > Select All* was searched as "All", *Click Open Recent* as "Recent".
+- History: a few rows were stretched over the whole height of the window.
+- Three failures of a waiting Tesseract over the whole running time switched the faster captures off until the next start. Now only three failures in a row do.
 - **A damaged OCR language pack is now reported** (at the start, in Settings and by `python main.py --check`). Tesseract skipped it without a word, so that language was misread.
 - Two OCR scans at the same time (a capture while watch mode or hover reads) could block each other until the 30 s time-out. Each Tesseract process now uses one thread.
 - *Cancel* in Settings now also takes back an API key that *Test connection* had stored.
@@ -27,8 +41,12 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - **X9** (`experiments/x9_verify.py`, `experiments/x9_model.py`, `results/x9_verify*`; RQ8 in `docs/research/QUESTIONS.md`): a second model that reads the wanted and the found label together, to notice that a control is missing. Run once on six new programs
   in eight languages. More right answers than before (+8 to +20 points), supported in five languages; **good enough for a single answer: refuted in all eight**. The application has not changed.
 ### Tests and tooling
+- `tests/ui/test_qt_app.py` starts the whole application offscreen with a stand-in OCR and engine, and checks how hotkeys, dialogs, selector, popup and Lens work together.
 - `scripts/measure_latency.py` measures a capture stage by stage and compares two versions; the rules for accepting a change were written first.
 - **Report** (`docs/research/REPORT.template.md`, `scripts/build_report.py`): a second study with RQ6 and RQ7, filled from the result files. The passages marked *author* are still for the author to write.
+- **Research review:** every number in the report template and in `QUESTIONS.md` was compared with `results/`. One value was corrected (RQ1c, `soft` minus `soft_wrong`: +0.5, not +0.6); no verdict changed. The report now also
+  shows results that were left out: intervals over programs, refusing by the baselines, and the gain of X9 at equal error (6 to 12 points instead of 8 to 20). X2 and X4 were run again, X2 results are labelled SYNTHETIC, and
+  `status.json` no longer calls experiments NOT RUN that have a result.
 
 ## [4.2.0] - "Capture bar, watch mode and a safer glossary sync" (2026-12-25)
 **Update recommended if you use a sync folder:** up to 4.1.1, a missing sync folder (drive unplugged, cloud folder not ready) could empty the Glossary.

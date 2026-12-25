@@ -117,7 +117,9 @@ class WarmStart:
         if process is None:
             return None
         try:
-            return process.read(image, timeout)
+            table = process.read(image, timeout)
+            self._failures = 0                            # only failures in a row count: the application runs for weeks
+            return table
         except Exception as exc:  # noqa: BLE001 - the ordinary way follows and reports a real problem
             log.warning("Tesseract started early did not work (%s)", type(exc).__name__)
             # A time-out costs the user half a minute: never risk it twice.

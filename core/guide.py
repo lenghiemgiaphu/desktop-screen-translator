@@ -65,10 +65,13 @@ _SENTENCE = re.compile(r"(?<=[.!?;])\s+(?=[A-Z\"\u201c'\u2018])")
 _QUOTED = re.compile(r"\*\*(.+?)\*\*|\"([^\"]+)\"|\u201c([^\u201d]+)\u201d|\u00ab([^\u00bb]+)\u00bb|\u300c([^\u300d]+)\u300d"
                      r"|(?<!\w)'([^']+)'(?!\w)|\u2018([^\u2019]+)\u2019")
 _ARROW = re.compile(r"\s*(?:>|\u2192|->|\u203a|\u00bb)\s*")
+_AFTER_ARROW = re.compile(r"(?:>|\u2192|->|\u203a|\u00bb)\s*$")
+_CAPITALISED = re.compile(r"(?:[A-Z][\w-]*\s*)+")              # "Select All", "Go To"
 _VERB = re.compile(r"\b(?:right-click|double-click|click|select|choose|press|tap|hit|pick|tick|check|uncheck|open|go to|navigate to)"
                    r"\s+(?:on\s+)?(?:the\s+)?", re.IGNORECASE)
 # Lower case on purpose: "Zoom In" and "Save As" are labels, "Save in the toolbar" is not.
-_LABEL_END = re.compile(r"\s+(?:button|menu|tab|option|item|icon|link|checkbox|check box|field|dialog|window|panel|command|key"
+# "Check for Updates" and "Go to Line" are the two common labels with such a word inside.
+_LABEL_END = re.compile(r"(?<!\bCheck)(?<!\bGo)\s+(?:button|menu|tab|option|item|icon|link|checkbox|check box|field|dialog|window|panel|command|key"
                         r"|in|on|from|at|to|and|or|then|under|inside|with|for|if|when)\b.*$|[,;:!?].*$")
 
 
@@ -77,12 +80,29 @@ def _clean_label(text: str) -> str:
     return label.strip(" .\"'*\u201c\u201d")
 
 
+def _instructions(sentence: str) -> List["re.Match[str]"]:
+    """The verbs that tell the user to do something. In "Edit > Select All" and "Click Open Recent" the second verb is the
+    beginning of a label: it has a capital letter and stands right after an arrow or after another verb."""
+    found: List["re.Match[str]"] = []
+    start = 0
+    while (verb := _VERB.search(sentence, start)) is not None:
+        before = sentence[:verb.start()]
+        in_label = verb[0][0].isupper() and (_AFTER_ARROW.search(before) or (found and not sentence[found[-1].end():verb.start()].strip()))
+        if in_label:
+            words = _CAPITALISED.match(sentence, verb.start())
+            start = words.end() if words else verb.end()     # the other words of the label are not verbs either
+        else:
+            found.append(verb)
+            start = verb.end()
+    return found
+
+
 def _labels(sentence: str) -> List[str]:
     """Labels of the controls in the order in which the sentence names them."""
     quoted = [next(g for g in m.groups() if g) for m in _QUOTED.finditer(sentence)]
     if quoted:
         return [label.strip(" ,;") for q in quoted for label in _ARROW.split(q) if label.strip(" ,;")]
-    verbs = list(_VERB.finditer(sentence))
+    verbs = _instructions(sentence)
     if not verbs:
         parts = _ARROW.split(sentence)
         # Without a verb only a menu path or a bare label ("Merge Down") is accepted, never a sentence.

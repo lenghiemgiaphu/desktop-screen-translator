@@ -189,16 +189,16 @@ def build_app():
             self.history_window = None
             self._tray_click_timer = QTimer(self)
             self._tray_click_timer.setSingleShot(True)
-            self._tray_click_timer.timeout.connect(self.open_glossary_manager)
+            self._tray_click_timer.timeout.connect(self._unless_dialog(self.open_glossary_manager))
 
             self.tray = QSystemTrayIcon(make_icon(self.config.get("theme")))
             self.menu = QMenu()
             self.act_capture = QAction("", self.app)
-            self.act_capture.triggered.connect(self.request_snip)
+            self.act_capture.triggered.connect(self._unless_dialog(self.request_snip))
             self.act_retranslate = QAction("", self.app)
-            self.act_retranslate.triggered.connect(self.do_retranslate)
+            self.act_retranslate.triggered.connect(self._unless_dialog(self.do_retranslate))
             self.act_clipboard = QAction("", self.app)
-            self.act_clipboard.triggered.connect(self.do_translate_clipboard)
+            self.act_clipboard.triggered.connect(self._unless_dialog(self.do_translate_clipboard))
             self.tray_actions = {}
             for key, slot in (("history", self.open_history), ("glossary", self.open_glossary_manager),
                               ("selection", self.extras.translate_selection), ("packs", self.open_packs),
@@ -209,7 +209,8 @@ def build_app():
                               ("whatsnew", self.extras.whats_new), ("update", lambda: self.extras.startup_update_check(True)),
                               ("exit", self.app.quit)):
                 action = QAction("", self.app)
-                action.triggered.connect(lambda _checked=False, f=slot: f())
+                run = slot if key == "exit" else self._unless_dialog(slot)
+                action.triggered.connect(lambda _checked=False, f=run: f())
                 self.tray_actions[key] = action
             self._fill_tray_menu()
             self.tray.setContextMenu(self.menu)
@@ -217,12 +218,12 @@ def build_app():
             self.error_notice.connect(self._show_error_notice)
             self.tray.show()
 
-            self.snip_requested.connect(self.request_snip)
-            self.retranslate_requested.connect(self.do_retranslate)
-            self.clipboard_requested.connect(self.do_translate_clipboard)
-            self.lens_requested.connect(self.extras.toggle_lens)
-            self.selection_requested.connect(self.extras.translate_selection)
-            self.watch_requested.connect(self.toggle_watch)
+            self.snip_requested.connect(self._unless_dialog(self.request_snip))
+            self.retranslate_requested.connect(self._unless_dialog(self.do_retranslate))
+            self.clipboard_requested.connect(self._unless_dialog(self.do_translate_clipboard))
+            self.lens_requested.connect(self._unless_dialog(self.extras.toggle_lens))
+            self.selection_requested.connect(self._unless_dialog(self.extras.translate_selection))
+            self.watch_requested.connect(self._unless_dialog(self.toggle_watch))
             self.hotkey_failed = set()
             self.register_hotkey()
             self.app.aboutToQuit.connect(self.shutdown)
@@ -234,6 +235,19 @@ def build_app():
                                       QSystemTrayIcon.Warning, 8000)
             if self.telemetry.configured and not self.config.get("telemetry_prompted"):
                 QTimer.singleShot(800, self._ask_telemetry_consent)   # once the event loop runs
+
+        @staticmethod
+        def _unless_dialog(slot):
+            """``slot`` for a hotkey or the tray. While a dialog such as Settings is open, Qt gives no mouse or key event to any
+            other window: a region selector over the whole screen could not even be closed. The dialog comes to the front instead."""
+            def run(*_args) -> None:
+                dialog = QApplication.activeModalWidget()
+                if dialog is not None and dialog.windowModality() == Qt.ApplicationModal:
+                    dialog.raise_()
+                    dialog.activateWindow()
+                else:
+                    slot()
+            return run
 
         def _fill_tray_menu(self) -> None:
             """What people do often is at the top level; the rest is one level down, nothing was removed."""
@@ -356,7 +370,7 @@ def build_app():
             except Exception:  # noqa: BLE001
                 pass
             dialog = SettingsDialog(self.config, installed, ocr_availability=self.extras.ocr_availability())
-            dialog.rerun_wizard_requested.connect(self.extras.run_onboarding)
+            dialog.rerun_wizard_requested.connect(lambda: dialog.take_over() if self.extras.run_onboarding() else None)
             dialog.check_updates_requested.connect(lambda: self.extras.startup_update_check(True))
             dialog.diagnostics_requested.connect(self.extras.copy_diagnostics)
             dialog.env_check_requested.connect(self.extras.show_environment_check)
@@ -527,6 +541,7 @@ def build_app():
                     self.overlay.close()
                 controller.start(rect)           # it finds out itself which application the area belongs to
                 return
+            self.extras.hide_lens()                  # it shows the capture before this one
             self.last_capture_rect = rect
             self.last_capture_context = context
             target, self._in_place_target = self._in_place_target, None
@@ -549,7 +564,7 @@ def build_app():
         def _show_lens_when_ready(self, overlay) -> None:
             def show() -> None:
                 overlay.results_ready.disconnect(show)
-                if overlay is self.overlay:
+                if overlay is self.overlay and overlay.isVisible():         # closed meanwhile: the user no longer wants it
                     self.extras.show_lens()
             overlay.results_ready.connect(show)
 
@@ -560,6 +575,7 @@ def build_app():
             overlay.settings_requested.connect(self.open_settings)
             overlay.command_requested.connect(self.extras.handle_command)
             overlay.lens_requested.connect(self.extras.toggle_lens)
+            overlay.closed.connect(self.extras.hide_lens)       # the Lens takes no input itself, so it must not outlive its window
 
         # ------------------------------------------------------------ re-scan
         def do_retranslate(self) -> None:
@@ -692,7 +708,7 @@ def build_app():
                 self._tray_click_timer.start(QApplication.doubleClickInterval() + 30)
             elif reason == QSystemTrayIcon.DoubleClick:
                 self._tray_click_timer.stop()
-                self.request_snip()
+                self._unless_dialog(self.request_snip)()
 
         def _show_error_notice(self) -> None:
             self.tray.showMessage(cfg_mod.APP_NAME, tr("msg.error"),
@@ -704,7 +720,7 @@ def build_app():
             overlay = self.overlay
             kind = payload["kind"]
             filters = {"csv": "Anki / Quizlet CSV (*.csv)", "md": "Markdown (*.md)", "json": "JSON (*.json)"}
-            path, _ = QFileDialog.getSaveFileName(overlay, "Export what was scanned", payload["file_name"],
+            path, _ = QFileDialog.getSaveFileName(overlay, tr("ov.export_what_was_scanned"), payload["file_name"],
                                                   filters[kind])
             if not path:
                 return

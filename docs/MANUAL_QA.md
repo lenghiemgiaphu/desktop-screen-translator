@@ -10,6 +10,21 @@ Start with the diagnosis, which reports missing packages, the Tesseract path and
 python main.py --check
 ```
 
+## Before the v4.3.0 tag (about 20 minutes, real desktop)
+Everything here ran only in automated tests and on a virtual Linux desktop. Record date, Windows build and result for every line. The first four decide about the release.
+Details for the older features are in the sections further down; the 4.2.0 list is still open where it is not ticked.
+
+- [ ] `python main.py --check` names no damaged pack. Start the application, wait 10 s, `F8`, select a menu and then a single button: right text, both in about a second or less.
+- [ ] Settings open, press `F8`: Settings comes to the front, no selector appears. Close Settings, `F8`: capture works.
+- [ ] `F8` > *Lens*, select a paragraph: the translation lies on the text. `Esc` with the result window active: window and Lens are gone. Once more, then a new normal capture: the old Lens is gone.
+- [ ] **On-screen guide:** open Notepad, paste `Click Edit > Select All`, choose the Notepad window as the area: *Edit* is framed. Open the menu, next step: *Select all* is framed.
+- [ ] Guide with a step that names a control that is not there (`Click Zebra`): it says so and frames nothing.
+- [ ] Watch a video with subtitles or a window with changing text for a minute, and make two normal captures meanwhile: both keep working.
+- [ ] Settings, History, Glossary at your scaling, in a light and a dark theme, in Vietnamese: nothing is cut. History with two captures: the rows stand close together at the top.
+- [ ] Settings > run the first-run guide again, choose another theme there, finish, then *Save* in Settings: the new theme stays.
+- [ ] Leave the application running for an hour with a few captures: they stay fast, and Exit removes all `tesseract.exe`.
+- [ ] The `.exe` from the release starts (note any SmartScreen message), captures, and Tray > What's new shows the 4.3.0 notes.
+
 ## Before the v4.2.0 tag (about 30 minutes, real desktop)
 Everything new in this version ran only in automated tests and on a virtual Linux desktop. Use a build with a file `portable.flag` next to the exe, so that your own data is not touched.
 Record date, Windows build and result for every line. The first five decide about the release; the sections further down have the details.
@@ -296,7 +311,7 @@ v3.0 was written in a sandbox without a Windows desktop and without PyQt5. Run `
 **Backup restore (P0.5)**
 - [ ] Restore a normal backup from Settings > Backups: works. (A crafted bomb archive is covered by `tests/test_restore_limits.py`.)
 **Evidence harness**
-- [ ] `python -m experiments.run_all --seed 1234 --quick` finishes; `results/status.json` lists X3-X6 as NOT RUN with reasons.
+- [ ] `python -m experiments.run_all --seed 1234 --quick` finishes; `results/status.json` lists the experiments that were NOT RUN with reasons.
 - [ ] `python scripts/uict_tools.py validate` prints 0 problems.
 
 ## Redrawn windows (written without a Windows desktop - every box is unverified)

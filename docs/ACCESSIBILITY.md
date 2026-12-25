@@ -1,6 +1,6 @@
 # Accessibility: what was checked, and what was not
 
-Status after 4.2.0. This page lists only what a script or a test actually measured. **No screen reader, no keyboard-only walk-through,
+Status after 4.3.0. This page lists only what a script or a test actually measured. **No screen reader, no keyboard-only walk-through,
 no high-contrast session and no user with an impairment was involved**, so the application must not be described as "accessible":
 it has some accessible-by-construction properties and a list of known gaps.
 

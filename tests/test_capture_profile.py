@@ -48,7 +48,7 @@ class CaptureProfileTests(unittest.TestCase):
         self.overlay = FakeOverlay(self.log)
         self.ctl = SimpleNamespace(overlay=self.overlay, _in_place_target=None, _area_for=None, _lens_next=False, _picked_lang=None,
                                    services=None,
-                                   extras=SimpleNamespace(apply_profile=apply_profile),
+                                   extras=SimpleNamespace(apply_profile=apply_profile, hide_lens=lambda: None),
                                    _pinned_overlay=lambda: self.overlay if self.overlay.pinned else None,
                                    _show_overlay=lambda overlay: self.log.append(("show", overlay)))
 

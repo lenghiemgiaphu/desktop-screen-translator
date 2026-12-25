@@ -326,6 +326,10 @@ class AppExtras(QObject):
             return
         self.show_lens()
 
+    def hide_lens(self) -> None:
+        if self.lens is not None and self.lens.isVisible():
+            self.lens.dismiss()
+
     def show_lens(self) -> None:
         """Put the translations of the last capture over the original text."""
         from ui.lens import LensOverlay
@@ -510,7 +514,7 @@ class AppExtras(QObject):
                 main_module.run_check()
             except Exception as exc:  # noqa: BLE001
                 buf.write(f"check failed: {type(exc).__name__}\n")
-        box = QMessageBox(QMessageBox.Information, cfg_mod.APP_NAME, "Environment check")
+        box = QMessageBox(QMessageBox.Information, cfg_mod.APP_NAME, "")
         box.setDetailedText(diagnostics.redact_paths(buf.getvalue()))
         box.setText(diagnostics.redact_paths(buf.getvalue()).splitlines()[0] if buf.getvalue() else "")
         box.exec_()
@@ -528,7 +532,8 @@ class AppExtras(QObject):
         except Exception:  # noqa: BLE001 - a file that is not Tesseract, or a broken installation
             return None, "", []
 
-    def run_onboarding(self) -> None:
+    def run_onboarding(self) -> bool:
+        """True when the user went through to the end, so the settings may have changed."""
         from ui.onboarding import OnboardingWizard
         wizard = OnboardingWizard(self.config, *self.probe_tesseract(self.config.get("tesseract_path")),
                                   probe=self.probe_tesseract)
@@ -543,6 +548,7 @@ class AppExtras(QObject):
         else:
             self.config.update(onboarding_done=True)          # skipped: do not nag again; Settings can re-run it
         self._maybe_show_engine_hint()
+        return finished
 
     def _maybe_show_engine_hint(self) -> None:
         """P0.6: say plainly, once, that the default engine is unofficial and offer alternatives."""

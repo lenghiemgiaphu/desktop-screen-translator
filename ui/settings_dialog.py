@@ -794,6 +794,14 @@ class SettingsDialog(QDialog):
                 secrets.set_secret(eid, value)
         super().accept()
 
+    def take_over(self) -> None:
+        """The welcome guide was run from here and has stored its answers: show them, or *Save* would write the old ones back."""
+        self.theme_picker.select(self.config.get("theme"))
+        self._apply_theme(self.config.get("theme"))
+        self.hotkey_edits["hotkey"].set_combo(self.config.get("hotkey"))
+        self.tess_edit.setText(self.config.get("tesseract_path"))
+        self.telemetry_cb.setChecked(self.config.get("telemetry_enabled"))
+
     def reject(self) -> None:
         for eid, value in self._keys_before_test.items():          # "Test connection" had to store the typed key
             secrets.set_secret(eid, value)

@@ -66,7 +66,7 @@ output is the same, the geometric mean ratio of the medians is at most 0.9, and 
 
 ### Results (2026-12-25)
 **Read this first.** Linux cloud machine with 4 cores, Tesseract 5.3.4 with five language packs, Qt offscreen, SYNTHETIC screens, no network. Windows starts
-processes more slowly and other machines have other packs, so these figures do **not** describe the application on a real desktop. **NOT RUN on Windows.**
+processes more slowly and other machines have other packs, so these figures do **not** describe the application on a real desktop. For Windows see the second round below.
 
 Final run: 12 scans per case and version, processes alternating, 300 ms from the hotkey to the release.
 
@@ -150,5 +150,29 @@ After the owner agreed, it was replaced by the official one (tessdata_fast 4.1.0
 ### Second round on the cloud machine
 Ten packs (small ones, so loading is only about 0.5 s), 3 scans per case, 1.5 s between captures, `--cold` against processes kept ready: ratio 0.280 [0.267, 0.302],
 single line 561 -> 89 ms, same output, CPU x1.11. The case with a second pass (code, dark) gains least, 0.80. A version that also kept the second-pass mode ready
-reached 0.231, but would hold a third process. **The goal on the owner's computer is
-NOT YET CHECKED**: the 259 ms above are Tesseract alone, not the application.
+reached 0.231, but would hold a third process.
+
+### Second round: final measurement on the owner's computer
+**Run by the owner** (2026-12-25, Windows 11, Python 3.12.10, 12 cores, ten language packs including the repaired Vietnamese one, instant engine without network,
+SYNTHETIC screens, 4 scans per case, 300 ms from the hotkey to the release). Before: `--cold`, no pause between captures. After: processes kept ready, 4 s between captures.
+
+| Case | Before ms, median (slowest) | After ms, median (slowest) | Ratio |
+| :-- | --: | --: | --: |
+| button (90x30), one line | 3299 (4376) | 295 (346) | 0.09 |
+| menu, light | 4160 (4742) | 414 (457) | 0.10 |
+| menu, dark | 3605 (5034) | 297 (446) | 0.08 |
+| IDE, dark | 3753 (5191) | 416 (624) | 0.11 |
+| code, dark | 3742 (4279) | 627 (736) | 0.17 |
+| paragraph | 3984 (4070) | 323 (440) | 0.08 |
+| small font | 3909 (4530) | 337 (469) | 0.09 |
+| article (900x420) | 4484 (5687) | 738 (1015) | 0.16 |
+| settings page (1200x700), 24 lines | 4784 (7435) | 1108 (1282) | 0.23 |
+
+Median over all scans **3881 -> 428 ms**; geometric mean ratio 0.115 [0.093, 0.128]; 3572 ms saved on the median case; same output in every case; no slower case; the first scan
+after the start 4105 -> 636 ms. **The goal of Amendment 3 is met**: the median is below 1000 ms, and a single line as well. The settings page alone stays above it.
+Rule 4 (CPU) could not be checked: Windows does not report the CPU time of child processes. The memory limit was not met (see above).
+
+Of the 428 ms, OCR takes 79 % (345 ms), building the cards 37 ms, the popup 20 ms and preparing the image 12 ms.
+
+**What this does not say.** The time of the network comes on top. Four scans per case are few, so the slowest values are only a hint. A capture that follows the last one
+within about 3 s may find the next process still loading and then takes longer; that case was not measured. Real screens were not measured.

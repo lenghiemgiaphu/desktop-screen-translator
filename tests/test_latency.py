@@ -88,6 +88,13 @@ class WarmStartTests(unittest.TestCase):
                 self.assertEqual(len(fake.processes), tries)
                 self.assertTrue(all(p.poll() is not None for p in fake.processes))
 
+    def test_only_failures_in_a_row_count(self):
+        for code in ("import sys; sys.exit(1)", "import sys; sys.exit(1)", ANSWER) * 3:
+            fake = self.use(code)
+            self.starts.start("tess", "eng", (6,))
+            self.assertEqual(len(fake.processes), 1)
+            self.starts.read("tess", "eng", 6, IMAGE, 20)
+
     def test_a_used_process_is_replaced_and_there_are_never_more_than_asked_for(self):
         fake = self.use(ANSWER)
         self.starts.keep = True

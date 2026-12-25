@@ -13,13 +13,13 @@ Python · PyQt5 · Tesseract OCR · Win32 API (ctypes)
 [![Target](https://img.shields.io/badge/Target-Windows%2010%2F11-0078D6?style=flat-square&logo=windows&logoColor=white)](#8-installation)
 [![License](https://img.shields.io/badge/License-MIT-16A34A?style=flat-square)](./LICENSE)
 
-[Overview](#1-overview) · [Architecture](#3-architecture) · [Technical highlights](#4-technical-highlights) · [Evaluation](#6-experimental-evaluation) · [Install](#8-installation) · [Limitations](#11-limitations) · [v3.0](#14-whats-new-in-v30) · [v4.0.2](#15-whats-new-in-v402) · [v4.1.0](#16-whats-new-in-v410) · [v4.2.0](#17-whats-new-in-v420)
+[Overview](#1-overview) · [Architecture](#3-architecture) · [Technical highlights](#4-technical-highlights) · [Evaluation](#6-experimental-evaluation) · [Install](#8-installation) · [Limitations](#11-limitations) · [v3.0](#14-whats-new-in-v30) · [v4.0.2](#15-whats-new-in-v402) · [v4.1.0](#16-whats-new-in-v410) · [v4.2.0](#17-whats-new-in-v420) · [v4.3.0](#18-whats-new-in-v430)
 
 </div>
 
 ---
 
-## 0. v4.0–v4.1 "evidence-grade" release: what is and is not here
+## 0. v4 "evidence-grade" release: what is and is not here
 
 **One-minute pitch.** A Windows tray app: press a hotkey, drag over text on screen, and a popup shows a translation chosen with the
 help of the *foreground application* (VS Code, Word, Figma, a game, a website). The research question this project tests is narrow:
@@ -42,16 +42,16 @@ WinRT OneCore TTS with speech-rate control, Japanese/Korean readings, quick note
 | X1 v2, human translations of 17 open-source programs | **ran, no gain shown** (`experiments/x1_natural.py`): the same-domain translation did not match a held-out program more often than the most common one, vi -0.9 points [-3.3, 1.5], zh-CN -1.6 [-3.7, 0.6]; see `docs/research/QUESTIONS.md`, RQ1b |
 | X1 v3, domain as a soft weight, held-out test on ja / ko / fr / de / es / ru | **ran once, no gain shown** (`experiments/x1_soft.py`): +0.4 points [-0.5, 1.2]; the hard rule was 2.6 points worse than the most common translation; see RQ1c |
 | X1 v4, terms with several meanings, eight languages pooled | **ran once, no gain shown** (`experiments/x1_senses.py`): the hard rule minus the most common translation is -1.4 points [-3.9, 1.3] on terms marked by developers and -2.2 [-4.8, 0.5] on terms that programs translate differently in every other language; re-analysis of data already used; see RQ1d |
-| X2 translation memory | runs on synthetic streams with a fake engine (mechanism check only); see `results/` after running |
+| X2 translation memory | **ran on synthetic streams with a fake engine only** (mechanism check): on the two streams with changing values the memory needs 14 to 50 engine calls where the cache alone needs 375 to 572. No wrong reuse, except in the `http_error` family of the `adversarial` stream, where 7.7 to 18.2 % of that stream's memory answers are wrong |
 | X3 real-screenshot OCR | tooling built and tested on generated images (`scripts/annotate_screens.py`, `scripts/screens_tools.py`, `experiments/x3_ocr.py`); **not run**: no real screenshot has been annotated |
-| X4 watch gating | **ran once on synthetic streams only** (`experiments/x4_watch.py`): the gate avoids 75-99 % of the OCR calls and looks at as many captions, but on a moving background Tesseract reads only 2 % of them correctly; see RQ4 |
+| X4 watch gating | **ran once on synthetic streams only** (`experiments/x4_watch.py`): the gate avoids 75-99 % of the OCR calls and looks at almost as many captions (-0.6 points on fading, -0.5 on video captions, no difference elsewhere), but on a moving background Tesseract reads only 2 % of them correctly; see RQ4 |
 | X5 Windows profile | **not run** (no Windows benchmark profile) |
 | X7 on-screen guide (RQ6), four held-out programs | **ran once** (`experiments/x7_guide.py`, `x7_model.py`): the trained encoder finds the named label among 30 more often than the best of five baselines, vi 79.4 against 70.7 % (+8.7 points [7.4, 10.0]), zh-CN 88.1 against 80.1 % (+8.0 [6.9, 9.1]). **Refusing failed its criteria** in both languages, so the model is not in the application. Lists of strings, not real screens; Google was not a baseline. `x7_errors.py` is an exploratory look at the wrong answers |
 | X8 up to three marked places (RQ7) | **ran once** on six languages that X7 did not score (`experiments/x8_shortlist.py`): the named label is among the first three more often than for the best baseline in all six (+3.9 to +9.5 points); the bounds for a usable marking hold in ja, fr, es, ru and **fail in ko and de**. Not tested in vi; lists of strings, not real screens; the model is not in the application |
-| X9 refusing with a verifier (RQ8) | **ran once** on six new programs in eight languages (`experiments/x9_verify.py`, `x9_model.py`): with a second model that reads both labels together the guide would give 8 to 20 points more right answers; supported in vi, ja, ko, fr, ru, refuted in zh-CN, de, es (more than 5 % wrong). **The bounds for use (at most 5 % wrong, at least 60 % right) failed in all eight languages**, so the model is not in the application. Lists of strings, not real screens |
+| X9 refusing with a verifier (RQ8) | **ran once** on six new programs in eight languages (`experiments/x9_verify.py`, `x9_model.py`): with a second model that reads both labels together the guide would give 8 to 20 points more right answers than the same encoder without it, each at its own limit (6 to 12 points at equal shares of wrong answers); supported in vi, ja, ko, fr, ru, refuted in zh-CN, de, es (more than 5 % wrong). **The bounds for use (at most 5 % wrong, at least 60 % right) failed in all eight languages**, so the model is not in the application. Lists of strings, not real screens |
 | User study (RQ5) | toolkit only; **no participants, no data** |
-| Technical report | template builds only from reportable results; currently refuses to build |
-| Automated CI (`main`, v4.0.2) | **passing** on GitHub Actions: Qt-free suite (Windows + Linux, Python 3.12 / 3.14), `ruff`, `mypy core`, import smoke, research harness, `bandit`, and `windows-latest` (Server 2025) offscreen Qt UI + 16 golden tests (`PyQt5 5.15.11`); desktop-only checks in `docs/MANUAL_QA.md` remain unverified |
+| Technical report | builds as a draft from reportable results only; `build_report.py --final` still refuses, because the passages that the author has to write are open |
+| Automated CI (`main`) | **passing** on GitHub Actions: Qt-free suite (Windows + Linux, Python 3.12 / 3.14), `ruff`, `mypy core`, import smoke, research harness, `bandit`, and `windows-latest` (Server 2025) offscreen Qt UI + 16 golden tests (`PyQt5 5.15.11`); desktop-only checks in `docs/MANUAL_QA.md` remain unverified |
 
 Numbers elsewhere in this document (section 6) come from the older synthetic benchmark (seed 7, used for tuning) and are not evidence
 of performance on real screens. Windows-only desktop features (hotkeys, tray, DWM, WinRT audio, UI Automation, installer) require manual checks via `docs/MANUAL_QA.md`.
@@ -724,7 +724,20 @@ Full list: [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
-## 18. License
+## 18. What's new in v4.3.0
+
+- **Faster captures.** Loaded Tesseract processes wait between captures (`core/ocr_warm.py`): median 3.9 -> 0.4 s on the owner's Windows computer with ten languages (synthetic screens, no network;
+  [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md)). About 750 MB of memory there; a setting switches it off.
+- **Settings, history, Glossary and first-run guide** redrawn from one kit (`ui/form_kit.py`), with a search that ignores accents. Not yet checked by hand on a real desktop.
+- **Damaged language packs** are reported instead of being skipped silently (`core/ocr_packs.py`).
+- **Review of the whole application:** hotkeys while a dialog is open, the life of the Lens, and labels that begin with a verb in the guide are fixed.
+- **Research.** X8 (supported for finding; the bounds for marking fail in ko and de) and X9 (more right answers, but not good enough for use in any language); see `docs/research/QUESTIONS.md`.
+
+This version closes the feature work (decision 85). Full list: [`CHANGELOG.md`](CHANGELOG.md).
+
+---
+
+## 19. License
 
 The source code in this repository is MIT, see [`LICENSE`](./LICENSE). **Binary releases bundle PyQt5, which is available under GPLv3
 or a commercial licence; they are therefore distributed under GPL-3.0-or-later terms with the corresponding source** (decision #35;

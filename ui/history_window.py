@@ -335,7 +335,7 @@ class HistoryWindow(PinnableWindow, QWidget):
                                   f" \u2022 {line_count(len(entry.lines))}")
             for line in entry.lines:
                 column.addWidget(self._card(entry, line))
-        column.addStretch()
+        column.addStretch(1)                                   # 1: the free room goes here, not into the rows
         self.scroll.setWidget(holder)                          # Qt deletes the previous one
 
     def _card(self, entry: HistoryEntry, line: HistoryLine) -> ResultCard:

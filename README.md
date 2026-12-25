@@ -20,7 +20,7 @@
 
 **Contextual UI Screen Translator** is a lightweight Windows tray app that combines screen OCR, foreground-app context, and a personal glossary into one fast workflow. It detects the active application (and browser site), adapts OCR for dark/light UIs and monospace code, and checks your glossary and translation memory before calling online or AI engines.
 
-> For full architecture, configuration keys, OCR benchmarks, v3.x–v4.2.0 changes, and evidence status, see [`DESCRIPTION.md`](./DESCRIPTION.md) and [`docs/`](./docs/).
+> For full architecture, configuration keys, OCR benchmarks, v3.x–v4.3.0 changes, and evidence status, see [`DESCRIPTION.md`](./DESCRIPTION.md) and [`docs/`](./docs/).
 
 ---
 
@@ -33,8 +33,11 @@ Read this before quoting any accuracy number from this project (details in [`DES
   program more often than the most common word (Vietnamese -0.9 points, Chinese -1.6, both within the error).
   A softer weight, tested once on six other languages, gained 0.4 points (also within the error). See [`QUESTIONS.md`](./docs/research/QUESTIONS.md), RQ1b to RQ1d. On about 100 terms with several meanings the hard rule
   showed no gain either (RQ1d). A glossary that you write for your own application was not tested.
+* **On-screen guide, finding supported, refusing refuted:** in lists of strings from open-source programs, a small trained model found the named label more often than the best baseline (RQ6, RQ7),
+  but it could not tell reliably enough that a label is missing, also not with a second model as a check (RQ8). So neither model is part of the application.
 * **Evaluations:** no user study has been run (`study/` holds protocol and scripts only), and real-screenshot OCR has not been annotated yet. Benchmarks in `DESCRIPTION.md` use synthetic images for tuning.
-* **CI & tests (v4.0.2):** all required GitHub Actions jobs pass on `main` — unit tests (Windows & Linux, Python 3.12 / 3.14), `ruff`, `mypy core`, import smoke, research harness, `bandit`, and Windows Server 2025 offscreen Qt UI + 16 golden-image tests (`PyQt5 5.15.11`; `5.15.12` is excluded due to a Windows `QApplication` crash).
+* **Speed:** on the owner's Windows computer with ten OCR languages, synthetic screens and no network, a capture takes 0.4 s (median) instead of 3.9 s ([`PERFORMANCE.md`](./docs/PERFORMANCE.md)). Real screens were not measured.
+* **CI & tests:** all required GitHub Actions jobs pass on `main` — unit tests (Windows & Linux, Python 3.12 / 3.14), `ruff`, `mypy`, import smoke, research harness, `bandit`, and Windows Server 2025 offscreen Qt UI + 16 golden-image tests (`PyQt5 5.15.11`; `5.15.12` is excluded due to a Windows `QApplication` crash).
 * **Desktop verification:** Windows-only interactions (hotkeys, tray, DWM, WinRT audio, UI Automation, installer) still follow [`docs/MANUAL_QA.md`](./docs/MANUAL_QA.md) until ticked off manually.
 * **AI assistance:** disclosed in [`docs/AI_ASSISTANCE.md`](./docs/AI_ASSISTANCE.md).
 

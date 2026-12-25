@@ -5,7 +5,7 @@ import logging
 from typing import List, Optional, Tuple
 
 from PIL import Image
-from PyQt5.QtCore import QPoint, QRect, Qt, pyqtSignal
+from PyQt5.QtCore import QEvent, QPoint, QRect, Qt, pyqtSignal
 from PyQt5.QtGui import QColor, QCursor, QFont, QGuiApplication, QImage, QPainter, QPen, QPixmap
 from PyQt5.QtWidgets import QWidget
 
@@ -260,6 +260,11 @@ class SnippingWidget(QWidget):
             log.warning("selection %s did not intersect any screen", global_rect)
             return
         self.captured.emit(image, global_rect, self._context)
+
+    def event(self, event) -> bool:
+        if event.type() == QEvent.WindowBlocked:    # a dialog opened (an update, say): no click and no Esc would arrive here any more
+            self._cancel()
+        return super().event(event)
 
     def focusNextPrevChild(self, _next: bool) -> bool:
         return False                                # Tab belongs to keyPressEvent: it changes the mode
