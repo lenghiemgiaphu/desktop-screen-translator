@@ -88,6 +88,7 @@ DEFAULTS: Dict[str, object] = {
     "backup_keep": 14,
     "hotkey_backend": "auto",        # "auto" (RegisterHotKey, falls back) | "native" | "keyboard" (old hook)
     "watch_hotkey": "ctrl+shift+f11",  # watch an area: choose it, again to stop; empty = disabled
+    "guide_suggestions": False,      # on-screen guide: mark up to 3 similar places when the control is not found (experimental)
     "lens_hotkey": "ctrl+shift+l",   # toggle the in-place Lens overlay; empty = disabled
     "autostart": False,              # start with Windows (HKCU Run key)
     "update_check": False,           # OPT-IN: ask GitHub for the latest release (never downloads)
@@ -243,7 +244,8 @@ def _sanitize_v3(raw: dict, out: dict) -> None:
         if raw.get(key) in allowed:
             out[key] = raw[key]
     for key in ("use_accent_colour", "compact_mode", "hover_actions", "autostart", "update_check",
-                "hover_translate", "hover_allow_llm", "keep_examples", "snap_to_edge", "onboarding_done", "engine_hint_shown"):
+                "hover_translate", "hover_allow_llm", "keep_examples", "snap_to_edge", "onboarding_done", "engine_hint_shown",
+                "guide_suggestions"):
         if isinstance(raw.get(key), bool):
             out[key] = raw[key]
     out["popup_opacity"] = _int_in(raw.get("popup_opacity"), 85, 100, 100)

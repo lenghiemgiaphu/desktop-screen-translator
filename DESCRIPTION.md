@@ -47,6 +47,7 @@ WinRT OneCore TTS with speech-rate control, Japanese/Korean readings, quick note
 | X4 watch gating | **ran once on synthetic streams only** (`experiments/x4_watch.py`): the gate avoids 75-99 % of the OCR calls and looks at as many captions, but on a moving background Tesseract reads only 2 % of them correctly; see RQ4 |
 | X5 Windows profile | **not run** (no Windows benchmark profile) |
 | X7 on-screen guide (RQ6), four held-out programs | **ran once** (`experiments/x7_guide.py`, `x7_model.py`): the trained encoder finds the named label among 30 more often than the best of five baselines, vi 79.4 against 70.7 % (+8.7 points [7.4, 10.0]), zh-CN 88.1 against 80.1 % (+8.0 [6.9, 9.1]). **Refusing failed its criteria** in both languages, so the model is not in the application. Lists of strings, not real screens; Google was not a baseline. `x7_errors.py` is an exploratory look at the wrong answers |
+| X8 up to three marked places (RQ7) | **NOT RUN** (`experiments/x8_shortlist.py`): hypotheses and refutation criteria are written down |
 | User study (RQ5) | toolkit only; **no participants, no data** |
 | Technical report | template builds only from reportable results; currently refuses to build |
 | Automated CI (`main`, v4.0.2) | **passing** on GitHub Actions: Qt-free suite (Windows + Linux, Python 3.12 / 3.14), `ruff`, `mypy core`, import smoke, research harness, `bandit`, and `windows-latest` (Server 2025) offscreen Qt UI + 16 golden tests (`PyQt5 5.15.11`); desktop-only checks in `docs/MANUAL_QA.md` remain unverified |
@@ -548,6 +549,7 @@ The result is `dist/ContextualUITranslator.exe` plus `dist/SHA256SUMS.txt` (publ
 | `corrections_suggest` | `true` | offer "always use this" after the same correction is made twice |
 | `hotkey` | `"f8"` | any `keyboard` combination, e.g. `"ctrl+shift+t"` |
 | `watch_hotkey` | `"ctrl+shift+f11"` | choose an area to watch, or stop watching; empty = disabled |
+| `guide_suggestions` | `false` | on-screen guide: mark up to 3 similar places when the control is not found (experimental; the box in its dialog sets it) |
 | `lens_hotkey` | `"ctrl+shift+l"` | toggle the Lens overlay; empty = disabled |
 | `retranslate_hotkey` | `"ctrl+shift+f8"` | capture the last region again; empty = disabled |
 | `clipboard_hotkey` | `"ctrl+shift+f9"` | translate the clipboard text; empty = disabled (not `ctrl+shift+v`, which many apps use for "paste as plain text") |

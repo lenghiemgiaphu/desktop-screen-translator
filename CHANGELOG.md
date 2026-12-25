@@ -9,6 +9,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - **X7** (`experiments/x7_guide.py`, `experiments/x7_model.py`; RQ6 in `docs/research/QUESTIONS.md`): a small sentence encoder, trained on human translations of nine open-source programs, must find the label
   that an English instruction names on a Vietnamese or Chinese screen, and must refuse when it is absent. **Finding: supported** (vi +8.7, zh-CN +8.0 points over the best of five baselines on four held-out programs). **Refusing: refuted** in both languages, so the
   model is not part of the application. The trained weights are not in the repository; NLLB-200, one of the baselines, is licensed for non-commercial use only.
+- **Guide suggestions, a prototype that is off by default** (a box in the guide's dialog, `guide_suggestions`): when a control is not found, up to three similar places are marked with dashed, numbered frames, and the card
+  says that none of them may be right. It compares strings with a limit set by hand. **Not tried on a real desktop.** The experiment on such marks with the trained model (X8, RQ7) is written down but NOT RUN.
 - **Google Cloud engine** (`core/engines/google_cloud.py`): the official Cloud Translation API with your own key, off by default. The default *Google* engine is unchanged and needs no key.
   Hover translate and watch mode never use the paid engine. Setup and prices: `docs/ENGINES.md`. Tested against a local stub server only, **not yet with a real key**.
 - **Watch mode** (`Ctrl+Shift+F11` or the tray menu; `core/watch.py`, `ui/watch.py`): choose an area, and its translation appears next to it and is renewed when the text changes.

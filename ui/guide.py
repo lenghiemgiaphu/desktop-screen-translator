@@ -12,7 +12,7 @@ from typing import List, Optional, Tuple
 
 from PyQt5.QtCore import QObject, QRect, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QFont, QGuiApplication, QPainter, QPen
-from PyQt5.QtWidgets import (QApplication, QComboBox, QDialog, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton,
+from PyQt5.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton,
                              QVBoxLayout, QWidget)
 
 from core import guide as rules
@@ -38,7 +38,7 @@ class GuideDialog(QDialog):
 
     accepted_steps = pyqtSignal(list, str)          # steps, language name
 
-    def __init__(self, theme: str, language: str):
+    def __init__(self, theme: str, language: str, suggestions: bool = False):
         super().__init__()
         self.setWindowTitle(tr("guide.title"))
         self.setStyleSheet(all_qss(theme))
@@ -53,6 +53,8 @@ class GuideDialog(QDialog):
         self.language.addItems(list(LANG_MAP))
         self.language.setCurrentText(language)
         self.language.setAccessibleName(tr("guide.language"))
+        self.suggestions = QCheckBox(tr("guide.suggest"))
+        self.suggestions.setChecked(suggestions)
         self.problem = QLabel("")
         self.problem.setObjectName("Status")
         choose = QPushButton(tr("guide.choose"))
@@ -65,6 +67,7 @@ class GuideDialog(QDialog):
         box.addWidget(self.text, stretch=1)
         box.addWidget(self.problem)
         box.addLayout(row)
+        box.addWidget(self.suggestions)
         box.addWidget(choose, alignment=Qt.AlignRight)
 
     def submit(self) -> None:
@@ -81,6 +84,7 @@ class GuideFrames(QWidget):
     def __init__(self, theme: str):
         super().__init__()
         self.boxes: List[QRect] = []
+        self.sure = True
         self._colour = QColor(palette(theme).accent)
         self.setWindowFlags(OVERLAY_FLAGS | Qt.WindowTransparentForInput)
         self.setAttribute(Qt.WA_TranslucentBackground, True)
@@ -88,8 +92,8 @@ class GuideFrames(QWidget):
         self.setAttribute(Qt.WA_TransparentForMouseEvents, True)
         self.setAccessibleName(tr("guide.title"))
 
-    def show_boxes(self, boxes: List[QRect], area: QRect) -> None:
-        self.boxes = boxes
+    def show_boxes(self, boxes: List[QRect], area: QRect, sure: bool = True) -> None:
+        self.boxes, self.sure = boxes, sure
         self.setGeometry(area.adjusted(-FRAME_MARGIN * 2, -FRAME_MARGIN * 2, FRAME_MARGIN * 2, FRAME_MARGIN * 2))
         self.show()
         zorder.set_topmost(self, True)
@@ -104,9 +108,9 @@ class GuideFrames(QWidget):
         for number, box in enumerate(self.boxes, start=1):
             frame = box.translated(-self.geometry().topLeft()).adjusted(-FRAME_MARGIN, -FRAME_MARGIN, FRAME_MARGIN, FRAME_MARGIN)
             for colour, width in ((QColor("white"), 6), (self._colour, 3)):          # the white rim keeps it visible on any colour
-                painter.setPen(QPen(colour, width))
+                painter.setPen(QPen(colour, width, Qt.SolidLine if self.sure else Qt.DashLine))      # dashed: a suggestion only
                 painter.drawRoundedRect(frame, 6, 6)
-            if len(self.boxes) > 1:                          # several places fit: numbers instead of a claim
+            if len(self.boxes) > 1 or not self.sure:                          # several places fit: numbers instead of a claim
                 badge = QRect(max(0, frame.left() - 20), frame.top(), 18, 18)   # beside the label, not on it
                 painter.fillRect(badge, QColor("white"))
                 painter.setPen(QColor("black"))
@@ -206,7 +210,7 @@ class GuideController(QObject):
     def ask(self) -> None:
         text = self.dialog.text.toPlainText() if self.dialog is not None else ""
         self._close_dialog()
-        self.dialog = GuideDialog(self.extras.config.get("theme"), self.extras.config.get("last_target_lang"))
+        self.dialog = GuideDialog(self.extras.config.get("theme"), self.extras.config.get("last_target_lang"), self.extras.config.get("guide_suggestions"))
         self.dialog.text.setPlainText(text)                  # the steps of the last guide, until the app closes
         self.dialog.accepted_steps.connect(self._steps_given)
         self.dialog.show()
@@ -221,6 +225,8 @@ class GuideController(QObject):
 
     def _steps_given(self, steps: List[rules.Step], language: str) -> None:
         self.steps, self._language = steps, language
+        if self.dialog is not None and self.dialog.suggestions.isChecked() != self.extras.config.get("guide_suggestions"):
+            self.extras.config.update(guide_suggestions=self.dialog.suggestions.isChecked())
         self.extras.ctl.choose_area(self)
 
     def start(self, area: QRect) -> None:
@@ -275,10 +281,10 @@ class GuideController(QObject):
         self.frames.hide()
         self._timer.start(HIDE_DELAY_MS)
 
-    def _show(self, state: str, boxes: Tuple[QRect, ...] = ()) -> None:
+    def _show(self, state: str, boxes: Tuple[QRect, ...] = (), sure: bool = True) -> None:
         assert self.card is not None and self.frames is not None
         if boxes:
-            self.frames.show_boxes(list(boxes), self.area)
+            self.frames.show_boxes(list(boxes), self.area, sure)
         else:
             self.frames.hide()
         self.card.state.setText(state)
@@ -311,12 +317,14 @@ class GuideController(QObject):
         image, context = qimage_to_pil(grabbed), windows[0]
         label, language, retry = self.steps[self.index].label, self._language, self._retry
         ocr, translator = self.extras.ocr_for(context), self.extras.ctl.services.translator
-        engines = self.extras.profile_for(context).get("engines")
+        engines, suggestions = self.extras.profile_for(context).get("engines"), self.extras.config.get("guide_suggestions")
 
         def work():
             translation = translator.translate_texts([label], language, context, use_failure_cache=not retry, engines=engines)[0]
             forms = [label] + ([translation.translated] if translation.ok else [])
-            return rules.find(forms, rules.candidates(ocr.recognize(image))), translation, ocr
+            seen = rules.candidates(ocr.recognize(image))
+            answer = rules.find(forms, seen)
+            return answer, rules.suggest(forms, seen) if suggestions and answer.status == rules.MISSING else (), translation, ocr
         self._show(tr("guide.looking", label=label))
         self.extras.pool.start(FuncJob(f"guide:{self._run}", work, self._signals))
 
@@ -331,11 +339,11 @@ class GuideController(QObject):
             self._failed(error)
 
     def _show_answer(self, result) -> None:
-        answer, translation, ocr = result
+        answer, similar, translation, ocr = result
         label = self.steps[self.index].label
         shown = f"{label} / {translation.translated}" if translation.ok and translation.translated != label else label
         origin = self.area.x(), self.area.y()
-        boxes = tuple(QRect(*map_box_to_screen(hit.candidate.box, origin, self._dpr)) for hit in answer.hits)
+        boxes = tuple(QRect(*map_box_to_screen(hit.candidate.box, origin, self._dpr)) for hit in answer.hits or similar)
         if answer.status == rules.FOUND:
             self._show(tr("guide.found", seen=answer.hits[0].candidate.text), boxes)
         elif answer.status == rules.AMBIGUOUS:
@@ -344,6 +352,8 @@ class GuideController(QObject):
             self._show(translation.error_message)
         elif not self._can_read(ocr):
             self._show(tr("guide.no_pack", label=shown, language=self._language, pack=OCR_PACKS[self._language]))
+        elif similar:
+            self._show(tr("guide.suggested", n=len(boxes), label=shown), boxes, sure=False)
         else:
             self._show(tr("guide.missing", label=shown))
 

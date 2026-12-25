@@ -26,7 +26,8 @@ FOUND, AMBIGUOUS, MISSING = "found", "ambiguous", "missing"
 MIN_SCORE = 80              # 0..100 text similarity; below it nothing is shown
 CUT_PENALTY = 25            # "Save" inside "Save As" is another control: a cut there must fall below MIN_SCORE
 MIN_LEAD = 5                # a second place this close to the best one makes the answer ambiguous
-MAX_SHOWN = 3               # places shown for an ambiguous answer
+MAX_SHOWN = 3               # places shown for an ambiguous answer, and the most that are suggested
+MIN_SUGGEST = 60            # a suggestion ("is it one of these?") may be this far off; set by hand like the others
 CONTROL_GAP = 0.8           # a gap wider than this (x line height) separates two controls
 MAX_WORDS = 12              # longest run of words tried as one control
 MAX_STEPS = 60
@@ -163,6 +164,15 @@ def find(labels: Sequence[str], seen: Sequence[Candidate]) -> Answer:
     if len(close) > 1:
         return Answer(AMBIGUOUS, tuple(close[:MAX_SHOWN]))
     return Answer(FOUND, (places[0],))
+
+
+def suggest(labels: Sequence[str], seen: Sequence[Candidate]) -> Tuple[Hit, ...]:
+    """Up to ``MAX_SHOWN`` places that resemble the label, best first, for the user to choose from after :func:`find` found nothing.
+    Only whole texts are suggested. Whether marking several places helps is the open question of RQ7."""
+    wanted = [form for form in map(normalize_for_match, labels) if form]
+    hits = [Hit(c, max((_similarity(form, normalize_for_match(c.text)) for form in wanted), default=0)) for c in seen if not c.cuts]
+    hits.sort(key=lambda h: (-h.score, h.candidate.box[1], h.candidate.box[0]))
+    return tuple(h for h in hits if h.score >= MIN_SUGGEST)[:MAX_SHOWN]
 
 
 # ------------------------------------------------------------------------------------------------ where the card goes

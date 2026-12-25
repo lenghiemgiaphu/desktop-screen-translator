@@ -203,6 +203,7 @@ v3.0 was written in a sandbox without a Windows desktop and without PyQt5. Run `
 - [ ] Open the menu, then press *Look again* or *Next*. **Does the menu stay open when the card is clicked?** Many menus close; write down which programs do that.
 - [ ] Untick the OCR pack of the program's language in Settings: a label that is not found names the missing pack.
 - [ ] A label that is not on the screen: the card says so and nothing is framed. The same label twice: numbered frames.
+- [ ] Tick *mark up to 3 similar places* and look for a label that is not on the screen but resembles one: dashed, numbered frames; the card says that none may be right. Is it helpful or confusing?
 - [ ] The frame sits on the control at 100 / 125 / 150 % and on a second monitor; clicks go through it; the card does not cover it and never takes the keyboard focus.
 - [ ] **Privacy:** put the password manager over the area and press *Look again*: nothing is read.
 - [ ] Disconnect the network: a label that is not in the glossary shows an error, no crash. *Stop* and the tray item end the guide.

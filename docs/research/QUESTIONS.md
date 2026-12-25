@@ -367,6 +367,32 @@ The guide in the app (`core/guide.py`) uses the text baseline `translate` descri
 * **Related work.** UGIF (arXiv:2211.07615) follows English how-to steps on phone interfaces in other languages; MPR-GUI (arXiv:2512.00756) measures the gap between languages in screen understanding;
   SafeGround (arXiv:2602.02419) calibrates refusals of models that point at controls. No claim of being first is made.
 
+## RQ7 - Does marking up to three places work where a single answer was refuted?
+
+Written on 2026-12-24 after the result of RQ6, before the experiment (X8, `experiments/x8_shortlist.py`) was run on any program. **Status: NOT RUN.** The assistant chose this follow-up while the owner was away.
+
+* **Why.** H6b was refuted: a single confident answer is too often a close relative of a missing control. The guide could instead mark up to three places and let the user choose. That is honest only if few places
+  are marked and if often nothing is marked when the control is absent; three marks on every screen would help nobody.
+* **What is already known, and so cannot count as confirmation.** The four test programs in vi and zh-CN are used up. The exploratory look at them gave the idea (target among the first three: 91 % and 96 %).
+* **Data.** The same four test programs (evince, gitg, inkscape, audacity) in **ja, ko, fr, de, es, ru**. The files are pinned and on disk since RQ1c; no arm of X7 was ever scored on them. Nothing is downloaded.
+  Labels, blocks, screens and the definition of unseen terms are those of RQ6.
+* **Models.** The three encoders of X7 as frozen, without further training. They saw these six languages in the nine training programs.
+* **Marking rule.** The three most similar labels are marked, if their similarity is at or above a limit. The limit of an arm and language keeps 90 % of the targets on the calibration programs (vlc, blender,
+  gnome-control-center) in that language: at most 50 blocks per program, unseen terms.
+* **H7a (finding).** On present screens the target is among the first three labels more often for `tuned` (mean of three seeds) than for the best of `embed`, `translate_nllb` and `translate_embed_nllb`.
+  *Refuted* for a language if the Holm-adjusted p (over six languages) >= 0.05, **or** the 95 % CI includes 0, **or** the gain is < 3 points. Statistics as in H6a. If the interval over programs includes 0, nothing is
+  claimed for other programs.
+* **H7b (marking).** *Supported* for a language only if for **each** of the three seeds the target is marked on at least 85 % of the present screens, at most 2.0 places are marked on them on average, **and** nothing is
+  marked on at least 40 % of the absent screens.
+* **How the numbers were chosen.** The margin of 3 points is smaller than in RQ6 because the rates are closer to 100 %. The bounds of H7b are judgements about what is useful, made after a look at the calibration programs of
+  RQ6 in vi and zh-CN only (each program judged with the limit of the other two). There zh-CN marked 84 to 94 % of the targets with 1.2 to 1.7 places and left 46 to 71 % of the absent screens empty; vi left only
+  17 to 49 % empty and would miss the bounds. No file in the six languages was looked at.
+* **Decision rule.** The model is considered for the guide only if H7a and H7b hold in most (at least four) of the six languages, and then only for suggestions, never for a single answer.
+* **Threats.** Those of RQ6, and: the six files of a program share the English labels with the vi and zh-CN files, so the programs are not new, only the languages; a success says nothing new about vi, the main language of
+  the owner; Opus-MT and Google are not among the baselines; whether people choose correctly among three marks is a question for the user study.
+* **In the app.** The guide has a prototype of the display (off by default): when nothing is found, up to three whole texts that resemble the label are marked with dashed, numbered frames. It compares **strings** and uses
+  a limit set by hand (60). It does not contain the model, and X8 does not test it.
+
 ## Amendments
 
 | Date | Change | Reason |
@@ -385,6 +411,7 @@ The guide in the app (`core/guide.py`) uses the text baseline `translate` descri
 | 2026-12-24, tenth entry (after the labels per program were counted, before any arm was scored or a model trained) | The experiment is now called X7: the first text said X5, a name already taken by the Windows profile. RQ6: details that the first text left open (labels, development program, encoder, translation model, refusal score, search for the limit). Two changes make the test harder: the extra baselines (`translate_embed`, a second translation model), and H6b judged on unseen terms with every seed. | A strong and obvious baseline was missing. Taking the lowest limit that passes among many would pick a lucky one; stopping at the first failure avoids that. |
 | 2026-12-24, eleventh entry (after the development program was scored; no calibration or test program had been scored) | RQ6: learning rate, epochs and the three trained models are frozen in `experiments/configs/x7_guide.json`. Hypotheses, margins and refutation criteria are unchanged. The code of the test run was checked from end to end on training programs only. | RQ6 asks for the settings to be fixed before the test. The gain over the best baseline on the development program was about 12 points (vi) and 6 points (zh-CN), so the 5-point margin may well refute H6a for Chinese; it stays. |
 | 2026-12-24, twelfth entry (**after** the RQ6 result) | RQ6: result added; an exploratory look at the wrong answers (`experiments/x7_errors.py`) added and labelled as such. Hypotheses, margins and criteria are unchanged. | The analysis was suggested by the refuted H6b. The four test programs are used up in vi and zh-CN: they cannot confirm an improvement that this result suggested. |
+| 2026-12-24, thirteenth entry (after the RQ6 result, before X8 was run on any program) | RQ7 / H7a / H7b added: marking up to three places, to be tested in six languages that X7 did not score. | Suggested by the refuted H6b and an exploratory number, so it needs data that did not suggest it. |
 
 ## Reproduction
 

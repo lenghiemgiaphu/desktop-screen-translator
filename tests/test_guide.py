@@ -79,6 +79,14 @@ class FindTests(unittest.TestCase):
             self.assertEqual(guide.find(nothing, self.menu).status, guide.MISSING)
         self.assertEqual(guide.find(["Save"], []).status, guide.MISSING)
 
+    def test_suggestions_are_whole_similar_texts(self):
+        seen = screen([(0, "Export audio")], [(0, "Import audio")], [(0, "Export audio as")], [(0, "Export audios")], [(0, "Print")])
+        texts = [h.candidate.text for h in guide.suggest(["Export radio"], seen)]
+        self.assertEqual((len(texts), texts[0]), (guide.MAX_SHOWN, "Export audio"))
+        self.assertNotIn("Print", texts)
+        self.assertEqual(guide.suggest(["Layer 1"], screen([(0, "Layer 2")])), ())           # another number is another thing
+        self.assertEqual(guide.suggest([""], seen), ())
+
     def test_the_same_label_twice_is_ambiguous(self):
         answer = guide.find(["OK"], screen(*[[(0, "OK")]] * 5))
         self.assertEqual((answer.status, len(answer.hits)), (guide.AMBIGUOUS, guide.MAX_SHOWN))

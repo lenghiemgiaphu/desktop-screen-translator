@@ -36,7 +36,9 @@ MIN_BATCH = 16
 MAX_TOKENS = 32
 # translator -> language -> (folder, language code of the model); Opus-MT for Chinese writes several forms and is told which by a first word
 TRANSLATORS = {"opus": {"vi": ("opus-mt-en-vi", ""), "zh_CN": ("opus-mt-en-zh", ">>cmn_Hans<< ")},
-               "nllb": {"vi": ("nllb", "vie_Latn"), "zh_CN": ("nllb", "zho_Hans")}}
+               "nllb": {lang: ("nllb", code) for lang, code in (
+                   ("vi", "vie_Latn"), ("zh_CN", "zho_Hans"),
+                   ("ja", "jpn_Jpan"), ("ko", "kor_Hang"), ("fr", "fra_Latn"), ("de", "deu_Latn"), ("es", "spa_Latn"), ("ru", "rus_Cyrl"))}}
 
 
 def _sha256(path: Path) -> str:

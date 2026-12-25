@@ -161,3 +161,24 @@ def test_card_shows_progress_as_dots_and_only_words_for_a_long_tutorial(qtbot):
     qtbot.addWidget(long)
     long.set_step(3, 40)
     assert not long._dots and "40" in long.count.text()
+
+
+def test_suggestions_are_off_until_ticked(desk, config):
+    desk.seen = ["VI:Merge", "Other"]
+    desk.begin("Click Merge visible")
+    desk.look()
+    assert not desk.guide.frames.isVisible()
+    desk.guide.ask()
+    assert not desk.guide.dialog.suggestions.isChecked()
+    desk.guide.dialog.suggestions.setChecked(True)
+    desk.guide.dialog.submit()
+    desk.chosen.pop().start(AREA)
+    desk.look()
+    assert state(desk) == tr("guide.suggested", n=1, label="Merge visible / VI:Merge visible")
+    assert (len(desk.guide.frames.boxes), desk.guide.frames.sure) == (1, False)
+    desk.guide.frames.grab()                                              # paints the dashed frame with its number
+    assert config.get("guide_suggestions") is True
+    desk.seen = ["VI:Merge visible"]                                   # a certain answer stays a certain answer
+    desk.guide.look(retry=True)
+    desk.look()
+    assert desk.guide.frames.sure and state(desk) == tr("guide.found", seen="VI:Merge visible")
