@@ -157,6 +157,17 @@ class FailureCacheTests(unittest.TestCase):
         tr.translate_one("hello world", "Vietnamese")
         self.assertGreater(len(be.calls), calls)
 
+    def test_a_new_capture_asks_again_after_a_network_failure_but_not_after_a_rate_limit(self):
+        for error, sent_again in ((lambda: ConnectionError("no network"), True), (TooManyRequests, False)):
+            ft = FakeTime()
+            be = Backend(ft, always=True, error=error)
+            tr = make(be, ft)
+            tr.translate_one("hello world", "Vietnamese")
+            calls = len(be.calls)
+            tr.forget_network_failures()
+            tr.translate_one("hello world", "Vietnamese")
+            self.assertEqual(len(be.calls) > calls, sent_again)
+
     def test_other_target_language_is_not_blocked(self):
         ft = FakeTime()
         be = Backend(ft, fail_first=MAX_ATTEMPTS)

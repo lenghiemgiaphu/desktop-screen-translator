@@ -148,9 +148,25 @@ def free_room_does_not_spread_the_rows_of_the_history() -> None:
     ctl.history_window.close()
 
 
+def a_new_capture_asks_again_after_a_network_failure() -> None:
+    engine = ctl.services.translator.active_chain.engines[0]
+    working = engine._backend
+
+    def offline(*_args) -> str:
+        raise ConnectionError("no network")
+    ctl.services.translator.cache.clear()
+    ctl.extras.clear_memory()
+    engine._backend = offline
+    capture()
+    assert wait_for(lambda: ctl.overlay.results) and not ctl.overlay.results[0].ok
+    engine._backend = working
+    capture()
+    assert wait_for(lambda: ctl.overlay.results) and ctl.overlay.results[0].ok
+
+
 SCENARIOS = (hotkey_and_tray_do_nothing_behind_a_dialog, a_dialog_that_opens_during_the_selection_closes_the_selector,
              settings_show_what_the_welcome_guide_stored, the_lens_goes_away_with_its_window_and_with_the_next_capture,
-             free_room_does_not_spread_the_rows_of_the_history)
+             free_room_does_not_spread_the_rows_of_the_history, a_new_capture_asks_again_after_a_network_failure)
 failed = False
 for scenario in SCENARIOS:
     try:

@@ -206,11 +206,11 @@ class DiagnosticsTests(unittest.TestCase):
         values.update(device_uuid="11111111-2222-3333-4444-555555555555", supabase_anon_key="SUPERSECRETANON",
                       supabase_url="https://abc.supabase.co", tesseract_path=r"C:\Users\bob\tess.exe",
                       sync_folder=r"C:\Users\bob\OneDrive\G", engine_settings={"llm": {"endpoint": "https://x.test/v1", "model": "m"}},
-                      app_rules={"a.exe": "ide"}, overlay_geometry={"x": 1})
+                      app_rules={"a.exe": "ide"}, popup_geometry={"x": 1})
         report = diagnostics.build_report(values, app_version="3.0.0", counts={"glossary": 4},
                                           traceback_text=r"Traceback ... C:\Users\bob\app\x.py line 3",
                                           log_tail=[r"INFO started in C:\Users\bob\data"])
-        for secret in ("11111111-2222", "SUPERSECRETANON", "abc.supabase.co", "bob", "x.test", "overlay_geometry"):
+        for secret in ("11111111-2222", "SUPERSECRETANON", "abc.supabase.co", "bob", "x.test", "popup_geometry"):
             self.assertNotIn(secret, report, secret)
         self.assertIn("glossary: 4", report)
         self.assertIn("3.0.0", report)

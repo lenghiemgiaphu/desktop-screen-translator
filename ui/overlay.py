@@ -162,7 +162,7 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         self.setWindowFlags(Qt.FramelessWindowHint | Qt.Tool)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setMinimumSize(*MIN_POPUP_SIZE)
-        self._place(rect, rows=4 if start_in_history else 2)
+        self._place(rect, POPUP_WIDTH, 304 if start_in_history else 200)      # until the rows are known
 
         self.container = QWidget(self)
         self.container.setObjectName("MainContainer")
@@ -187,9 +187,10 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         self.grip_glyph.setObjectName("GripGlyph")
         self.grip_glyph.setAttribute(Qt.WA_TransparentForMouseEvents, True)
         self.grips = EdgeGrips(self)                          # 6 px resize zones on every edge and corner
-        self.init_pinnable(services.config, "overlay_geometry", self.pin_btn, popup=True)
+        self.init_pinnable(services.config, "popup_geometry", self.pin_btn, popup=True)
         if self.restore_geometry(size_only=True):
             self._sized_to_content = True                     # the user's size wins over auto-fit
+            self._place(rect, self.width(), self.height())
         QShortcut(QKeySequence("Ctrl+S"), self, activated=self.save_all)
         QShortcut(QKeySequence("Ctrl+K"), self, activated=self.open_palette)
         QShortcut(QKeySequence("Ctrl+R"), self, activated=lambda: self.request_rescan(MODE_SMART))
@@ -223,26 +224,26 @@ class MultiLineOverlay(PinnableWindow, QWidget):
     def _context_label(self) -> str:
         return self.effective_context().label if (self.context or self.domain_override) else ""
 
-    def _place(self, rect, rows: int) -> None:
+    def _place(self, rect, width: int, height: int) -> None:
+        """Beside the capture (or the cursor), completely on that screen."""
         probe = rect.center() if rect is not None else self._anchor
         screen = QGuiApplication.screenAt(probe) if probe is not None else None
         screen = screen or QGuiApplication.primaryScreen()
         avail = screen.availableGeometry()
-        height = min(max(rows * 52 + 96, 160), MAX_FIT_HEIGHT)
         if rect is not None:
             x = rect.right() + 12
-            if x + POPUP_WIDTH > avail.right():
-                x = max(avail.left() + 12, rect.left() - POPUP_WIDTH - 12)
+            if x + width > avail.right():
+                x = max(avail.left() + 12, rect.left() - width - 12)
             y = min(rect.top(), avail.bottom() - height - 20)
             y = max(avail.top() + 12, y)
         elif self._anchor is not None:                       # selected-text / clipboard popup: next to the cursor
             screens = [(g.x(), g.y(), g.width(), g.height()) for g in
                        (s.availableGeometry() for s in QGuiApplication.screens())]
-            x, y = place_near_cursor((self._anchor.x(), self._anchor.y()), (POPUP_WIDTH, height), screens)
+            x, y = place_near_cursor((self._anchor.x(), self._anchor.y()), (width, height), screens)
         else:
-            x = avail.left() + (avail.width() - POPUP_WIDTH) // 2
+            x = avail.left() + (avail.width() - width) // 2
             y = avail.top() + (avail.height() - height) // 2
-        self.setGeometry(x, y, POPUP_WIDTH, height)
+        self.setGeometry(x, y, width, height)
 
     def _build_ui(self) -> None:
         main = QVBoxLayout(self.container)
@@ -1006,6 +1007,8 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         if not retry:
             self._retry_indexes = None
             self._auto_retries = 0
+        if image is not None:
+            self.services.translator.forget_network_failures()       # the user asks again: the network may be back
         if image is not None and remember:
             # in memory only, never written to disk; dropped when the setting is off
             self.snapshot_image = image if self.services.config.get("keep_rescan_snapshot") else None

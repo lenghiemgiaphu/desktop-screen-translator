@@ -2,7 +2,20 @@
 All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Older history: `docs/CHANGES_v2.md`.
 
 ## [Unreleased]
+
+## [4.3.1] - "Fixes before the user study" (2026-12-25)
+Only fixes. This is the version for the user study (RQ5).
+
+- **The result window fits its rows again.** After a capture of one line, every later window had room for one line only.
+- **After a short network failure, a new capture asks again at once** instead of repeating the old error for up to 30 seconds.
+- **The Lens** draws the translation about as tall as the original text.
+
 ### Fixed
+- **The result window remembered a size that nobody had chosen.** It stored its automatic height as if the user had set it, so the first capture decided the size of all later windows. Only a size dragged at the
+  edge or the corner is remembered now. A size stored by an earlier version is forgotten once.
+- A result window with a remembered size could reach below the screen, or cover the captured text near the right edge.
+- **A capture within 30 s after a network failure showed the old error** without asking the service again; only *Retry* did. A rate limit is still remembered, because asking again would make it worse.
+- The Glossary missed a few near matches exactly at the similarity limit (89.5 %, rounded to 90), because the quick check by length did not round. Found by a random test that compares the index with a full scan.
 - **The Lens drew the translation much smaller than the original text** and left specks of the old letters around it. The painted area is now 2 px larger on every side, and a single line is about as tall as the
   text it replaces, if the translation is not too wide. **Not yet tried on a real desktop.**
 - The language box of the result window cut the first letters of a long name such as *Chinese (Simplified)*.

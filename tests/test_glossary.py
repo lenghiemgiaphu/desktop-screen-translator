@@ -52,6 +52,12 @@ class NormalisationTests(unittest.TestCase):
         self.assertIsNone(g.lookup("Downloads", "vi"))
 
 
+    def test_a_ratio_that_is_rounded_up_to_the_threshold_is_a_match(self):
+        """13 and 16 letters: 26 / 29 = 89.7 %, which counts as 90."""
+        g = make({"A": {"en": "merge columns", "vi": "Gộp cột"}})
+        self.assertEqual(g.lookup("aaamerge columns", "vi").score, 90)
+
+
 class ContextWeightingTests(unittest.TestCase):
     DATA = {
         "IDE": {"en": "Branch", "vi": "Nhánh mã nguồn", "context": "ide"},

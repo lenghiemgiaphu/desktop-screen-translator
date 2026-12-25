@@ -413,6 +413,13 @@ class HybridTranslator:
                 return None
             return entry
 
+    def forget_network_failures(self) -> None:
+        """For a capture made by hand: ask again about lines that failed because of the network or a broken answer. A rate
+        limit, a rejected key and a used-up quota stay remembered, because asking again would not help or make it worse."""
+        gone = (ErrorKind.NETWORK.value, ErrorKind.BAD_RESPONSE.value)
+        with self._failures_lock:
+            self._failures = {k: v for k, v in self._failures.items() if v[1] not in gone}
+
     def _remember_failure(self, key: tuple, exc: BaseException) -> Tuple[str, str]:
         kind = classify_exception(exc).value
         message = (public_message(exc)[:120] or type(exc).__name__)

@@ -57,6 +57,7 @@ class PinnableWindow:
     """Mixin. A subclass calls :meth:`init_pinnable` once and gets pin, z-order and geometry."""
 
     pinned = False
+    sized_by_user = False        # a resize zone was dragged; a popup that fitted itself to its rows must not be remembered
     _is_popup = False
     _geometry_key = ""
     _pin_button = None
@@ -193,6 +194,8 @@ class PinnableWindow:
     def save_geometry(self) -> None:
         if self._config is None or not self._geometry_key or not self.isVisible():
             return
+        if self._is_popup and not self.sized_by_user:
+            return
         if self.isMaximized() or self.isFullScreen() or self.isMinimized():
             return                                   # remember the normal geometry, not the maximised one
         rect = self.geometry()
@@ -266,6 +269,7 @@ class _EdgeGrip(QWidget):
     def mousePressEvent(self, event) -> None:
         if event.button() != Qt.LeftButton:
             return
+        self._window.sized_by_user = True
         handle = self._window.windowHandle()
         if handle is not None and hasattr(handle, "startSystemResize") and zorder.IS_WINDOWS:
             if handle.startSystemResize(Qt.Edges(self.edges)):            # native: live, snap-aware

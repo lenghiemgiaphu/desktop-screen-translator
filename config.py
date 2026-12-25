@@ -26,7 +26,7 @@ from core.updates import DEFAULT_REPO, current_repo, valid_repo
 
 log = logging.getLogger(__name__)
 
-APP_VERSION = "4.3.0"
+APP_VERSION = "4.3.1"
 
 APP_NAME = "Contextual UI Screen Translator"
 APP_SERVER_NAME = "ContextualUITranslatorSingleInstance_v3"
@@ -113,7 +113,7 @@ DEFAULTS: Dict[str, object] = {
     "study_geometry": {},
     "settings_geometry": {},
     # Window geometry per screen {"<screen name>": [x, y, width, height]} and table header layouts
-    "overlay_geometry": {},
+    "popup_geometry": {},             # only a size the user dragged; "overlay_geometry" (up to 4.3.0) also held automatic sizes
     "glossary_geometry": {},
     "database_geometry": {},
     "history_geometry": {},
@@ -210,7 +210,7 @@ def normalize_theme(value: object) -> Optional[str]:
 
 
 UNPINNED_CHOICES = ("behind", "ontop")
-GEOMETRY_KEYS = ("overlay_geometry", "glossary_geometry", "database_geometry", "study_geometry", "settings_geometry",
+GEOMETRY_KEYS = ("popup_geometry", "glossary_geometry", "database_geometry", "study_geometry", "settings_geometry",
                  "history_geometry")
 HEADER_STATE_KEYS = ("glossary_header_state", "database_header_state")
 _BASE64_RE = re.compile(r"^[A-Za-z0-9+/=]*$")

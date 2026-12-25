@@ -696,10 +696,10 @@ class Glossary:
         # Candidate terms: same numbers as the query and a length that can still reach the threshold
         # (ratio <= 2*min/(la+lb)), plus the rare template entries. This is exactly the set the checks below
         # would let through, in the original order, so the result is identical to scanning every term.
-        low = int(self.threshold * lq / max(1, 200 - self.threshold))
-        while low > 0 and 200 * min(lq, low - 1) >= self.threshold * (lq + low - 1):
-            low -= 1
-        high = lq * (200 - self.threshold) // max(1, self.threshold) + 1
+        # ``ratio`` is rounded: 89.5 counts as 90, so the bound must be half a point lower than the threshold.
+        least = max(0.5, self.threshold - 0.5)
+        low = int(least * lq / (200 - least))
+        high = int(lq * (200 - least) / least) + 1
         positions: List[int] = list(template_positions)
         by_length = index.get(qnums)
         if by_length:
@@ -716,7 +716,7 @@ class Glossary:
                 continue                       # digit guard: "Step 2" is never answered with the entry of "Step 1"
             lt = len(term.norm)
             # cheap upper bound: ratio <= 2*min/(la+lb)
-            if 200 * min(lq, lt) < self.threshold * (lq + lt):
+            if 200 * min(lq, lt) < least * (lq + lt):
                 continue
             base = ratio(query, term.norm)
             if base < self.threshold:

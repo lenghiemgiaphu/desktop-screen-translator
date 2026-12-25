@@ -139,11 +139,11 @@ class ConfigKeyTests(unittest.TestCase):
     def test_defaults(self):
         d = cfg.sanitize({})
         self.assertEqual((d["unpinned_behavior"], d["keep_rescan_snapshot"]), ("behind", True))
-        self.assertEqual((d["overlay_geometry"], d["glossary_header_state"]), ({}, ""))
+        self.assertEqual((d["popup_geometry"], d["glossary_header_state"]), ({}, ""))
 
     def test_geometry_is_validated(self):
         good = {"DISPLAY1": [10, 20, 445, 300]}
-        self.assertEqual(cfg.sanitize({"overlay_geometry": good})["overlay_geometry"], good)
+        self.assertEqual(cfg.sanitize({"popup_geometry": good})["popup_geometry"], good)
         for bad in ("x", {"d": [1, 2]}, {"d": [1, 2, 3, "x"]}, {"d": [1, 2, 10, 10]}, {5: [1, 2, 300, 300]}, {"d": [True, 2, 300, 300]}):
             self.assertEqual(cfg.sanitize({"glossary_geometry": bad})["glossary_geometry"], {}, bad)
 

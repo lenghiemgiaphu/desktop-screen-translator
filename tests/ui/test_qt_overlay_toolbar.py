@@ -4,7 +4,7 @@ import pytest
 pytest.importorskip("PyQt5.QtWidgets")
 
 from PIL import Image, ImageDraw  # noqa: E402
-from PyQt5.QtCore import QEvent, QPoint, QPointF, Qt  # noqa: E402
+from PyQt5.QtCore import QEvent, QPoint, QPointF, QRect, Qt  # noqa: E402
 from PyQt5.QtGui import QFocusEvent, QGuiApplication, QMouseEvent  # noqa: E402
 from PyQt5.QtTest import QTest  # noqa: E402
 from PyQt5.QtWidgets import QApplication  # noqa: E402
@@ -364,10 +364,38 @@ def test_popup_size_survives_a_restart(qtbot, services, config):
     first.show()
     qtbot.waitExposed(first)
     first.resize(500, 333)
+    first.sized_by_user = True                       # what a press on a resize zone sets, see the next test
     first.save_geometry()
-    assert config.get("overlay_geometry")
+    assert config.get("popup_geometry")
     second = make(qtbot, services, texts=["Settings"])
     assert (second.width(), second.height()) == (500, 333)
+
+
+def test_only_a_size_that_the_user_dragged_is_remembered(qtbot, services, config):
+    """4.3.0 also stored the automatic height: after a capture of one line, every later popup had room for one line only."""
+    first = make(qtbot, services, texts=["Settings"])
+    first.show()
+    qtbot.waitExposed(first)
+    qtbot.waitUntil(lambda: bool(first.results))
+    first.close()
+    assert config.get("popup_geometry") == {}
+    many = make(qtbot, services, texts=[f"Entry {word}" for word in "one two three four five six".split()])
+    many.show()
+    qtbot.waitUntil(lambda: bool(many.results))
+    assert many.height() > first.height()
+    QTest.mousePress(many.grips.grips[0], Qt.LeftButton)
+    QTest.mouseRelease(many.grips.grips[0], Qt.LeftButton)
+    assert many.sized_by_user
+
+
+def test_a_popup_with_a_remembered_size_stays_on_the_screen_and_beside_the_capture(qtbot, services, config):
+    screen = QApplication.primaryScreen()
+    avail = screen.availableGeometry()
+    config.update(popup_geometry={screen.name() or "primary": [0, 0, 380, avail.height() - 60]})
+    rect = QRect(avail.right() - 200, avail.bottom() - 40, 190, 30)
+    popup = make(qtbot, services, texts=["Settings"], rect=rect)
+    assert popup.height() == avail.height() - 60
+    assert avail.contains(popup.geometry()) and not popup.geometry().intersects(rect)
 
 
 # ------------------------------------------------------------------------------ WP5: re-scan

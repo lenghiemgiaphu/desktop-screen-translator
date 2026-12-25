@@ -13,7 +13,7 @@ Python · PyQt5 · Tesseract OCR · Win32 API (ctypes)
 [![Target](https://img.shields.io/badge/Target-Windows%2010%2F11-0078D6?style=flat-square&logo=windows&logoColor=white)](#8-installation)
 [![License](https://img.shields.io/badge/License-MIT-16A34A?style=flat-square)](./LICENSE)
 
-[Overview](#1-overview) · [Architecture](#3-architecture) · [Technical highlights](#4-technical-highlights) · [Evaluation](#6-experimental-evaluation) · [Install](#8-installation) · [Limitations](#11-limitations) · [v3.0](#14-whats-new-in-v30) · [v4.0.2](#15-whats-new-in-v402) · [v4.1.0](#16-whats-new-in-v410) · [v4.2.0](#17-whats-new-in-v420) · [v4.3.0](#18-whats-new-in-v430)
+[Overview](#1-overview) · [Architecture](#3-architecture) · [Technical highlights](#4-technical-highlights) · [Evaluation](#6-experimental-evaluation) · [Install](#8-installation) · [Limitations](#11-limitations) · [v3.0](#14-whats-new-in-v30) · [v4.0.2](#15-whats-new-in-v402) · [v4.1.0](#16-whats-new-in-v410) · [v4.2.0](#17-whats-new-in-v420) · [v4.3.0 and v4.3.1](#18-whats-new-in-v430)
 
 </div>
 
@@ -735,7 +735,8 @@ Full list: [`CHANGELOG.md`](CHANGELOG.md).
 - **Review of the whole application:** hotkeys while a dialog is open, the life of the Lens, and labels that begin with a verb in the guide are fixed.
 - **Research.** X8 (supported for finding; the bounds for marking fail in ko and de) and X9 (more right answers, but not good enough for use in any language); see `docs/research/QUESTIONS.md`.
 
-This version closes the feature work (decision 85). Full list: [`CHANGELOG.md`](CHANGELOG.md).
+This version closes the feature work (decision 85). **v4.3.1** only fixes: the result window fits its rows again, a new capture after a network failure asks again,
+the Lens keeps the size of the text, and the Glossary index no longer misses matches exactly at the limit. It is the version for the user study (RQ5). Full list: [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
