@@ -87,6 +87,8 @@ class CaptureProfileTests(unittest.TestCase):
         started = []
         self.profile["target_lang"], self.overlay.target_lang = "English", "Korean"
         self.ctl.extras.detect_context = lambda: "app-b"
+        prepared = []
+        self.ctl.extras.prepare_capture = prepared.append
         self.ctl.extras.profile_for = lambda _context: self.profile
         self.ctl.snipper = SimpleNamespace(start=lambda _context, **options: started.append(options["target_lang"]), isVisible=lambda: False)
         request_snip = controller_method("request_snip", capture_bar=SimpleNamespace(AREA="area"), MultiLineOverlay=FakeOverlay)
@@ -97,6 +99,7 @@ class CaptureProfileTests(unittest.TestCase):
         self.profile.pop("target_lang")
         request_snip(self.ctl)
         self.assertEqual(started, ["Korean", "English", None])            # None = the language used last
+        self.assertEqual(prepared, ["app-b"] * 3)                         # the OCR of that application loads during the selection
         self.assertIsNone(self.ctl._picked_lang)
         self.ctl._picked_lang, self.ctl.snipper.isVisible = "Japanese", lambda: True
         request_snip(self.ctl)                                            # the hotkey again while the bar shows the choice

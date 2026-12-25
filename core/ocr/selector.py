@@ -94,6 +94,15 @@ class AutoOcr:
     def available_ids(self) -> List[str]:
         return [i for i, b in self.backends.items() if b.is_available()]
 
+    def warm_up(self) -> None:
+        """A capture is about to be made: prepare the engine that will be asked first."""
+        for backend in plan_backends(self.mode, self.backends, self.languages)[:1]:
+            backend.warm_up()
+
+    def cool_down(self) -> None:
+        for backend in self.backends.values():
+            backend.cool_down()
+
     def recognize(self, image: Image.Image) -> OcrResult:
         plan = plan_backends(self.mode, self.backends, self.languages)
         started = time.perf_counter()

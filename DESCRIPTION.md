@@ -165,6 +165,7 @@ desktop-screen-translator/
 │   ├── hover.py                # v4.0.1 hover translate: block under the cursor, cheap-engine policy, per-minute LLM cap
 │   ├── jsonsafe.py             # v4.0.1 json.load(s) that turns RecursionError (deeply nested JSON) into a plain ValueError
 │   ├── ocr_engine.py           # preprocessing, multi-pass OCR, bounding-box layout (the Tesseract backend core)
+│   ├── ocr_warm.py             # starts Tesseract at the hotkey, so its language models are loaded when the image arrives
 │   ├── glossary.py             # context-weighted fuzzy matching, term hints, thread-safe persistence (incl. note/tags updates)
 │   ├── glossary_tools.py       # duplicates / conflicts, bulk edit, find & replace, import preview + commit
 │   ├── glossary_view.py        # rows of the manager table: language pair per row, search, filters (Qt-free)
@@ -261,6 +262,7 @@ desktop-screen-translator/
 │   ├── benchmark.py            # CER / WER / latency benchmark of the Tesseract pipeline
 │   ├── benchmark_backends.py   # the same cases for every available OCR backend
 │   ├── measure_core.py         # micro-measurements of the Qt-free v3 code paths
+│   ├── measure_latency.py      # capture -> translation on screen, stage by stage, and before / after comparison (synthetic screens)
 │   ├── build_uict_draft.py     # v4.0 regenerates the AI-drafted UICT items (status draft_ai)
 │   ├── uict_tools.py           # v4.0 UICT validate / stats / overlap / Cohen kappa / promote / export (reviewed-only guard); kb_overlap is computed
 │   ├── uict_natural_pilot.py   # counts UI terms that open-source translators render differently (feasibility pilot, PO files stay outside the repo)

@@ -378,6 +378,11 @@ class HybridTranslator:
 
         return [r for r in results if r is not None]  # all slots are filled by now
 
+    def warm_up(self) -> None:
+        """A capture is about to be made (called off the GUI thread). Loads modules only, never touches the network."""
+        for engine in self.active_chain.engines:
+            engine.warm_up()
+
     def translate_one(self, text: str, target_lang_name: str,
                       context: Optional[AppContext] = None) -> TranslationResult:
         return self.translate_texts([text], target_lang_name, context)[0]

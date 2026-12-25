@@ -447,6 +447,7 @@ def build_app():
             if not self.snipper.isVisible():         # the hotkey again: the bar still shows the chosen language
                 self._picked_lang = None
             context, pinned = self.extras.detect_context(), self._pinned_overlay()
+            self.extras.prepare_capture(context)
             # The bar names the language that the next capture will really get (see on_captured).
             language = pinned.target_lang if pinned is not None else self.extras.profile_for(context).get("target_lang")
             self.snipper.start(context, mode=mode, with_bar=with_bar and self._in_place_target is None, target_lang=language)

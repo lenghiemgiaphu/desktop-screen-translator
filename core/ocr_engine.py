@@ -21,6 +21,7 @@ All geometry functions are pure and are unit-tested with bounding-box fixtures.
 from __future__ import annotations
 
 import logging
+import os
 import re
 import statistics
 import time
@@ -31,6 +32,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import numpy as np
 from PIL import Image, ImageOps
 
+from .ocr_warm import WarmStart
 from .text_utils import (STEM_GLUE_GAP_RATIO, canonicalize_shortcuts, clean_cjk_spaces, has_math_symbols,
                          has_trailing_shortcut, is_cjk_char, is_shortcut, join_text)
 
@@ -53,6 +55,7 @@ DEFAULT_PSMS = (6, 7, 11)          # superset; the engine picks two of them per 
 MIN_WEAK_LINE_ALNUM = 4            # a low-confidence line must spell at least this many characters
 SPACE_GAP_RATIO = 0.3              # gap < 0.3 x average glyph width => no space between tokens
 OCR_TIMEOUT_S = 30                 # a hung tesseract.exe must not block a worker thread forever
+WARM_PSMS = (6,)                   # mode(s) started early: 6 is the first pass of every capture with several lines
 FAST_PATH_CONF = 88.0              # first pass at least this confident => skip the other passes
 
 # layout-grouping tunables (all relative to the median line height)
@@ -697,6 +700,13 @@ def available_languages(preferred: Sequence[str], installed: Optional[Sequence[s
     return "+".join(matched) if matched else "eng"
 
 
+def limit_threads() -> None:
+    """One thread for each Tesseract process. More do not make it faster, but two processes at once (watch mode during a
+    capture) then wait for each other until the time-out: docs/PERFORMANCE.md. Only the environment that ``pytesseract``
+    hands to its processes is changed, because other libraries in this process may need their threads."""
+    pytesseract.pytesseract.environ = {"OMP_THREAD_LIMIT": "1", **os.environ}
+
+
 class OcrEngine:
     def __init__(self, lang: str = "eng", tesseract_cmd: Optional[str] = None,
                  psms: Optional[Sequence[int]] = None, min_conf: float = MIN_WORD_CONF,
@@ -711,6 +721,7 @@ class OcrEngine:
         self.dark_mode_auto_invert = dark_mode_auto_invert
         self.auto_group_paragraphs = auto_group_paragraphs
         self.parallel = parallel
+        self._warm = WarmStart()
         if tesseract_cmd:
             self.set_tesseract(tesseract_cmd)
 
@@ -730,10 +741,23 @@ class OcrEngine:
         except Exception:  # noqa: BLE001
             return False
 
+    def warm_up(self) -> None:
+        """An image will come soon: load the language models now. What is not used is stopped after the next image."""
+        if pytesseract is not None:
+            limit_threads()
+            self._warm.start(pytesseract.pytesseract.tesseract_cmd, self.lang, self.psms or WARM_PSMS)
+
+    def cool_down(self) -> None:
+        """Stop the processes that still wait for an image (the application closes)."""
+        self._warm.clear()
+
     # one OCR pass -----------------------------------------------------------
     def _run_pass(self, image: Image.Image, psm: int) -> Tuple[int, List[OcrWord]]:
-        data = pytesseract.image_to_data(image, lang=self.lang, config=f"--psm {psm}",
-                                         output_type=Output.DICT, timeout=OCR_TIMEOUT_S)
+        limit_threads()
+        data = self._warm.read(pytesseract.pytesseract.tesseract_cmd, self.lang, psm, image, OCR_TIMEOUT_S)
+        if data is None:
+            data = pytesseract.image_to_data(image, lang=self.lang, config=f"--psm {psm}",
+                                             output_type=Output.DICT, timeout=OCR_TIMEOUT_S)
         return psm, words_from_tesseract_data(data, self.keep_conf)
 
     def _run_passes(self, image: Image.Image, psms: Sequence[int]) -> List[Tuple[int, List[OcrWord]]]:
@@ -766,6 +790,12 @@ class OcrEngine:
     def recognize(self, image: Image.Image) -> OcrResult:
         if pytesseract is None:
             raise RuntimeError("pytesseract is not installed")
+        try:
+            return self._recognize(image)
+        finally:
+            self._warm.clear()
+
+    def _recognize(self, image: Image.Image) -> OcrResult:
         t0 = time.perf_counter()
         pre = preprocess(image, invert_dark=self.dark_mode_auto_invert)
         passes = self._run_passes(pre.image, self.psms or choose_psms(pre.n_lines))

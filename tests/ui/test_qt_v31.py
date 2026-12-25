@@ -410,3 +410,22 @@ def test_a_replaced_popup_is_freed_once_its_job_is_done(qtbot, qapp, services, m
         popup.loading = False
         qtbot.waitUntil(lambda p=popup: sip.isdeleted(p), timeout=2000)
     assert len(QApplication.allWidgets()) <= before + 5
+
+
+def test_the_hotkey_prepares_ocr_and_engine_off_the_gui_thread_and_sends_nothing(services, backend):
+    from types import SimpleNamespace
+    from unittest import mock
+
+    from core.ocr.selector import AutoOcr
+    from ui.app_extras import AppExtras
+    tesseract = mock.Mock()
+    ocr = AutoOcr({"tesseract": tesseract})
+    started = []
+    stub = SimpleNamespace(ocr_for=lambda _context: ocr, ctl=SimpleNamespace(services=services),
+                           pool=SimpleNamespace(start=started.append), signals=mock.Mock())
+    AppExtras.prepare_capture(stub, None)
+    tesseract.warm_up.assert_not_called()                    # only queued: the region selector must open at once
+    started[0].run()
+    tesseract.warm_up.assert_called_once_with()
+    assert backend.calls == []
+    assert not isinstance(stub.signals.done.emit.call_args.args[1], Exception)

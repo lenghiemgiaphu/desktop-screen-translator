@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import importlib
+import threading
+import time
+from http.cookiejar import DefaultCookiePolicy
 from types import ModuleType
 from typing import Any, Callable, List, Optional, Sequence, Union
 
@@ -11,18 +14,55 @@ from .base import Capabilities, EngineContext, EngineError, ErrorKind, EngineRes
 REQUEST_TIMEOUT_S = 10.0         # slightly longer than the engine's own time budget, so the caller gives up first
 
 
-class _TimedRequests:
-    """The ``requests`` module with a default timeout for ``get``."""
+KEEP_ALIVE_S = 60.0              # an older connection may have died without a sign (sleep, change of network): open a new one
 
-    def __init__(self, module: ModuleType):
+
+class _TimedRequests:
+    """The ``requests`` module for ``deep-translator``, whose every ``get`` has a timeout and may reuse the last connection.
+
+    ``requests.get`` opens a new connection each time, which costs at least two extra round trips to the service. Cookies
+    are refused, as ``requests.get`` forgets them too: requests must not become linkable through them."""
+
+    def __init__(self, module: ModuleType, clock: Callable[[], float] = time.monotonic):
         self._module = module
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._idle: Any = None                  # the session of the last request; a running request owns its session alone
+        self._idle_since = 0.0
 
     def __getattr__(self, name: str) -> Any:
         return getattr(self._module, name)
 
     def get(self, *args: Any, **kwargs: Any) -> Any:
         kwargs.setdefault("timeout", REQUEST_TIMEOUT_S)
-        return self._module.get(*args, **kwargs)
+        with self._lock:
+            session, self._idle = self._idle, None
+            fresh = self._clock() - self._idle_since < KEEP_ALIVE_S
+        if session is not None:
+            if fresh:
+                try:
+                    return self._send(session, *args, **kwargs)
+                except self._module.exceptions.Timeout:
+                    raise
+                except self._module.exceptions.ConnectionError:
+                    pass                        # the service closed the idle connection: ask again on a new one
+            else:
+                session.close()
+        session = self._module.Session()
+        session.cookies.set_policy(DefaultCookiePolicy(allowed_domains=[]))
+        return self._send(session, *args, **kwargs)
+
+    def _send(self, session: Any, *args: Any, **kwargs: Any) -> Any:
+        try:
+            response = session.get(*args, **kwargs)
+        except BaseException:
+            session.close()
+            raise
+        with self._lock:
+            replaced, self._idle, self._idle_since = self._idle, session, self._clock()
+        if replaced is not None:
+            replaced.close()
+        return response
 
 
 def _limit_request_time() -> None:
@@ -50,6 +90,9 @@ class GoogleEngine(TranslationEngine):
 
     def __init__(self, backend: Optional[Callable[[str, str, str], str]] = None):
         self._backend = backend or default_backend
+
+    def warm_up(self) -> None:
+        importlib.import_module("deep_translator")
 
     def _one(self, text: str, source: str, target: str) -> str:
         try:

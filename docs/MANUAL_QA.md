@@ -307,3 +307,10 @@ v3.0 was written in a sandbox without a Windows desktop and without PyQt5. Run `
 - [ ] Glossary: right-click the header and show the ID column; restart the application: the column is still there.
 - [ ] Settings > Advanced > run the guide again, on a computer without Tesseract: open the page, install, *Look again*: it is found, and a capture works without a restart.
 - [ ] Packaged `.exe`: the ticks of the check boxes are visible (`ui/pictures` is included).
+
+## Faster captures (written without a Windows desktop - every box is unverified)
+- [ ] Measure with the three commands at the end of `docs/PERFORMANCE.md`; every row says "Same output: yes".
+- [ ] `F8`, wait a second, select a menu: the translation is right, no console window flashes, and `app.log` has no line "started early did not work".
+- [ ] `F8`, then `Esc`: `tesseract.exe` is gone from the Task Manager after a minute at most. `F8`, then Exit in the tray: it is gone at once.
+- [ ] Watch mode on a video while you make several captures: both keep working.
+- [ ] Translate two captures with Google within a minute; then put the computer to sleep, wake it and translate again.

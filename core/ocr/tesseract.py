@@ -26,6 +26,12 @@ class TesseractBackend(OcrBackend):
     def is_available(self) -> bool:
         return OcrEngine.is_available()
 
+    def warm_up(self) -> None:
+        self.engine.warm_up()
+
+    def cool_down(self) -> None:
+        self.engine.cool_down()
+
     def recognize(self, image: Image.Image) -> OcrResult:
         result = self.engine.recognize(image)
         result.backend = self.id

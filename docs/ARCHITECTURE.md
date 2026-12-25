@@ -5,6 +5,7 @@ Layers: `core/` (Qt-free logic, unit-tested), `ui/` (PyQt5, thin), `main.py` (tr
 
 ## How a capture becomes a translation
 1. Hotkey (`core/winhotkey.py`, `ui/hotkeys_native.py`) -> `main.py` asks `core/context_detector.py` (+ `core/web_context.py`) for the **foreground context** *before* the snipper opens.
+   Meanwhile `AppExtras.prepare_capture` starts Tesseract on the thread pool (`core/ocr_warm.py`): it loads its models while the user selects.
 2. `ui/snipper.py` crops the selected region (multi-monitor, High-DPI) into memory. Its bar (`ui/capture_bar.py`) only emits which mode was chosen; `main.py` decides who gets the next area.
 3. A `QRunnable` (`ui/workers.py`) runs OCR: `core/ocr/selector.py` (`AutoOcr`) -> Tesseract / Windows OCR / RapidOCR; `core/ocr_engine.py` preprocesses and rebuilds lines / paragraphs.
 4. `core/translator.py` (`HybridTranslator`): glossary stores (user Glossary -> packs -> Database; `Glossary.lookup`) -> translation memory (`core/tm.py`) -> LRU cache -> engine chain (`core/engines/chain.py`).

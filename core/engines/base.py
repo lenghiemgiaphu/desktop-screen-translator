@@ -136,6 +136,9 @@ class TranslationEngine(ABC):
         """False when a required key / endpoint is missing (the chain skips the engine)."""
         return True
 
+    def warm_up(self) -> None:  # noqa: B027 - optional
+        """Lines may come soon: load slow modules now. Must not open a connection, nothing may be sent before there is a line."""
+
     @abstractmethod
     def translate_batch(self, texts: Sequence[str], source: str, target: str,
                         context: Optional[EngineContext] = None) -> List[Union[str, EngineResult]]:

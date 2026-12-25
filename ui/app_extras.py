@@ -237,6 +237,16 @@ class AppExtras(QObject):
         return AutoOcr(ocr.backends, self.profile_for(context).get("ocr_engine") or self.config.get("ocr_engine"),
                        self.config.get("ocr_languages") or [])
 
+    def prepare_capture(self, context) -> None:
+        """The user is about to select an area: load the OCR models meanwhile. The result does not depend on it."""
+        ocr, translator = self.ocr_for(context), self.ctl.services.translator
+
+        def work() -> None:
+            if isinstance(ocr, AutoOcr):
+                ocr.warm_up()
+            translator.warm_up()
+        self.pool.start(_FuncJob("prepare", work, self.signals))
+
     def _valid_domains(self):
         return set(context_detector.BUILTIN_DOMAIN_NAMES) | set(context_detector.CUSTOM_DOMAINS)
 
@@ -578,6 +588,8 @@ class AppExtras(QObject):
         self._hover_timer.stop()
         self.watch.stop()
         self.guide.stop()
+        if isinstance(self.ctl.ocr, AutoOcr):
+            self.ctl.ocr.cool_down()
         if self.tm is not None:
             self.tm.close()
         try:

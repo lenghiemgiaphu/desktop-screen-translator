@@ -23,6 +23,12 @@ class OcrBackend(ABC):
     def is_available(self) -> bool:
         """Cheap, side-effect free check (is the package / binary / OS feature present?)."""
 
+    def warm_up(self) -> None:  # noqa: B027 - optional
+        """An image will come soon: do the slow preparations now. Called off the GUI thread; optional."""
+
+    def cool_down(self) -> None:  # noqa: B027 - optional
+        """Undo :meth:`warm_up` when no image came."""
+
     @abstractmethod
     def recognize(self, image: Image.Image) -> OcrResult:
         """Blocks with bounding boxes in ``image`` pixel space. May raise; the selector falls back."""

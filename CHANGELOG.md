@@ -3,6 +3,9 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 ### Changed
+- **Translations appear sooner after a capture.** Tesseract loads its language models while the area is still being selected. On a Linux test machine with synthetic screens the median time from the release of the
+  mouse to the cards fell from 348 to 111 ms without the network, with the same text. No gain for one-line areas, re-scan, watch mode and hover. **Not measured on Windows** (`docs/PERFORMANCE.md`).
+- The connection to Google is reused for up to 60 s, without cookies. Nothing is contacted before there is a line to translate.
 - **Settings, history, Glossary and the first-run guide redrawn** in the style of the capture bar (`ui/form_kit.py`), in all four themes and completely in Vietnamese. **Not yet tried on a real desktop.**
   - *Settings:* a search box (`Ctrl+F`), pictures to choose the theme, one line of explanation where it is needed. Options that have no effect at the moment are disabled.
   - *History:* a window of its own, by day, with search, language filter, copy, save to the Glossary, and deleting one capture with Undo. It no longer replaces the result on the screen.
@@ -10,6 +13,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
   - *First run:* four new steps. It can look for Tesseract again after the installation, and it refuses a capture key that another function uses.
 - **Search ignores accents** in these windows: `cai dat` finds `Cài đặt`. In the Glossary the words may stand in any order.
 ### Fixed
+- Two OCR scans at the same time (a capture while watch mode or hover reads) could block each other until the 30 s time-out. Each Tesseract process now uses one thread.
 - *Cancel* in Settings now also takes back an API key that *Test connection* had stored.
 - The entry editor of the Glossary ignored the chosen theme; the context filter showed English names in the Vietnamese interface.
 - The study window had a light background and unreadable labels in the dark themes. Several buttons and headers of the study window and of the Glossary tools (duplicates, bulk edit, replace, import) were still in English.
@@ -18,6 +22,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - **X8** (`experiments/x8_shortlist.py`, `results/x8_shortlist*`; RQ7 in `docs/research/QUESTIONS.md`) was run once on six languages. Finding the named label among the first three: supported in all six. Marking up to
   three places within the bounds fixed before: supported in ja, fr, es and ru, **refuted in ko and de**. The model is still not part of the application.
 ### Tests and tooling
+- `scripts/measure_latency.py` measures a capture stage by stage and compares two versions; the rules for accepting a change were written first.
 - **Report** (`docs/research/REPORT.template.md`, `scripts/build_report.py`): a second study with RQ6 and RQ7, filled from the result files. The passages marked *author* are still for the author to write.
 
 ## [4.2.0] - "Capture bar, watch mode and a safer glossary sync" (2026-12-25)
