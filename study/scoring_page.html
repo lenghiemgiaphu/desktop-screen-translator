@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chấm điểm câu trả lời</title>
+<style>
+  body { font: 17px/1.5 "Segoe UI", system-ui, sans-serif; max-width: 680px; margin: 0 auto; padding: 20px; color: #1d232b; background: #f7f7f5; }
+  #banner { background: #b3261e; color: #fff; padding: 8px 12px; border-radius: 6px; font-weight: 600; }
+  h1 { font-size: 20px; margin: 16px 0 4px; }
+  .meta { color: #59626e; margin: 0; }
+  blockquote { font-size: 21px; margin: 12px 0; padding: 14px 16px; background: #fff; border: 1px solid #d5d8dc; border-radius: 8px; overflow-wrap: anywhere; }
+  button { font: inherit; padding: 12px; border: 1px solid #8a939e; border-radius: 8px; background: #fff; cursor: pointer; }
+  button[aria-pressed="true"] { background: #1f5fa8; border-color: #1f5fa8; color: #fff; }
+  button:disabled { opacity: .45; cursor: default; }
+  #choices button { display: block; width: 100%; text-align: left; margin: 8px 0; }
+  nav { display: flex; gap: 8px; margin-top: 20px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<p id="banner" hidden>SYNTHETIC - NEVER CITE (dữ liệu giả để chạy thử)</p>
+<p class="meta" id="progress"></p>
+<h1 id="label"></h1>
+<p class="meta" id="program"></p>
+<p><strong>Nghĩa đúng:</strong> <span id="meaning"></span></p>
+<p style="margin-bottom:0"><strong>Câu trả lời cần chấm:</strong></p>
+<blockquote id="answer"></blockquote>
+<p id="scores"></p>
+<div id="choices">
+  <button data-score="2"><strong>2</strong> - Đúng nghĩa trong phần mềm này và hiểu được</button>
+  <button data-score="1"><strong>1</strong> - Đúng một phần, hoặc thiếu ý chính</button>
+  <button data-score="0"><strong>0</strong> - Sai, nghĩa khác, hoặc dịch từng chữ không ra nghĩa</button>
+</div>
+<p class="meta">Lỗi chính tả và thiếu dấu không bị trừ điểm nếu vẫn hiểu đúng. Có thể bấm phím 2, 1, 0.</p>
+<nav>
+  <button id="back">Câu trước</button>
+  <button id="next">Câu sau</button>
+  <button id="save">Tải file điểm</button>
+</nav>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+"use strict";
+const data = JSON.parse(document.getElementById("data").textContent);
+const items = data.items, $ = id => document.getElementById(id);
+// The codes are random for every study, so they tell two studies apart in the browser's storage.
+const storeKey = "scoring-" + data.sheet + "-" + items.map(i => i.code).join("").slice(0, 60);
+let scores = {}, at = 0;
+try { scores = JSON.parse(localStorage.getItem(storeKey)) || {}; } catch (e) { /* storage is off: keep the page open */ }
+at = Math.max(0, items.findIndex(i => !(i.code in scores)));
+
+function show() {
+  const item = items[at], done = items.filter(i => i.code in scores).length;
+  $("banner").hidden = !data.synthetic;
+  $("progress").textContent = `Câu ${at + 1} / ${items.length} - đã chấm ${done}`;
+  $("label").textContent = item.label;
+  $("program").textContent = item.program;
+  $("meaning").textContent = item.meaning;
+  $("answer").textContent = item.answer;
+  $("scores").textContent = item.scores ? `Hai người đã chấm: ${item.scores.join(" và ")}. Hãy bàn rồi chọn một điểm.` : "";
+  for (const b of document.querySelectorAll("[data-score]")) b.setAttribute("aria-pressed", scores[item.code] === b.dataset.score);
+  $("back").disabled = at === 0;
+  $("next").disabled = at === items.length - 1;
+  $("save").disabled = done < items.length;
+}
+function give(score) {
+  scores[items[at].code] = score;
+  try { localStorage.setItem(storeKey, JSON.stringify(scores)); } catch (e) { /* see above */ }
+  if (at < items.length - 1) at++;
+  show();
+}
+for (const b of document.querySelectorAll("[data-score]")) b.addEventListener("click", () => give(b.dataset.score));
+$("back").addEventListener("click", () => { at--; show(); });
+$("next").addEventListener("click", () => { at++; show(); });
+$("save").addEventListener("click", () => {
+  const text = "code,score\n" + items.map(i => `${i.code},${scores[i.code]}\n`).join("");
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
+  link.download = `scores-${data.sheet}.csv`;
+  link.click();
+});
+document.addEventListener("keydown", e => { if ("012".includes(e.key) && !e.ctrlKey && !e.metaKey) give(e.key); });
+show();
+</script>
+</body>
+</html>

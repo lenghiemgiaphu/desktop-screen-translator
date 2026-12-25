@@ -314,6 +314,13 @@ def read_csv(path: Path) -> List[dict]:
     return list(csv.DictReader(lines))
 
 
+def is_synthetic(folder: Path) -> bool:
+    """The fixture folder, or any file that starts with the banner written by study/collect.py for invented people."""
+    if "example_data" in str(folder.resolve()) or folder.name.startswith("example_"):
+        return True
+    return any(BANNER_SYNTH in path.read_text(encoding="utf-8").split("\n", 1)[0] for path in folder.glob("*.csv"))
+
+
 def sha256_dir(files: Sequence[Path]) -> str:
     h = hashlib.sha256()
     for f in sorted(files):
@@ -403,9 +410,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--allow-synthetic", action="store_true")
     ap.add_argument("--seed", type=int, default=1234)
     args = ap.parse_args(argv)
-    synthetic = "example_data" in str(args.data.resolve()) or args.data.name.startswith("example_")
+    synthetic = is_synthetic(args.data)
     if synthetic and not args.allow_synthetic:
-        print("refusing: this is the SYNTHETIC fixture; pass --allow-synthetic to test the script", file=sys.stderr)
+        print("refusing: these data are SYNTHETIC; pass --allow-synthetic to test the script", file=sys.stderr)
         return 1
     tasks_f, sus_f = args.data / "tasks.csv", args.data / "sus.csv"
     if not tasks_f.exists() or not sus_f.exists():

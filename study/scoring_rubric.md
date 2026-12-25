@@ -7,4 +7,4 @@ For each answer, compare with `answer_key_DRAFT.md` (confirmed by a native speak
 
 Rules: spelling / diacritic mistakes do not reduce the score unless the meaning changes; the scorer never sees the
 participant id or the condition; ties between two scorers are resolved by discussion and the disagreement is recorded
-(compute Cohen's kappa with `scripts/uict_tools.py`'s `cohen_kappa` if two scorers score all answers).
+(`study/collect.py compare` computes Cohen's kappa). An empty answer is 0 and is not shown to the scorers; kappa covers the written answers only.

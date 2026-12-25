@@ -3,6 +3,8 @@
 For each card the facilitator opens the program so that the label is visible. The participant writes in Vietnamese what the label
 means or does *in that program* (one line).
 Labels and paths were drafted from general knowledge: **[verify each one in your installed version before the pilot]**.
+Looked up on 2026-12-25, which does not replace the check on your computer: LibreOffice 24.2 for Linux has T5 (Tools), T7 (View) and T8 (Data) under these
+names; the VS Code documentation names T1 in the context menu of a changed file; the Krita manual lists T10 in the Layer menu.
 If a label is missing or named differently, replace it before the pilot and change the answer key too.
 
 | Card | Set | Program | Label | Where it is |

@@ -1,0 +1,10 @@
+{
+  "participants": 24,
+  "schedule_seed": 1234,
+  "closing_date": "2027-02-14",
+  "app_version": null,
+  "program_versions": {"VS Code": null, "LibreOffice": null, "Krita": null},
+  "answer_key_checked": false,
+  "ethics": null,
+  "deviations": []
+}
