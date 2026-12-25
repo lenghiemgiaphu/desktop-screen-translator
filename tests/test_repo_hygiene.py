@@ -102,7 +102,7 @@ class SecretsAndStrayFilesTests(unittest.TestCase):
 
     def test_assets_are_real_images(self):
         """A 1x4 px 'screenshot' once shipped in assets/; every PNG must be a plausible image."""
-        for path in (ROOT / "assets").glob("*.png"):
+        for path in (ROOT / "assets").rglob("*.png"):
             size = png_size(path)
             self.assertIsNotNone(size, f"{path.name} is not a PNG")
             self.assertGreaterEqual(min(size), 16, f"{path.name} is {size[0]}x{size[1]} px")

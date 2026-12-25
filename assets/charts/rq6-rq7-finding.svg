@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 484" width="860" height="484" role="img" font-family="Segoe UI, Inter, Helvetica, Arial, sans-serif">
+<title>Finding a named button in another language: a small trained model helps</title>
+<desc>In all eight languages the trained encoder finds the label more often than the best baseline.</desc>
+<rect x="0.5" y="0.5" width="859" height="483" rx="10" fill="#ffffff" stroke="#d5d9e0"/>
+<line x1="268.0" y1="80" x2="268.0" y2="424" stroke="#e4e6ea" stroke-width="1" stroke-linecap="round"/>
+<text x="268.0" y="442" font-size="11" fill="#5f6368" text-anchor="middle">60 %</text>
+<line x1="366.0" y1="80" x2="366.0" y2="424" stroke="#e4e6ea" stroke-width="1" stroke-linecap="round"/>
+<text x="366.0" y="442" font-size="11" fill="#5f6368" text-anchor="middle">70 %</text>
+<line x1="464.0" y1="80" x2="464.0" y2="424" stroke="#e4e6ea" stroke-width="1" stroke-linecap="round"/>
+<text x="464.0" y="442" font-size="11" fill="#5f6368" text-anchor="middle">80 %</text>
+<line x1="562.0" y1="80" x2="562.0" y2="424" stroke="#e4e6ea" stroke-width="1" stroke-linecap="round"/>
+<text x="562.0" y="442" font-size="11" fill="#5f6368" text-anchor="middle">90 %</text>
+<line x1="660.0" y1="80" x2="660.0" y2="424" stroke="#e4e6ea" stroke-width="1" stroke-linecap="round"/>
+<text x="660.0" y="442" font-size="11" fill="#5f6368" text-anchor="middle">100 %</text>
+<text x="24" y="32" font-size="17" fill="#191919" text-anchor="start" font-weight="600">Finding a named button in another language: a small trained model helps</text>
+<text x="24" y="52" font-size="12" fill="#5f6368" text-anchor="start">Share of screens (lists of 30 labels, not real desktops) where the right label is found</text>
+<text x="682" y="72" font-size="11" fill="#5f6368" text-anchor="start">baseline → trained (points)</text>
+<circle cx="29" cy="464" r="5" fill="#8a919c"/>
+<text x="40" y="468" font-size="12" fill="#5f6368" text-anchor="start">best baseline of that language</text>
+<circle cx="279" cy="464" r="5" fill="#257de0"/>
+<text x="290" y="468" font-size="12" fill="#5f6368" text-anchor="start">trained encoder, mean of three seeds</text>
+<text x="24" y="104" font-size="12" fill="#5f6368" text-anchor="start" font-weight="600">Right label is the first choice (RQ6)</text>
+<line x1="372.8" y1="128" x2="457.7" y2="128" stroke="#e4e6ea" stroke-width="4" stroke-linecap="round"/>
+<circle cx="372.8" cy="128" r="6" fill="#8a919c" stroke="#ffffff" stroke-width="2"><title>Vietnamese: best baseline (translate_embed_nllb) 70.7 %</title></circle>
+<circle cx="457.7" cy="128" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Vietnamese: trained encoder 79.4 %</title></circle>
+<text x="24" y="132" font-size="13" fill="#191919" text-anchor="start">Vietnamese</text>
+<text x="682" y="132" font-size="13" fill="#191919" text-anchor="start">70.7 → 79.4 %  (+8.7)</text>
+<line x1="465.3" y1="162" x2="543.5" y2="162" stroke="#e4e6ea" stroke-width="4" stroke-linecap="round"/>
+<circle cx="465.3" cy="162" r="6" fill="#8a919c" stroke="#ffffff" stroke-width="2"><title>Chinese (simplified): best baseline (translate_embed_opus) 80.1 %</title></circle>
+<circle cx="543.5" cy="162" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Chinese (simplified): trained encoder 88.1 %</title></circle>
+<text x="24" y="166" font-size="13" fill="#191919" text-anchor="start">Chinese (simplified)</text>
+<text x="682" y="166" font-size="13" fill="#191919" text-anchor="start">80.1 → 88.1 %  (+8.0)</text>
+<text x="24" y="208" font-size="12" fill="#5f6368" text-anchor="start" font-weight="600">Right label is among the first three (RQ7)</text>
+<line x1="570.9" y1="232" x2="632.6" y2="232" stroke="#e4e6ea" stroke-width="4" stroke-linecap="round"/>
+<circle cx="570.9" cy="232" r="6" fill="#8a919c" stroke="#ffffff" stroke-width="2"><title>Japanese: best baseline (embed) 90.9 %</title></circle>
+<circle cx="632.6" cy="232" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Japanese: trained encoder 97.2 %</title></circle>
+<text x="24" y="236" font-size="13" fill="#191919" text-anchor="start">Japanese</text>
+<text x="682" y="236" font-size="13" fill="#191919" text-anchor="start">90.9 → 97.2 %  (+6.3)</text>
+<line x1="521.4" y1="266" x2="614.9" y2="266" stroke="#e4e6ea" stroke-width="4" stroke-linecap="round"/>
+<circle cx="521.4" cy="266" r="6" fill="#8a919c" stroke="#ffffff" stroke-width="2"><title>Korean: best baseline (translate_embed_nllb) 85.9 %</title></circle>
+<circle cx="614.9" cy="266" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Korean: trained encoder 95.4 %</title></circle>
+<text x="24" y="270" font-size="13" fill="#191919" text-anchor="start">Korean</text>
+<text x="682" y="270" font-size="13" fill="#191919" text-anchor="start">85.9 → 95.4 %  (+9.5)</text>
+<line x1="587.9" y1="300" x2="627.6" y2="300" stroke="#e4e6ea" stroke-width="4" stroke-linecap="round"/>
+<circle cx="587.9" cy="300" r="6" fill="#8a919c" stroke="#ffffff" stroke-width="2"><title>French: best baseline (embed) 92.6 %</title></circle>
+<circle cx="627.6" cy="300" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>French: trained encoder 96.7 %</title></circle>
+<text x="24" y="304" font-size="13" fill="#191919" text-anchor="start">French</text>
+<text x="682" y="304" font-size="13" fill="#191919" text-anchor="start">92.6 → 96.7 %  (+4.1)</text>
+<line x1="548.6" y1="334" x2="611.2" y2="334" stroke="#e4e6ea" stroke-width="4" stroke-linecap="round"/>
+<circle cx="548.6" cy="334" r="6" fill="#8a919c" stroke="#ffffff" stroke-width="2"><title>German: best baseline (translate_embed_nllb) 88.6 %</title></circle>
+<circle cx="611.2" cy="334" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>German: trained encoder 95.0 %</title></circle>
+<text x="24" y="338" font-size="13" fill="#191919" text-anchor="start">German</text>
+<text x="682" y="338" font-size="13" fill="#191919" text-anchor="start">88.6 → 95.0 %  (+6.4)</text>
+<line x1="601.6" y1="368" x2="640.0" y2="368" stroke="#e4e6ea" stroke-width="4" stroke-linecap="round"/>
+<circle cx="601.6" cy="368" r="6" fill="#8a919c" stroke="#ffffff" stroke-width="2"><title>Spanish: best baseline (translate_embed_nllb) 94.0 %</title></circle>
+<circle cx="640.0" cy="368" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Spanish: trained encoder 98.0 %</title></circle>
+<text x="24" y="372" font-size="13" fill="#191919" text-anchor="start">Spanish</text>
+<text x="682" y="372" font-size="13" fill="#191919" text-anchor="start">94.0 → 98.0 %  (+3.9)</text>
+<line x1="552.7" y1="402" x2="616.5" y2="402" stroke="#e4e6ea" stroke-width="4" stroke-linecap="round"/>
+<circle cx="552.7" cy="402" r="6" fill="#8a919c" stroke="#ffffff" stroke-width="2"><title>Russian: best baseline (translate_embed_nllb) 89.1 %</title></circle>
+<circle cx="616.5" cy="402" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Russian: trained encoder 95.6 %</title></circle>
+<text x="24" y="406" font-size="13" fill="#191919" text-anchor="start">Russian</text>
+<text x="682" y="406" font-size="13" fill="#191919" text-anchor="start">89.1 → 95.6 %  (+6.5)</text>
+</svg>

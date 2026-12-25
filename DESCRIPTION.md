@@ -272,7 +272,9 @@ desktop-screen-translator/
 │   ├── audit_accessibility.py  # v4.0.1 static accessibility audit (contrast, accessible names, shortcuts); numbers feed docs/ACCESSIBILITY.md
 │   ├── annotate_screens.py     # v4.0.1 CLI annotator (expected text per line; deliberately no OCR pre-fill)
 │   ├── make_demo_images.py     # v4.0.1 renders assets/demo/*.png (synthetic UI drawings) + demo.json
-│   ├── make_screenshots.py     # v4.0.1 renders the real widgets offscreen into assets/generated/ (+ MANIFEST.json); needs PyQt5
+│   ├── make_screenshots.py     # renders the real windows offscreen into assets/generated/ (+ MANIFEST.json); needs PyQt5, the scenes also Tesseract
+│   ├── demo_desktop.py         # the drawn desktop behind the scenes of make_screenshots.py (synthetic, never a real application)
+│   ├── make_readme_charts.py   # draws the result charts of the README from results/ into assets/charts/; --check compares them
 │   ├── build_report.py         # v4.0 fills the report template from results/; fails on missing, stale or draft results
 │   ├── make_notices.py         # v4.0 THIRD_PARTY_NOTICES.md from installed package metadata (never from memory)
 │   ├── dependency_sizes.py     # on-disk size of the (optional) dependencies

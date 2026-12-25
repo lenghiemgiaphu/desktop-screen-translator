@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 392" width="860" height="392" role="img" font-family="Segoe UI, Inter, Helvetica, Arial, sans-serif">
+<title>Does knowing the application's domain pick a better word? No gain shown.</title>
+<desc>No interval lies above zero, and none reaches the 5 points that were required for the two hard-rule questions.</desc>
+<rect x="0.5" y="0.5" width="859" height="391" rx="10" fill="#ffffff" stroke="#d5d9e0"/>
+<line x1="268.0" y1="80" x2="268.0" y2="356" stroke="#e4e6ea" stroke-width="1" stroke-linecap="round"/>
+<text x="268.0" y="374" font-size="11" fill="#5f6368" text-anchor="middle">-6</text>
+<line x1="333.3" y1="80" x2="333.3" y2="356" stroke="#e4e6ea" stroke-width="1" stroke-linecap="round"/>
+<text x="333.3" y="374" font-size="11" fill="#5f6368" text-anchor="middle">-4</text>
+<line x1="398.7" y1="80" x2="398.7" y2="356" stroke="#e4e6ea" stroke-width="1" stroke-linecap="round"/>
+<text x="398.7" y="374" font-size="11" fill="#5f6368" text-anchor="middle">-2</text>
+<line x1="464.0" y1="80" x2="464.0" y2="356" stroke="#e4e6ea" stroke-width="1" stroke-linecap="round"/>
+<text x="464.0" y="374" font-size="11" fill="#5f6368" text-anchor="middle">0</text>
+<line x1="529.3" y1="80" x2="529.3" y2="356" stroke="#e4e6ea" stroke-width="1" stroke-linecap="round"/>
+<text x="529.3" y="374" font-size="11" fill="#5f6368" text-anchor="middle">2</text>
+<line x1="594.7" y1="80" x2="594.7" y2="356" stroke="#e4e6ea" stroke-width="1" stroke-linecap="round"/>
+<text x="594.7" y="374" font-size="11" fill="#5f6368" text-anchor="middle">4</text>
+<line x1="660.0" y1="80" x2="660.0" y2="356" stroke="#e4e6ea" stroke-width="1" stroke-linecap="round"/>
+<text x="660.0" y="374" font-size="11" fill="#5f6368" text-anchor="middle">6</text>
+<line x1="627.3" y1="80" x2="627.3" y2="356" stroke="#191919" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="2 5"/>
+<text x="627.3" y="72" font-size="11" fill="#5f6368" text-anchor="middle">hard rule needs 5</text>
+<text x="24" y="32" font-size="17" fill="#191919" text-anchor="start" font-weight="600">Does knowing the application's domain pick a better word? No gain shown.</text>
+<text x="24" y="52" font-size="12" fill="#5f6368" text-anchor="start">Change in matches with a held-out program's human translation, in points; line: 95 % interval</text>
+<text x="682" y="72" font-size="11" fill="#5f6368" text-anchor="start">points [95 % interval]</text>
+<text x="24" y="104" font-size="12" fill="#5f6368" text-anchor="start" font-weight="600">Hard rule: the most common word of the same domain</text>
+<line x1="354.7" y1="128" x2="513.5" y2="128" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="433.7" cy="128" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Vietnamese, contested terms: -0.9  [-3.3, 1.5], 453 terms</title></circle>
+<text x="24" y="132" font-size="13" fill="#191919" text-anchor="start">Vietnamese, contested terms</text>
+<text x="682" y="132" font-size="13" fill="#191919" text-anchor="start">-0.9  [-3.3, 1.5]</text>
+<line x1="343.5" y1="162" x2="482.7" y2="162" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="411.4" cy="162" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Chinese, contested terms: -1.6  [-3.7, 0.6], 482 terms</title></circle>
+<text x="24" y="166" font-size="13" fill="#191919" text-anchor="start">Chinese, contested terms</text>
+<text x="682" y="166" font-size="13" fill="#191919" text-anchor="start">-1.6  [-3.7, 0.6]</text>
+<line x1="339.9" y1="196" x2="416.4" y2="196" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="378.7" cy="196" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Six other languages: -2.6  [-3.8, -1.5], 775 terms</title></circle>
+<text x="24" y="200" font-size="13" fill="#191919" text-anchor="start">Six other languages</text>
+<text x="682" y="200" font-size="13" fill="#191919" text-anchor="start">-2.6  [-3.8, -1.5]</text>
+<line x1="335.2" y1="230" x2="506.7" y2="230" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="418.0" cy="230" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Several meanings: marked: -1.4  [-3.9, 1.3], 102 terms</title></circle>
+<text x="24" y="234" font-size="13" fill="#191919" text-anchor="start">Several meanings: marked</text>
+<text x="682" y="234" font-size="13" fill="#191919" text-anchor="start">-1.4  [-3.9, 1.3]</text>
+<line x1="306.0" y1="264" x2="479.9" y2="264" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="393.0" cy="264" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Several meanings: divergent: -2.2  [-4.8, 0.5], 106 terms</title></circle>
+<text x="24" y="268" font-size="13" fill="#191919" text-anchor="start">Several meanings: divergent</text>
+<text x="682" y="268" font-size="13" fill="#191919" text-anchor="start">-2.2  [-4.8, 0.5]</text>
+<text x="24" y="310" font-size="12" fill="#5f6368" text-anchor="start" font-weight="600">Soft rule: the domain adds a small weight (needed: 1)</text>
+<line x1="447.1" y1="334" x2="504.5" y2="334" stroke="#257de0" stroke-width="2" stroke-linecap="round"/>
+<circle cx="475.6" cy="334" r="6" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Six other languages: +0.4  [-0.5, 1.2], 775 terms</title></circle>
+<text x="24" y="338" font-size="13" fill="#191919" text-anchor="start">Six other languages</text>
+<text x="682" y="338" font-size="13" fill="#191919" text-anchor="start">+0.4  [-0.5, 1.2]</text>
+<line x1="464.0" y1="80" x2="464.0" y2="356" stroke="#5f6368" stroke-width="1" stroke-linecap="round"/>
+</svg>
