@@ -412,6 +412,49 @@ The assistant chose this follow-up while the owner was away; the owner published
 * **In the app.** The guide has a prototype of the display (off by default): when nothing is found, up to three whole texts that resemble the label are marked with dashed, numbered frames. It compares **strings** and uses
   a limit set by hand (60). It does not contain the model, and X8 does not test it.
 
+## RQ8 - Can a second model that reads both labels together tell when the control is not there?
+
+Written on 2026-12-25 after the results of RQ6 and RQ7. **Status: NOT RUN. The test needs new translation files, and the owner has not yet agreed to download them.** The assistant chose this follow-up while the owner was away.
+
+* **Why.** H6b was refuted: when the control is missing, the encoder points at a close relative. A look at such mistakes on the development and calibration programs of RQ6 shows one pattern: mostly a single word differs
+  ("Minimum GOP size" for "Maximum GOP size", "Install Windows Service" for "Uninstall Windows Service"). The encoder turns a label into one vector before anything is compared, and these vectors are nearly equal.
+* **Method.** The encoder of X7 still picks the label. A *verifier* then reads the English label and the picked label together and says how likely they name the same control. It starts from the encoder and adds 22 million weights; the word embeddings (96 million) are frozen and shared.
+  It is trained on the nine training programs only: each label with its own translation (right) and with the two most similar other labels of a screen placed at random around it (wrong). The decision to refuse is that of RQ6 with one more number:
+  logistic regression, fitted on gnumeric, on best similarity, lead **and the verifier's score**; the limit is found by the same search on vlc, blender and gnome-control-center.
+* **Arms.** `similarity` (two numbers: exactly the procedure refuted in RQ6) and `verified` (three numbers). Both give the same answer on every screen and differ only in when they stay silent, so finding is not tested again.
+* **What was tried on the development and calibration programs, and so cannot count as confirmation.**
+  * *Two cheaper ideas did not help* (throwaway script, not kept in the repository; right answers on present screens at 5 % wrong, mean of the eight languages, each program judged with a decision fitted on the three others; best similarity and lead alone: 47.5 %).
+    Checking whether another English label of the training programs explains the found text better: 46.3 %. The mean similarity of the three encoders: 48.5 %.
+  * *The verifier*: one setting was tried (learning rate 1e-4, 2 epochs, 2 wrong labels per right one) and kept; no grid was searched. The first seed was trained with a draft of `x9_model.py` that made the same steps (the loss after 200 steps is identical); seeds 2 and 3 were trained
+    with the file as it is. The three hashes are in `experiments/configs/x9_verify.json`. Letting the verifier choose among the first three labels was looked at with the first seed and was not better, so the encoder's pick stays.
+  * *The whole procedure* (`x9_verify dev`: each of the three calibration programs judged with the limit of the two others; unseen terms; mean of three seeds; wrong answers of the three programs together). These are development numbers and answer nothing.
+
+    | | vi | zh-CN | ja | ko | fr | de | es | ru |
+    | :-- | --: | --: | --: | --: | --: | --: | --: | --: |
+    | `similarity`: right answers on present screens, % | 3.4 | 41.4 | 48.0 | 29.4 | 51.1 | 50.8 | 60.5 | 14.8 |
+    | `verified`: right answers on present screens, % | 3.0 | 55.0 | 66.4 | 55.4 | 62.9 | 60.9 | 68.6 | 30.7 |
+    | `similarity`: wrong among given answers, % | 3.4 | 3.6 | 3.8 | 3.4 | 4.0 | 3.9 | 3.9 | 3.3 |
+    | `verified`: wrong among given answers, % | 2.9 | 4.1 | 3.9 | 4.0 | 4.1 | 4.0 | 3.8 | 4.2 |
+    | `similarity`: `reach`, % | 23.1 | 48.9 | 54.0 | 42.5 | 56.3 | 56.8 | 63.9 | 40.9 |
+    | `verified`: `reach`, % | 31.0 | 61.2 | 71.8 | 63.7 | 66.3 | 67.0 | 72.3 | 52.6 |
+  * In vi mostly no limit is found: among the most confident answers more than 5 % are wrong for both arms. Many of them are real mistakes, but the Vietnamese files also hold loose translations and near-synonyms.
+* **Data for the test.** The four test programs of RQ6 are used up in all eight languages, and the calibration programs have now been looked at closely. The test therefore needs programs that no experiment has touched.
+  `data/uict_natural/candidates_refusal.json` lists twelve in a fixed order, those outside GNOME first. The command `pin` goes down the list and keeps the first **six** that have at least 155 usable labels (five screens) in vi **and** zh-CN; it records the
+  commit, hashes and label counts of all it opened, and scores nothing. The list was written from memory: no file on it was opened, and some paths may not exist. At most 50 evenly spaced screens per program and language are used, so that a
+  large program does not decide alone. Labels, screens (30 labels, half of them without the control) and unseen terms are those of RQ6.
+* **Languages.** vi, zh-CN, ja, ko, fr, de, es, ru, each judged on its own. A language with fewer than four new programs is *not judged*. If fewer than four programs are found at all, the test is not run.
+* **H8a (gain).** At its own limit, `verified` gives the right answer on more present screens than `similarity` at its own (mean of three seeds). *Refuted* for a language if any seed has more than 5 % wrong answers among those it gives, **or** the
+  Holm-adjusted p (over the judged languages) >= 0.05, **or** the 95 % CI includes 0, **or** the gain is < 5 points. Unit and tests as in H6a. If the interval over programs includes 0, nothing is claimed for other programs.
+* **H8b (usable refusing).** The bounds of H6b, not lowered: for **each** of the three seeds at most 5 % of the given answers are wrong **and** at least 60 % of the present screens get the right answer. A seed for which no limit is found refutes it.
+* **Expectation, written before the test.** From the table above: H8a holds in most languages other than vi. H8b is open: ja, fr, de and es lie above 60 %, zh-CN and ko a few points below, ru and vi far below. The 5 % bound is the weak point: on a single program it was
+  exceeded in 9 of the 72 development runs of `verified`, and one seed above it refutes the hypothesis. For **Vietnamese, the main language of the owner, both are expected to fail**. It is tested all the same.
+* **Decision rule.** The verifier is considered for a single answer in the guide only in languages in which H8a **and** H8b hold, behind a switch that is off by default, and after a check on real screens. In the other languages nothing changes.
+* **Secondary, fixed in advance:** `reach`, the share of present screens answered rightly at the limit that gives exactly 5 % wrong answers on the test data. It uses the solutions, so it compares the arms and promises nothing. Also: numbers per
+  program, and the time per answer.
+* **Threats.** Those of RQ6, and: (1) part of the counted mistakes are not mistakes for a user ("Rename Folder" for "Rename Directory"; "MTP Device" for "MTP devices"), which makes the test stricter than practice by an unknown amount; nobody has judged
+  these cases by hand. (2) Half of the screens lack the control; the share of wrong answers depends on this choice. (3) The stand-in is a neighbour in the file and the training mistakes are chosen the same way, so the verifier is trained for this kind of screen.
+  (4) Some candidates belong to GNOME and share translators with the training programs. (5) The model comes from the same small encoder; a larger one was not tried.
+
 ## Amendments
 
 | Date | Change | Reason |
@@ -432,6 +475,7 @@ The assistant chose this follow-up while the owner was away; the owner published
 | 2026-12-24, twelfth entry (**after** the RQ6 result) | RQ6: result added; an exploratory look at the wrong answers (`experiments/x7_errors.py`) added and labelled as such. Hypotheses, margins and criteria are unchanged. | The analysis was suggested by the refuted H6b. The four test programs are used up in vi and zh-CN: they cannot confirm an improvement that this result suggested. |
 | 2026-12-24, thirteenth entry (after the RQ6 result, before X8 was run on any program) | RQ7 / H7a / H7b added: marking up to three places, to be tested in six languages that X7 did not score. | Suggested by the refuted H6b and an exploratory number, so it needs data that did not suggest it. |
 | 2026-12-25, fourteenth entry (**after** the RQ7 result) | RQ7: result added. Hypotheses, bounds and the decision rule are unchanged, although ko and de missed one bound by about 1 point or less. | The run of X8 from commit `071576a`. The four test programs are now used up in all eight languages. |
+| 2026-12-25, fifteenth entry (after the RQ7 result, before any new program was downloaded) | RQ8 / H8a / H8b added: refusing with a verifier that reads both labels together, to be tested on programs that no experiment has used. | Suggested by the refuted H6b and by a look at the wrong answers on the development and calibration programs, so it needs data that did not suggest it. |
 
 ## Reproduction
 

@@ -1,0 +1,16 @@
+{
+ "note": "RQ8. One setting was tried on the development programs; no grid was searched.",
+ "seeds": [
+  1,
+  2,
+  3
+ ],
+ "rate": 0.0001,
+ "epochs": 2,
+ "wrong_per_label": 2,
+ "verifier_sha256": {
+  "1": "8510a824264140fee73abadd87c1e121505171e774b49769c48a0825c8d85d21",
+  "2": "abbc68dcdf55f337133c81a122eaccfe15ea2b798e5acbcd21457668076aa949",
+  "3": "bbbc5816bfeee8775b6dffa602672ee6e51551425491a406cf59eae4375a7869"
+ }
+}

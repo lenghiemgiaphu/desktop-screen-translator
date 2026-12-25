@@ -21,6 +21,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 ### Added
 - **X8** (`experiments/x8_shortlist.py`, `results/x8_shortlist*`; RQ7 in `docs/research/QUESTIONS.md`) was run once on six languages. Finding the named label among the first three: supported in all six. Marking up to
   three places within the bounds fixed before: supported in ja, fr, es and ru, **refuted in ko and de**. The model is still not part of the application.
+- **X9** (`experiments/x9_verify.py`, `experiments/x9_model.py`; RQ8 in `docs/research/QUESTIONS.md`): a second model that reads the wanted and the found label together, to notice that a control is missing. Hypotheses, criteria, code and
+  trained weights are fixed; the test is **NOT RUN**, because it needs translation files of new programs. The application has not changed.
 ### Tests and tooling
 - `scripts/measure_latency.py` measures a capture stage by stage and compares two versions; the rules for accepting a change were written first.
 - **Report** (`docs/research/REPORT.template.md`, `scripts/build_report.py`): a second study with RQ6 and RQ7, filled from the result files. The passages marked *author* are still for the author to write.

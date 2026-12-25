@@ -1,0 +1,65 @@
+{
+ "note": "Candidates for the test of RQ8, in the order in which they are tried. NOT DOWNLOADED: written from memory, no file was opened or counted. Programs outside GNOME come first, because the programs used so far share GNOME translators.",
+ "programs": [
+  {
+   "name": "gnucash",
+   "repository": "https://github.com/Gnucash/gnucash",
+   "raw": "https://raw.githubusercontent.com/Gnucash/gnucash/{commit}/po/{lang}.po"
+  },
+  {
+   "name": "kicad",
+   "repository": "https://gitlab.com/kicad/code/kicad",
+   "raw": "https://gitlab.com/kicad/code/kicad/-/raw/{commit}/translation/pofiles/{lang}.po"
+  },
+  {
+   "name": "geany",
+   "repository": "https://github.com/geany/geany",
+   "raw": "https://raw.githubusercontent.com/geany/geany/{commit}/po/{lang}.po"
+  },
+  {
+   "name": "transmission",
+   "repository": "https://github.com/transmission/transmission",
+   "raw": "https://raw.githubusercontent.com/transmission/transmission/{commit}/po/{lang}.po"
+  },
+  {
+   "name": "poedit",
+   "repository": "https://github.com/vslavik/poedit",
+   "raw": "https://raw.githubusercontent.com/vslavik/poedit/{commit}/locales/{lang}.po"
+  },
+  {
+   "name": "audacious",
+   "repository": "https://github.com/audacious-media-player/audacious",
+   "raw": "https://raw.githubusercontent.com/audacious-media-player/audacious/{commit}/po/{lang}.po"
+  },
+  {
+   "name": "dia",
+   "repository": "https://github.com/GNOME/dia",
+   "raw": "https://raw.githubusercontent.com/GNOME/dia/{commit}/po/{lang}.po"
+  },
+  {
+   "name": "rhythmbox",
+   "repository": "https://github.com/GNOME/rhythmbox",
+   "raw": "https://raw.githubusercontent.com/GNOME/rhythmbox/{commit}/po/{lang}.po"
+  },
+  {
+   "name": "shotwell",
+   "repository": "https://github.com/GNOME/shotwell",
+   "raw": "https://raw.githubusercontent.com/GNOME/shotwell/{commit}/po/{lang}.po"
+  },
+  {
+   "name": "gthumb",
+   "repository": "https://github.com/GNOME/gthumb",
+   "raw": "https://raw.githubusercontent.com/GNOME/gthumb/{commit}/po/{lang}.po"
+  },
+  {
+   "name": "gedit",
+   "repository": "https://github.com/GNOME/gedit",
+   "raw": "https://raw.githubusercontent.com/GNOME/gedit/{commit}/po/{lang}.po"
+  },
+  {
+   "name": "gnome-terminal",
+   "repository": "https://github.com/GNOME/gnome-terminal",
+   "raw": "https://raw.githubusercontent.com/GNOME/gnome-terminal/{commit}/po/{lang}.po"
+  }
+ ]
+}
