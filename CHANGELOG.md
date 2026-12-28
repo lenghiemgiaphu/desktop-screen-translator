@@ -3,6 +3,10 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+### Website
+- **A page that introduces the project** (`site/`, built by `scripts/build_site.py`): a demo that can be dragged over, the results including the refuted hypotheses, what has not been tested, and the download. Its charts are drawn
+  from `results/` when it is built, and a test keeps the labels of the user study off the page. `.github/workflows/pages.yml` publishes it once GitHub Pages is switched on. The application is unchanged.
+
 ### Research
 - **The paper is ready for the user study.** Method and results of RQ5 are in the report template, with a text for every possible verdict that was written before the study. `build_report.py --final` needs RQ5, but not
   the test of text recognition on real screens (RQ3); the paper states that as a limit and draws no conclusion about it.

@@ -42,6 +42,8 @@ Transparency matters for admissions: readers want to know what *you* can explain
   fixes and tests. None of it has been checked on a real Windows desktop.
 * Interface (2026-12-24): the owner asked for proposals and chose one of three mock-ups ("capture bar"). The assistant drew the mock-ups, wrote the result window, the capture bar, the tray menu, the watch
   card and the look of the guide card, their tests and the Vietnamese texts. Checked offscreen on Linux only, with a substitute font; not on a real Windows desktop.
+* Project website (2026-12-28): the owner asked for it; the assistant wrote the text, the design, the demo, the build script and the tests, and checked it in Chromium on Linux only. Its font is Be Vietnam Pro (SIL Open Font License,
+  `site/fonts/OFL.txt`).
 * The owner's contribution that is *visible* in the repository: a Windows machine on which the offscreen Qt tests were run
   (`CHANGES_v2.md`, "v3.0.1 - first run of the offscreen Qt tests on a real Windows machine (12 failures fixed)"), and an `app.log`
   from real use that revealed the Ctrl+C / native-filter problem fixed here.

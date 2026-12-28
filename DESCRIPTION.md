@@ -275,6 +275,7 @@ desktop-screen-translator/
 │   ├── make_screenshots.py     # renders the real windows offscreen into assets/generated/ (+ MANIFEST.json); needs PyQt5, the scenes also Tesseract
 │   ├── demo_desktop.py         # the drawn desktop behind the scenes of make_screenshots.py (synthetic, never a real application)
 │   ├── make_readme_charts.py   # draws the result charts of the README from results/ into assets/charts/; --check compares them
+│   ├── build_site.py           # builds the project website from site/, results/ and database.json into build/site/
 │   ├── build_report.py         # v4.0 fills the report template from results/; fails on missing, stale or draft results
 │   ├── make_notices.py         # v4.0 THIRD_PARTY_NOTICES.md from installed package metadata (never from memory)
 │   ├── dependency_sizes.py     # on-disk size of the (optional) dependencies
@@ -282,10 +283,12 @@ desktop-screen-translator/
 │   ├── build_installer.py      # Inno Setup installer + SHA-256 checksums
 │   └── make_release_zip.py     # clean source zip (forward-slash paths, no user data)
 │   ├── release_notes.py        # release workflow: stops when the tag is not the app version, writes the GitHub notes from CHANGELOG.md
+├── site/                       # template, style and script of the project website (no build tools, no requests to other sites)
 ├── installer/                  # Inno Setup script (per-user install, autostart option)
 ├── build.spec                  # PyInstaller one-file spec (conditionally collects winrt modules/DLLs and pykakasi data when installed)
 ├── .github/workflows/
 │   ├── ci.yml                  # tests (Windows + Linux, 3.12 / 3.14), ruff, windows-latest offscreen Qt & golden (PyQt5<5.15.12), smoke, mypy, research, bandit; informational coverage/sbom/pip-audit
+│   ├── pages.yml               # builds the website and publishes it on GitHub Pages
 │   └── release.yml             # tag v* -> build Windows .exe + SHA256SUMS.txt + THIRD_PARTY_NOTICES.md -> GitHub Release
 ├── supabase/schema.sql         # telemetry tables, RLS, CHECK constraints, analytics views (p50/p95, D7, crash-free)
 ├── docs/                       # privacy, engines, decisions, performance, installer, audit, benchmarks, manual QA, changelog
