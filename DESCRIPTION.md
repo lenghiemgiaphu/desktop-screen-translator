@@ -141,20 +141,9 @@ Target languages: English · Vietnamese · Chinese (Simplified / Traditional) ·
 
 ## 3. Architecture
 
-```mermaid
-flowchart LR
-    A["Hotkey (F8)"] --> B["context_detector<br/>foreground exe + title"]
-    B --> C["ui/snipper<br/>multi-monitor, High-DPI crop"]
-    C --> D{{"QThreadPool worker<br/>(QRunnable)"}}
-    D --> E["core/ocr_engine<br/>preprocess, passes, layout"]
-    E --> F["core/translator<br/>glossary, LRU cache, batch Google"]
-    F --> G["ui/overlay<br/>cards, badges, + Save"]
-    G -. "+ Save" .-> H[("glossary.json")]
-    F -. reads .-> H
-    F -. reads .-> B[("database.json")]
-    D -. "metadata only" .-> T["core/telemetry<br/>sanitize + queue"]
-    T -. "HTTPS (opt-in)" .-> S[("Supabase<br/>RLS insert-only")]
-```
+![From a screen region to a translation: your terms, memory, cache, engines](./assets/diagrams/how-it-works.svg)
+
+Which module does which step is in [`ARCHITECTURE.md`](./docs/ARCHITECTURE.md); everything that can leave the computer, telemetry included, is in [`THREAT_MODEL.md`](./docs/THREAT_MODEL.md).
 
 ```text
 desktop-screen-translator/
@@ -276,6 +265,7 @@ desktop-screen-translator/
 │   ├── demo_desktop.py         # the drawn desktop behind the scenes of make_screenshots.py (synthetic, never a real application)
 │   ├── make_readme_charts.py   # draws the result charts of the README from results/ into assets/charts/; --check compares them
 │   ├── build_site.py           # builds the project website from site/, results/ and database.json into build/site/
+│   ├── make_diagrams.py        # draws the diagrams of the README, paper and poster into assets/diagrams/; --check compares them
 │   ├── build_report.py         # v4.0 fills the report template from results/; fails on missing, stale or draft results
 │   ├── make_notices.py         # v4.0 THIRD_PARTY_NOTICES.md from installed package metadata (never from memory)
 │   ├── dependency_sizes.py     # on-disk size of the (optional) dependencies

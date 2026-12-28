@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 628" width="860" height="628" role="img" font-family="Segoe UI, Inter, Helvetica, Arial, sans-serif">
+<title>What was asked, and what the tests said</title>
+<desc>Study A: no useful gain in any test. Study B: finding a button is supported, refusing is not good enough. Study C with users has not been run.</desc>
+<defs><marker id="grey" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L9 4 L0 8 Z" fill="#5f6368"/></marker><marker id="blue" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L9 4 L0 8 Z" fill="#257de0"/></marker></defs>
+<rect x="0.5" y="0.5" width="859" height="627" rx="10" fill="#ffffff" stroke="#d5d9e0"/>
+<path d="M400 104 H424" fill="none" stroke="#5f6368" stroke-width="1.5" marker-end="url(#grey)"/>
+<path d="M618 104 H642" fill="none" stroke="#5f6368" stroke-width="1.5" marker-end="url(#grey)"/>
+<path d="M400 248 H424" fill="none" stroke="#5f6368" stroke-width="1.5" marker-end="url(#grey)"/>
+<path d="M618 248 H642" fill="none" stroke="#5f6368" stroke-width="1.5" marker-end="url(#grey)"/>
+<text x="24" y="104" font-size="15" fill="#191919" text-anchor="start" font-weight="600">Study A</text>
+<text x="24" y="126" font-size="13" fill="#5f6368" text-anchor="start">Does a program's</text>
+<text x="24" y="144" font-size="13" fill="#5f6368" text-anchor="start">domain predict the</text>
+<text x="24" y="162" font-size="13" fill="#5f6368" text-anchor="start">word its translators</text>
+<text x="24" y="180" font-size="13" fill="#5f6368" text-anchor="start">chose?</text>
+<rect x="206" y="80" width="194" height="126" rx="6" fill="#f6f7f9" stroke="#d5d9e0" stroke-width="1.2"/>
+<text x="220" y="104" font-size="15" fill="#191919" text-anchor="start" font-weight="600">RQ1b</text>
+<text x="220" y="124" font-size="13" fill="#191919" text-anchor="start">Follow programs of</text>
+<text x="220" y="142" font-size="13" fill="#191919" text-anchor="start">the same domain</text>
+<text x="220" y="170" font-size="13" fill="#191919" text-anchor="start" font-weight="600">Useful gain</text>
+<circle cx="225" cy="186" r="5" fill="#ffffff" stroke="#5f6368" stroke-width="1.5"/>
+<circle cx="240" cy="186" r="5" fill="#ffffff" stroke="#5f6368" stroke-width="1.5"/>
+<text x="256" y="191" font-size="13" fill="#5f6368" text-anchor="start">0 of 2 languages</text>
+<rect x="424" y="80" width="194" height="126" rx="6" fill="#f6f7f9" stroke="#d5d9e0" stroke-width="1.2"/>
+<text x="438" y="104" font-size="15" fill="#191919" text-anchor="start" font-weight="600">RQ1c</text>
+<text x="438" y="124" font-size="13" fill="#191919" text-anchor="start">Give the domain only</text>
+<text x="438" y="142" font-size="13" fill="#191919" text-anchor="start">a small weight</text>
+<text x="438" y="170" font-size="13" fill="#191919" text-anchor="start" font-weight="600">Useful gain</text>
+<circle cx="443" cy="186" r="5" fill="#ffffff" stroke="#5f6368" stroke-width="1.5"/>
+<text x="459" y="191" font-size="13" fill="#5f6368" text-anchor="start">0 of 1 pooled test</text>
+<rect x="642" y="80" width="194" height="126" rx="6" fill="#f6f7f9" stroke="#d5d9e0" stroke-width="1.2"/>
+<text x="656" y="104" font-size="15" fill="#191919" text-anchor="start" font-weight="600">RQ1d</text>
+<text x="656" y="124" font-size="13" fill="#191919" text-anchor="start">Only terms with</text>
+<text x="656" y="142" font-size="13" fill="#191919" text-anchor="start">several meanings</text>
+<text x="656" y="170" font-size="13" fill="#191919" text-anchor="start" font-weight="600">Useful gain</text>
+<circle cx="661" cy="186" r="5" fill="#ffffff" stroke="#5f6368" stroke-width="1.5"/>
+<circle cx="676" cy="186" r="5" fill="#ffffff" stroke="#5f6368" stroke-width="1.5"/>
+<text x="692" y="191" font-size="13" fill="#5f6368" text-anchor="start">0 of 2 sets of terms</text>
+<text x="24" y="248" font-size="15" fill="#191919" text-anchor="start" font-weight="600">Study B</text>
+<text x="24" y="270" font-size="13" fill="#5f6368" text-anchor="start">Can a small model</text>
+<text x="24" y="288" font-size="13" fill="#5f6368" text-anchor="start">find the button that</text>
+<text x="24" y="306" font-size="13" fill="#5f6368" text-anchor="start">an English tutorial</text>
+<text x="24" y="324" font-size="13" fill="#5f6368" text-anchor="start">names, or say that it</text>
+<text x="24" y="342" font-size="13" fill="#5f6368" text-anchor="start">is not there?</text>
+<rect x="206" y="224" width="194" height="180" rx="6" fill="#f6f7f9" stroke="#d5d9e0" stroke-width="1.2"/>
+<text x="220" y="248" font-size="15" fill="#191919" text-anchor="start" font-weight="600">RQ6</text>
+<text x="220" y="268" font-size="13" fill="#191919" text-anchor="start">Point at one button,</text>
+<text x="220" y="286" font-size="13" fill="#191919" text-anchor="start">or stay silent</text>
+<text x="220" y="314" font-size="13" fill="#191919" text-anchor="start" font-weight="600">Finds it</text>
+<circle cx="225" cy="330" r="5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="240" cy="330" r="5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<text x="256" y="335" font-size="13" fill="#5f6368" text-anchor="start">2 of 2 languages</text>
+<text x="220" y="364" font-size="13" fill="#191919" text-anchor="start" font-weight="600">Refuses reliably</text>
+<circle cx="225" cy="380" r="5" fill="#ffffff" stroke="#5f6368" stroke-width="1.5"/>
+<circle cx="240" cy="380" r="5" fill="#ffffff" stroke="#5f6368" stroke-width="1.5"/>
+<text x="256" y="385" font-size="13" fill="#5f6368" text-anchor="start">0 of 2 languages</text>
+<rect x="424" y="224" width="194" height="180" rx="6" fill="#f6f7f9" stroke="#d5d9e0" stroke-width="1.2"/>
+<text x="438" y="248" font-size="15" fill="#191919" text-anchor="start" font-weight="600">RQ7</text>
+<text x="438" y="268" font-size="13" fill="#191919" text-anchor="start">Mark up to three</text>
+<text x="438" y="286" font-size="13" fill="#191919" text-anchor="start">places</text>
+<text x="438" y="314" font-size="13" fill="#191919" text-anchor="start" font-weight="600">Finds it</text>
+<circle cx="443" cy="330" r="5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="458" cy="330" r="5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="473" cy="330" r="5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="488" cy="330" r="5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="503" cy="330" r="5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="518" cy="330" r="5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<text x="534" y="335" font-size="13" fill="#5f6368" text-anchor="start">6 of 6</text>
+<text x="438" y="364" font-size="13" fill="#191919" text-anchor="start" font-weight="600">Meets all limits</text>
+<circle cx="443" cy="380" r="5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="458" cy="380" r="5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="473" cy="380" r="5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="488" cy="380" r="5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="503" cy="380" r="5" fill="#ffffff" stroke="#5f6368" stroke-width="1.5"/>
+<circle cx="518" cy="380" r="5" fill="#ffffff" stroke="#5f6368" stroke-width="1.5"/>
+<text x="534" y="385" font-size="13" fill="#5f6368" text-anchor="start">4 of 6</text>
+<rect x="642" y="224" width="194" height="180" rx="6" fill="#f6f7f9" stroke="#d5d9e0" stroke-width="1.2"/>
+<text x="656" y="248" font-size="15" fill="#191919" text-anchor="start" font-weight="600">RQ8</text>
+<text x="656" y="268" font-size="13" fill="#191919" text-anchor="start">Let a second model</text>
+<text x="656" y="286" font-size="13" fill="#191919" text-anchor="start">check the answer</text>
+<text x="656" y="314" font-size="13" fill="#191919" text-anchor="start" font-weight="600">Gain, few errors</text>
+<circle cx="661" cy="330" r="5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="676" cy="330" r="5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="691" cy="330" r="5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="706" cy="330" r="5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="721" cy="330" r="5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<circle cx="736" cy="330" r="5" fill="#ffffff" stroke="#5f6368" stroke-width="1.5"/>
+<circle cx="751" cy="330" r="5" fill="#ffffff" stroke="#5f6368" stroke-width="1.5"/>
+<circle cx="766" cy="330" r="5" fill="#ffffff" stroke="#5f6368" stroke-width="1.5"/>
+<text x="782" y="335" font-size="13" fill="#5f6368" text-anchor="start">5 of 8</text>
+<text x="656" y="364" font-size="13" fill="#191919" text-anchor="start" font-weight="600">Refuses reliably</text>
+<circle cx="661" cy="380" r="5" fill="#ffffff" stroke="#5f6368" stroke-width="1.5"/>
+<circle cx="676" cy="380" r="5" fill="#ffffff" stroke="#5f6368" stroke-width="1.5"/>
+<circle cx="691" cy="380" r="5" fill="#ffffff" stroke="#5f6368" stroke-width="1.5"/>
+<circle cx="706" cy="380" r="5" fill="#ffffff" stroke="#5f6368" stroke-width="1.5"/>
+<circle cx="721" cy="380" r="5" fill="#ffffff" stroke="#5f6368" stroke-width="1.5"/>
+<circle cx="736" cy="380" r="5" fill="#ffffff" stroke="#5f6368" stroke-width="1.5"/>
+<circle cx="751" cy="380" r="5" fill="#ffffff" stroke="#5f6368" stroke-width="1.5"/>
+<circle cx="766" cy="380" r="5" fill="#ffffff" stroke="#5f6368" stroke-width="1.5"/>
+<text x="782" y="385" font-size="13" fill="#5f6368" text-anchor="start">0 of 8</text>
+<text x="24" y="446" font-size="15" fill="#191919" text-anchor="start" font-weight="600">Study C</text>
+<text x="24" y="468" font-size="13" fill="#5f6368" text-anchor="start">Does the app help</text>
+<text x="24" y="486" font-size="13" fill="#5f6368" text-anchor="start">people?</text>
+<rect x="206" y="422" width="630" height="76" rx="6" fill="#ffffff" stroke="#191919" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="220" y="446" font-size="15" fill="#191919" text-anchor="start" font-weight="600">RQ5</text>
+<text x="822" y="446" font-size="15" fill="#191919" text-anchor="end" font-weight="600">NOT RUN</text>
+<text x="220" y="468" font-size="13" fill="#191919" text-anchor="start">Planned: 24 people. Each explains 12 labels, 6 with the app and 6 in their usual</text>
+<text x="220" y="486" font-size="13" fill="#191919" text-anchor="start">way. The criteria are already written.</text>
+<text x="24" y="540" font-size="15" fill="#191919" text-anchor="start" font-weight="600">The app's parts</text>
+<rect x="206" y="516" width="194" height="58" rx="6" fill="#ffffff" stroke="#8a919c" stroke-width="1.2"/>
+<text x="220" y="540" font-size="15" fill="#191919" text-anchor="start" font-weight="600">RQ2</text>
+<text x="262" y="540" font-size="13" fill="#191919" text-anchor="start">Learned memory</text>
+<text x="220" y="560" font-size="13" fill="#5f6368" text-anchor="start">synthetic data only</text>
+<rect x="424" y="516" width="194" height="58" rx="6" fill="#ffffff" stroke="#8a919c" stroke-width="1.2"/>
+<text x="438" y="540" font-size="15" fill="#191919" text-anchor="start" font-weight="600">RQ4</text>
+<text x="480" y="540" font-size="13" fill="#191919" text-anchor="start">Watch mode</text>
+<text x="438" y="560" font-size="13" fill="#5f6368" text-anchor="start">synthetic data only</text>
+<rect x="642" y="516" width="194" height="58" rx="6" fill="#ffffff" stroke="#191919" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="656" y="540" font-size="15" fill="#191919" text-anchor="start" font-weight="600">RQ3</text>
+<text x="698" y="540" font-size="13" fill="#191919" text-anchor="start">Text recognition</text>
+<text x="656" y="560" font-size="13" fill="#191919" text-anchor="start" font-weight="600">NOT RUN</text>
+<circle cx="30" cy="600" r="5" fill="#257de0" stroke="#257de0" stroke-width="1.5"/>
+<text x="42" y="605" font-size="13" fill="#5f6368" text-anchor="start">supported</text>
+<circle cx="128" cy="600" r="5" fill="#ffffff" stroke="#5f6368" stroke-width="1.5"/>
+<text x="140" y="605" font-size="13" fill="#5f6368" text-anchor="start">refuted</text>
+<text x="206" y="605" font-size="13" fill="#5f6368" text-anchor="start">Synthetic data only test the mechanism. RQ1 has no result: its data set is not reviewed.</text>
+<text x="24" y="34" font-size="18" fill="#191919" text-anchor="start" font-weight="600">What was asked, and what the tests said</text>
+<text x="24" y="56" font-size="13" fill="#5f6368" text-anchor="start">One dot per test. An arrow means: the next question was written after this result.</text>
+</svg>

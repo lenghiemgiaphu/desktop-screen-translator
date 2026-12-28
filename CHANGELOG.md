@@ -15,6 +15,11 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
   limit used for RQ7. Deck, poster, pitches, demo script and one-page summaries now tell the same story as the paper, the negative results included.
 - `build_report.py --rehearsal` builds a stamped paper from synthetic study data. `--pdf` uses pandoc and Edge or Chrome instead of LaTeX. **Not yet tried on Windows.**
 
+### Documentation
+- **New diagrams** of the application, of the research questions with their results, and of the order of work, for the README, the paper and the poster (`scripts/make_diagrams.py`). They replace the Mermaid drawings of the README
+  and `DESCRIPTION.md`. The old one said that the first store with an answer wins; in fact the best match of all stores wins, and the order decides only between equal matches.
+- Four README pictures showed labels of the user study, or close relatives, or a translation of one. They now show other labels, and a test keeps the labels of the task cards out of the script that makes the pictures.
+
 ## [4.3.1] - "Fixes before the user study" (2026-12-25)
 Only fixes. This is the version for the user study (RQ5).
 

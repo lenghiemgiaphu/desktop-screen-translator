@@ -107,8 +107,20 @@ The other two modes are **Lens**, which puts the translation over the original t
 
 ## Research: what the evidence says
 
-Every hypothesis, limit and correction is in [`QUESTIONS.md`](./docs/research/QUESTIONS.md), every number in [`results/`](./results/README.md). The charts are drawn from those files by `scripts/make_readme_charts.py`.
+Every hypothesis, limit and correction is in [`QUESTIONS.md`](./docs/research/QUESTIONS.md), every number in [`results/`](./results/README.md). The charts and the dots below are drawn from those files by `scripts/make_readme_charts.py` and `scripts/make_diagrams.py`.
 The data are translations that people wrote for open-source programs. The experiments have not been peer reviewed.
+
+<div align="center">
+<img src="assets/diagrams/research-map.svg" alt="Study A: no useful gain in five tests. Study B: finding a button is supported in all languages, reliable refusing in none. Study C with users and the test on real screens have not been run" width="780"/>
+</div>
+
+<details>
+<summary><b>How a question is tested</b></summary>
+<br/>
+<div align="center">
+<img src="assets/diagrams/research-process.svg" alt="Five steps: write down the hypothesis and what would refute it, tune on development data, freeze, run the test, report. A result may raise a new question" width="780"/>
+</div>
+</details>
 
 ### 1. Does knowing the program's domain help to choose the word?
 
@@ -153,14 +165,9 @@ A guide that points at the wrong button is worse than none, so **neither model i
 
 ## How it works
 
-```mermaid
-flowchart LR
-    key["F8 and drag"] --> ctx["Which program?<br/>process, window title, website"]
-    key --> ocr["Text recognition<br/>Tesseract, Windows OCR<br/>or RapidOCR"]
-    ctx --> look["The first answer wins<br/>1. your glossary<br/>2. domain packs<br/>3. bundled database<br/>4. memory and cache<br/>5. engines, in your order"]
-    ocr --> look
-    look --> out["Result window,<br/>Watch card or Lens"]
-```
+<div align="center">
+<img src="assets/diagrams/how-it-works.svg" alt="The program and the recognised text go to your terms, then to the memory, the cache and the engines. Each line stops at the first step that knows it; only the engines can use the internet" width="780"/>
+</div>
 
 * **`core/` never imports Qt.** Recognition, lookup, memory and engines can be tested without a screen; a test enforces the rule.
 * **Slow work stays off the interface thread.** Recognition and network calls run on a thread pool; hotkey callbacks only emit signals.

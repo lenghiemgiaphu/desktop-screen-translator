@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 356" width="860" height="356" role="img" font-family="Segoe UI, Inter, Helvetica, Arial, sans-serif">
+<title>How a question is tested</title>
+<desc>Write the criteria, tune on development data, freeze, run the test, let code apply the criteria. A result may raise a new question.</desc>
+<defs><marker id="grey" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L9 4 L0 8 Z" fill="#5f6368"/></marker><marker id="blue" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L9 4 L0 8 Z" fill="#257de0"/></marker></defs>
+<rect x="0.5" y="0.5" width="859" height="355" rx="10" fill="#ffffff" stroke="#d5d9e0"/>
+<path d="M174 143 H189.5" fill="none" stroke="#5f6368" stroke-width="1.5" marker-end="url(#grey)"/>
+<path d="M339.5 143 H355" fill="none" stroke="#5f6368" stroke-width="1.5" marker-end="url(#grey)"/>
+<path d="M505 143 H520.5" fill="none" stroke="#5f6368" stroke-width="1.5" marker-end="url(#grey)"/>
+<path d="M670.5 143 H686" fill="none" stroke="#5f6368" stroke-width="1.5" marker-end="url(#grey)"/>
+<path d="M761 202 V222 Q761 230 753 230 H107 Q99 230 99 222 V202" fill="none" stroke="#5f6368" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#grey)"/>
+<rect x="24" y="84" width="150" height="118" rx="6" fill="#eaf2fc" stroke="#257de0" stroke-width="1.2"/>
+<circle cx="48" cy="108" r="12" fill="#191919"/>
+<text x="48" y="113" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">1</text>
+<text x="67" y="113" font-size="15" fill="#191919" text-anchor="start" font-weight="600">Write down</text>
+<text x="36" y="146" font-size="13" fill="#5f6368" text-anchor="start">the hypothesis and</text>
+<text x="36" y="164" font-size="13" fill="#5f6368" text-anchor="start">what would</text>
+<text x="36" y="182" font-size="13" fill="#5f6368" text-anchor="start">refute it</text>
+<rect x="189.5" y="84" width="150" height="118" rx="6" fill="#ffffff" stroke="#8a919c" stroke-width="1.2"/>
+<circle cx="213.5" cy="108" r="12" fill="#191919"/>
+<text x="213.5" y="113" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">2</text>
+<text x="232.5" y="113" font-size="15" fill="#191919" text-anchor="start" font-weight="600">Tune</text>
+<text x="201.5" y="146" font-size="13" fill="#5f6368" text-anchor="start">if there is anything</text>
+<text x="201.5" y="164" font-size="13" fill="#5f6368" text-anchor="start">to tune, on</text>
+<text x="201.5" y="182" font-size="13" fill="#5f6368" text-anchor="start">development data</text>
+<rect x="355" y="84" width="150" height="118" rx="6" fill="#ffffff" stroke="#8a919c" stroke-width="1.2"/>
+<circle cx="379" cy="108" r="12" fill="#191919"/>
+<text x="379" y="113" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">3</text>
+<text x="398" y="113" font-size="15" fill="#191919" text-anchor="start" font-weight="600">Freeze</text>
+<text x="367" y="146" font-size="13" fill="#5f6368" text-anchor="start">the settings and</text>
+<text x="367" y="164" font-size="13" fill="#5f6368" text-anchor="start">the trained</text>
+<text x="367" y="182" font-size="13" fill="#5f6368" text-anchor="start">models</text>
+<rect x="520.5" y="84" width="150" height="118" rx="6" fill="#ffffff" stroke="#8a919c" stroke-width="1.2"/>
+<circle cx="544.5" cy="108" r="12" fill="#191919"/>
+<text x="544.5" y="113" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">4</text>
+<text x="563.5" y="113" font-size="15" fill="#191919" text-anchor="start" font-weight="600">Run the test</text>
+<text x="532.5" y="146" font-size="13" fill="#5f6368" text-anchor="start">once, on programs</text>
+<text x="532.5" y="164" font-size="13" fill="#5f6368" text-anchor="start">or languages that</text>
+<text x="532.5" y="182" font-size="13" fill="#5f6368" text-anchor="start">were kept apart</text>
+<rect x="686" y="84" width="150" height="118" rx="6" fill="#ffffff" stroke="#8a919c" stroke-width="1.2"/>
+<circle cx="710" cy="108" r="12" fill="#191919"/>
+<text x="710" y="113" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">5</text>
+<text x="729" y="113" font-size="15" fill="#191919" text-anchor="start" font-weight="600">Report</text>
+<text x="698" y="146" font-size="13" fill="#5f6368" text-anchor="start">code applies the</text>
+<text x="698" y="164" font-size="13" fill="#5f6368" text-anchor="start">criteria; negative</text>
+<text x="698" y="182" font-size="13" fill="#5f6368" text-anchor="start">results stay in</text>
+<text x="430" y="250" font-size="13" fill="#5f6368" text-anchor="middle">A result may raise a new question. It needs data that did not suggest it.</text>
+<text x="24" y="286" font-size="13" fill="#191919" text-anchor="start" font-weight="600">Exceptions</text>
+<text x="140" y="286" font-size="13" fill="#5f6368" text-anchor="start">RQ1b followed a pilot on the same files, and was corrected and run again.</text>
+<text x="140" y="304" font-size="13" fill="#5f6368" text-anchor="start">RQ1d used data that had been seen before.</text>
+<text x="24" y="330" font-size="13" fill="#191919" text-anchor="start" font-weight="600">Not run yet</text>
+<text x="140" y="330" font-size="13" fill="#5f6368" text-anchor="start">The study with users (RQ5). Its criteria and report texts are written.</text>
+<text x="24" y="34" font-size="18" fill="#191919" text-anchor="start" font-weight="600">How a question is tested</text>
+<text x="24" y="56" font-size="13" fill="#5f6368" text-anchor="start">The order of work in the experiments on human translations (RQ1b to RQ1d, RQ6 to RQ8)</text>
+</svg>

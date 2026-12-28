@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 566" width="860" height="566" role="img" font-family="Segoe UI, Inter, Helvetica, Arial, sans-serif">
+<title>From a screen region to a translation</title>
+<desc>The program and the recognised text go to your terms, then to the translation memory, the cache and the engines; the answer is shown in a result window, a Watch card, the Lens or the guide.</desc>
+<defs><marker id="grey" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L9 4 L0 8 Z" fill="#5f6368"/></marker><marker id="blue" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L9 4 L0 8 Z" fill="#257de0"/></marker></defs>
+<rect x="0.5" y="0.5" width="859" height="565" rx="10" fill="#ffffff" stroke="#d5d9e0"/>
+<path d="M116 182 H126 Q134 182 134 174 V163 Q134 155 142 155 H152" fill="none" stroke="#5f6368" stroke-width="1.5" marker-end="url(#grey)"/>
+<path d="M116 198 H126 Q134 198 134 206 V217 Q134 225 142 225 H152" fill="none" stroke="#5f6368" stroke-width="1.5" marker-end="url(#grey)"/>
+<path d="M324 155 H364" fill="none" stroke="#257de0" stroke-width="1.5" marker-end="url(#blue)"/>
+<path d="M324 234 H364" fill="none" stroke="#5f6368" stroke-width="1.5" marker-end="url(#grey)"/>
+<path d="M644 199 H700" fill="none" stroke="#5f6368" stroke-width="1.5" marker-end="url(#grey)"/>
+<path d="M644 333 H700" fill="none" stroke="#5f6368" stroke-width="1.5" marker-end="url(#grey)"/>
+<path d="M504 272 V304" fill="none" stroke="#5f6368" stroke-width="1.5" marker-end="url(#grey)"/>
+<path d="M644 423 H700" fill="none" stroke="#5f6368" stroke-width="1.5" marker-end="url(#grey)"/>
+<path d="M504 362 V394" fill="none" stroke="#5f6368" stroke-width="1.5" marker-end="url(#grey)"/>
+<path d="M644 513 H700" fill="none" stroke="#5f6368" stroke-width="1.5" marker-end="url(#grey)"/>
+<path d="M504 452 V484" fill="none" stroke="#5f6368" stroke-width="1.5" marker-end="url(#grey)"/>
+<path d="M24 468 H678" stroke="#191919" stroke-width="1.5" stroke-dasharray="2 5" stroke-linecap="round"/>
+<path d="M364 504 H352 Q344 504 344 496 V431 Q344 423 352 423 H364" fill="none" stroke="#5f6368" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#grey)"/>
+<path d="M364 520 H338 Q330 520 330 512 V341 Q330 333 338 333 H364" fill="none" stroke="#5f6368" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#grey)"/>
+<path d="M768 126 V106 Q768 98 760 98 H512 Q504 98 504 106 V126" fill="none" stroke="#5f6368" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#grey)"/>
+<rect x="24" y="163" width="92" height="54" rx="6" fill="#ffffff" stroke="#8a919c" stroke-width="1.2"/>
+<text x="70" y="186" font-size="15" fill="#191919" text-anchor="middle" font-weight="600">F8,</text>
+<text x="70" y="205" font-size="13" fill="#191919" text-anchor="middle">then drag</text>
+<rect x="152" y="126" width="172" height="58" rx="6" fill="#eaf2fc" stroke="#257de0" stroke-width="1.2"/>
+<text x="164" y="150" font-size="15" fill="#191919" text-anchor="start" font-weight="600">Which program?</text>
+<text x="164" y="170" font-size="13" fill="#5f6368" text-anchor="start">process, title, website</text>
+<rect x="152" y="196" width="172" height="76" rx="6" fill="#ffffff" stroke="#8a919c" stroke-width="1.2"/>
+<text x="164" y="220" font-size="15" fill="#191919" text-anchor="start" font-weight="600">Which text?</text>
+<text x="164" y="240" font-size="13" fill="#5f6368" text-anchor="start">Tesseract, Windows</text>
+<text x="164" y="258" font-size="13" fill="#5f6368" text-anchor="start">OCR or RapidOCR</text>
+<rect x="364" y="126" width="280" height="146" rx="6" fill="#ffffff" stroke="#8a919c" stroke-width="1.2"/>
+<circle cx="388" cy="150" r="12" fill="#191919"/>
+<text x="388" y="155" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">1</text>
+<text x="410" y="155" font-size="15" fill="#191919" text-anchor="start" font-weight="600">Your terms, best match</text>
+<text x="378" y="186" font-size="13" fill="#5f6368" text-anchor="start">Glossary, domain packs, database.</text>
+<text x="378" y="204" font-size="13" fill="#5f6368" text-anchor="start">A term of the same domain gets +10,</text>
+<text x="378" y="222" font-size="13" fill="#5f6368" text-anchor="start">a term of another domain −10.</text>
+<text x="378" y="240" font-size="13" fill="#5f6368" text-anchor="start">If two are equal, this order decides.</text>
+<rect x="364" y="304" width="280" height="58" rx="6" fill="#ffffff" stroke="#8a919c" stroke-width="1.2"/>
+<circle cx="388" cy="328" r="12" fill="#191919"/>
+<text x="388" y="333" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">2</text>
+<text x="410" y="333" font-size="15" fill="#191919" text-anchor="start" font-weight="600">Memory</text>
+<text x="410" y="351" font-size="13" fill="#5f6368" text-anchor="start">a known sentence, other numbers</text>
+<text x="514" y="292" font-size="13" fill="#5f6368" text-anchor="start">no answer</text>
+<rect x="364" y="394" width="280" height="58" rx="6" fill="#ffffff" stroke="#8a919c" stroke-width="1.2"/>
+<circle cx="388" cy="418" r="12" fill="#191919"/>
+<text x="388" y="423" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">3</text>
+<text x="410" y="423" font-size="15" fill="#191919" text-anchor="start" font-weight="600">Cache</text>
+<text x="410" y="441" font-size="13" fill="#5f6368" text-anchor="start">same line as before</text>
+<text x="514" y="382" font-size="13" fill="#5f6368" text-anchor="start">no answer</text>
+<rect x="364" y="484" width="280" height="58" rx="6" fill="#ffffff" stroke="#8a919c" stroke-width="1.2"/>
+<circle cx="388" cy="508" r="12" fill="#191919"/>
+<text x="388" y="513" font-size="13" fill="#ffffff" text-anchor="middle" font-weight="600">4</text>
+<text x="410" y="513" font-size="15" fill="#191919" text-anchor="start" font-weight="600">Engines, in your order</text>
+<text x="410" y="531" font-size="13" fill="#5f6368" text-anchor="start">only Google is on by default</text>
+<text x="514" y="472" font-size="13" fill="#5f6368" text-anchor="start"></text>
+<text x="24" y="458" font-size="13" fill="#191919" text-anchor="start" font-weight="600">On your computer</text>
+<text x="24" y="489" font-size="13" fill="#191919" text-anchor="start" font-weight="600">May use the internet</text>
+<text x="24" y="508" font-size="13" fill="#5f6368" text-anchor="start">Text may leave, pictures never do.</text>
+<text x="24" y="526" font-size="13" fill="#5f6368" text-anchor="start">For password managers: no online</text>
+<text x="24" y="544" font-size="13" fill="#5f6368" text-anchor="start">engine, no history, no memory.</text>
+<text x="318" y="346" font-size="13" fill="#5f6368" text-anchor="end">answers are</text>
+<text x="318" y="364" font-size="13" fill="#5f6368" text-anchor="end">remembered</text>
+<rect x="700" y="126" width="136" height="416" rx="6" fill="#f6f7f9" stroke="#8a919c" stroke-width="1.2"/>
+<text x="714" y="155" font-size="15" fill="#191919" text-anchor="start" font-weight="600">Shown as</text>
+<text x="714" y="180" font-size="13" fill="#191919" text-anchor="start">result window</text>
+<text x="714" y="198" font-size="13" fill="#191919" text-anchor="start">Watch card</text>
+<text x="714" y="216" font-size="13" fill="#191919" text-anchor="start">Lens</text>
+<text x="714" y="234" font-size="13" fill="#191919" text-anchor="start">guide frame</text>
+<text x="680" y="90" font-size="13" fill="#5f6368" text-anchor="end">Save: the term goes into your glossary</text>
+<text x="24" y="34" font-size="18" fill="#191919" text-anchor="start" font-weight="600">From a screen region to a translation</text>
+<text x="24" y="56" font-size="13" fill="#5f6368" text-anchor="start">Each line of text stops at the first step that knows it. Only the last step can use the internet.</text>
+</svg>

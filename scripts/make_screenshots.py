@@ -15,6 +15,7 @@ Two kinds of picture:
 
 What is synthetic is the INPUT: the drawn desktop, the lines and the history. No online engine is called. One line of
 ``watch-mode`` is answered by the translation memory, which is seeded with one example (``assets/demo/demo.json``).
+The labels must not be those of the user study (``study/task_cards.md``): a participant may see these pictures before the session.
 ``MANIFEST.json`` records the Qt version, the platform and the date, so nobody can mistake the pictures for Windows captures.
 Offscreen Qt has no desktop compositor: no title bars, no DWM shadow, and only the fonts that this computer has.
 
@@ -180,8 +181,8 @@ def shoot_history(app) -> Shot:
     from ui.history_window import HistoryWindow
     ws = Workspace()
     now = datetime.now().replace(hour=9, minute=5)
-    captures = [("EXCEL.EXE", "Book1 - Excel", ["Freeze Panes", "Pivot Table", "Merge Cells"]),
-                ("Code.exe", "main.py - Visual Studio Code", ["Branch", "Stage Changes", "Pull Request"]),
+    captures = [("EXCEL.EXE", "Book1 - Excel", ["Page Break", "Pivot Table", "Merge Cells"]),
+                ("Code.exe", "main.py - Visual Studio Code", ["Branch", "Merge Conflict", "Pull Request"]),
                 ("chrome.exe", "Settings", ["Privacy and Security", "Reading List"]), ("chrome.exe", "Settings", OVERLAY_LINES)]
     for i, (process, title, lines) in enumerate(captures):
         context = context_of(process, title)
@@ -302,7 +303,7 @@ def shoot_context(app, process: str, title: str, heading: str, rows: Sequence[st
 def shoot_watch(app) -> Shot:
     from demo_desktop import Program
     from ui.watch import WatchController
-    program = Program("Code editor", "Source control", ("Staged Changes", "9 files changed"), ("Explorer", "Source Control", "Extensions"),
+    program = Program("Code editor", "Source control", ("Pull Request", "9 files changed"), ("Explorer", "Source Control", "Extensions"),
                       current=1, dark=True)
     with Stage(program, "Code.exe", "main.py - Visual Studio Code") as stage:
         watch = WatchController(stage.controller_owner)
@@ -369,8 +370,8 @@ def builders() -> Dict[str, Callable[..., Shot]]:
     out.update({
         FLOW: shoot_flow, "mode-bar": shoot_bar, "watch-mode": shoot_watch,
         "guide": shoot_guide,
-        "context-editor": lambda app: shoot_context(app, "Code.exe", "Code editor", "Source control", ("Branch", "Merge", "Stage Changes"), True),
-        "context-spreadsheet": lambda app: shoot_context(app, "EXCEL.EXE", "Spreadsheet", "Sheet tools", ("Branch", "Merge", "Freeze Panes"), False),
+        "context-editor": lambda app: shoot_context(app, "Code.exe", "Code editor", "Source control", ("Branch", "Merge", "Pull Request"), True),
+        "context-spreadsheet": lambda app: shoot_context(app, "EXCEL.EXE", "Spreadsheet", "Sheet tools", ("Branch", "Merge", "Pivot Table"), False),
         "first-run": shoot_first_run, "history": shoot_history, "glossary-manager": shoot_glossary,
         "domain-packs": shoot_packs, "study-mode": shoot_study,
         "settings-appearance": lambda app: shoot_settings(app, 0), "settings-engines": lambda app: shoot_settings(app, 3),

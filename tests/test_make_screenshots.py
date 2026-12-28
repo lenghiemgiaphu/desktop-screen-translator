@@ -40,6 +40,14 @@ class StaticTests(unittest.TestCase):
             self.assertTrue(source and (ROOT / source.group(1)).is_file(), image)
             self.assertRegex(image, r'alt="[^"]{10,}"')
 
+    def test_no_picture_shows_a_label_of_the_user_study(self):
+        """A participant may open the README before the session: the pictures must not translate a task card."""
+        cards = re.findall(r"^\| T\d+ \| \d \| [^|]+ \| ([^|]+) \|", (ROOT / "study" / "task_cards.md").read_text(encoding="utf-8"), re.M)
+        self.assertEqual(len(cards), 12)
+        text = (ROOT / "scripts" / "make_screenshots.py").read_text(encoding="utf-8")
+        for label in [*cards, "Staged Changes", "Freeze Panes"]:                 # the last two are close relatives of T1 and T7
+            self.assertNotIn(f'"{label}"', text)
+
     def test_the_script_draws_no_part_of_the_application(self):
         self.assertEqual(ms.OUT, ROOT / "assets" / "generated")
         text = (ROOT / "scripts" / "make_screenshots.py").read_text(encoding="utf-8")
