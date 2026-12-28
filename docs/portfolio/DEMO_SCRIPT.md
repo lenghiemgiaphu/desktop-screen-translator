@@ -14,7 +14,7 @@
 | 1:05-1:25 | A GitHub page in the browser | In a browser the website decides, not the browser. | "Context: GitHub (IDE)" |
 | 1:25-1:45 | Translation memory: capture "3 files changed", then "12 files changed"; badge *Memory* | It has learned the pattern, so the second capture asks no engine. | "Memory: no engine call" |
 | 1:45-2:05 | Settings > Translation engines | The picture stays on the computer; the text goes to the engines that are switched on. | "Screenshots never leave the PC" |
-| 2:05-2:40 | Figures 1 to 3 of the paper | Does the program's domain predict what human translators chose? In my tests: no gain. A small model finds a named button in another language better than the baselines, but it does not stay silent reliably, so I left it out of the app. | "No gain shown" / "Finding: yes. Refusing: not good enough" |
+| 2:05-2:40 | The three charts in `assets/charts/` | Does the program's domain predict what human translators chose? In my tests: no gain. A small model finds a named button in another language better than the baselines, but it does not stay silent reliably, so I left it out of the app. | "No gain shown" / "Finding: yes. Refusing: not good enough" |
 | 2:40-3:00 | The verdict on the user study, then the repository | The verdict of the study in the words of the paper, and what is still not measured. | The verdict, word for word |
 
 Checklist before recording: close private windows and notifications; use a clean profile; the bundled database must be switched on for "Branch"; try every shot once; check the Windows features you show against `docs/MANUAL_QA.md`.

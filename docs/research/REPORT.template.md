@@ -69,10 +69,15 @@ No claim of novelty or of superiority over general translation engines is made.
 
 1. **Context.** The foreground process, the window title and, in a browser, the website give a domain such as `ide` or `office` (`core/context_detector.py`, `core/web_context.py`).
 2. **Text recognition** turns the selected pixels into lines of text.
-3. **Lookup.** The first source with an answer wins: the user's glossary, term packs, a small bundled database, a memory of earlier translations, and last the translation engines, by default Google.
+3. **Lookup.** The best match in the user's glossary, the term packs and a small bundled database is taken; if two match equally well, this order decides. Without a match the application asks a memory of earlier translations,
+   then a cache, and last the translation engines, by default Google.
 4. **Result.** A small window shows the translation next to the original.
 
-The domain acts in step 3. A glossary entry of the same domain is raised by a fixed amount and one of a conflicting domain is lowered (`core/glossary.py`); the default engine gets the text without the domain. Study A tests the
+![The way of a captured text through the application](../../assets/diagrams/how-it-works.svg)
+
+*Figure 1. From a screen region to a translation. The numbers in the drawing are the stages of the lookup.*
+
+The domain acts in the lookup. A glossary entry of the same domain is raised by a fixed amount and one of a conflicting domain is lowered (`core/glossary.py`); the default engine gets the text without the domain. Study A tests the
 assumption behind that rule, not the whole application.
 
 A prototype of an on-screen guide (`core/guide.py`) translates the label that a pasted instruction names and frames the matching text. Study B tests ways to do that matching. Its trained models are not part of the
@@ -81,6 +86,10 @@ application. Study C tests the application as a person meets it.
 ## 4 Method
 All criteria were written down before the run that they judge. In studies A and B a hypothesis is *refuted* when any part of its criterion is missed. That says that the required effect was not shown; it does not prove that there is none.
 Study C separates the two cases (section 4.3).
+
+![The order of work: write down, tune, freeze, run the test, report](../../assets/diagrams/research-process.svg)
+
+*Figure 2. The order of work in studies A and B. Section 9.1 explains the exceptions.*
 
 ### 4.1 Study A
 **Data.** Vietnamese, Simplified Chinese, Japanese, Korean, French, German, Spanish and Russian translation files of 17 programs at pinned commits, with recorded hashes; 15 of
@@ -203,7 +212,7 @@ Here a program can give one term several answers, and a rule that knows only the
 
 ![Study A: change in matches when a rule follows the domain, with 95 % intervals](../../assets/charts/rq1-context.svg)
 
-*Figure 1. The main comparisons of study A. No rule reaches the gain that was required.*
+*Figure 3. The main comparisons of study A. No rule reaches the gain that was required.*
 
 ## 6 Results of study B
 ### 6.1 RQ6: finding one label among 30, and refusing
@@ -226,7 +235,7 @@ The advantage in finding does not carry over to refusing: in Vietnamese the best
 
 ![Study B: how often the right label is found, best baseline and trained encoder](../../assets/charts/rq6-rq7-finding.svg)
 
-*Figure 2. Finding the named label: first choice (RQ6) and among the first three (RQ7, next section).*
+*Figure 4. Finding the named label: first choice (RQ6) and among the first three (RQ7, next section).*
 
 ### 6.2 RQ7: marking up to three places
 Is the label among the first three?
@@ -286,7 +295,7 @@ In Vietnamese a seed for which no limit was found counts as giving no answers, s
 
 ![Study B: right answers with the second model, one dot per training seed](../../assets/charts/rq8-refusing.svg)
 
-*Figure 3. The second model against the bound for use. In no language do all seeds meet both bounds.*
+*Figure 5. The second model against the bound for use. In no language do all seeds meet both bounds.*
 
 <!-- if study = run -->
 <!-- if build = rehearsal -->

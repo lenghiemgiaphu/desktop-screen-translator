@@ -13,6 +13,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - The passages that only the author writes are in `docs/research/author_passages.md`, the sources in `docs/research/references.json`. An unknown source, or a typed measurement that no table contains, keeps the paper open.
 - **The paper and the portfolio texts are easier to read, with the same numbers.** The paper lists its questions and the criteria of study B in tables, says what *refuted* means, and describes the system and the
   limit used for RQ7. Deck, poster, pitches, demo script and one-page summaries now tell the same story as the paper, the negative results included.
+- The paper shows how the application works and the order of work (figures 1 and 2) and describes the lookup as the code does it.
 - `build_report.py --rehearsal` builds a stamped paper from synthetic study data. `--pdf` uses pandoc and Edge or Chrome instead of LaTeX. **Not yet tried on Windows.**
 
 ### Documentation

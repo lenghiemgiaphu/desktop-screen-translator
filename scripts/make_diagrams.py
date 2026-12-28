@@ -8,8 +8,8 @@
 ``research-map``      the research questions and, as dots, what each test said
 ``research-process``  the order of work of every experiment on human translations
 
-The dots of ``research-map`` are read from ``results/``. What was NOT RUN is typed here: when RQ3 or RQ5 has been run, change ``research_map`` and
-``research_process`` by hand. ``status.json`` stops the script when RQ3 has a result; the data of RQ5 are never in the repository, so nothing can remind you.
+The dots of ``research-map`` are read from ``results/``. What was NOT RUN is typed here: when RQ3 or RQ5 has been run, change ``research_map`` by hand.
+``research_process`` names no open study, because the final paper shows it after RQ5 has been run. ``status.json`` stops the script when RQ3 has a result; the data of RQ5 are never in the repository, so nothing can remind you.
 The look follows the result charts (``make_readme_charts.py``): a white card, one blue, and never colour alone, so it also works in black and white print.
 """
 from __future__ import annotations
@@ -209,7 +209,7 @@ def research_map() -> str:
 
 
 def research_process() -> str:
-    c = Canvas("How a question is tested", "The order of work in the experiments on human translations (RQ1b to RQ1d, RQ6 to RQ8)", 356,
+    c = Canvas("How a question is tested", "The order of work in the experiments on human translations (RQ1b to RQ1d, RQ6 to RQ8)", 326,
                "Write the criteria, tune on development data, freeze, run the test, let code apply the criteria. A result may raise a new question.")
     steps: Tuple[Tuple[str, Sequence[str]], ...] = (
         ("Write down", ("the hypothesis and", "what would", "refute it")),
@@ -233,8 +233,6 @@ def research_process() -> str:
     c.text(EDGE, 286, "Exceptions", SMALL, bold=True)
     c.text(at, 286, "RQ1b followed a pilot on the same files, and was corrected and run again.", SMALL, DIM)
     c.text(at, 304, "RQ1d used data that had been seen before.", SMALL, DIM)
-    c.text(EDGE, 330, "Not run yet", SMALL, bold=True)
-    c.text(at, 330, "The study with users (RQ5). Its criteria and report texts are written.", SMALL, DIM)
     return c.finish()
 
 

@@ -36,7 +36,7 @@ class DiagramTests(unittest.TestCase):
 
     def test_what_was_not_run_is_marked(self):
         self.assertEqual(diagrams.research_map().count(">NOT RUN<"), 2)                 # RQ5 and RQ3
-        self.assertIn("Not run yet", diagrams.research_process())
+        self.assertNotIn("Not run", diagrams.research_process())                       # the final paper shows it after the study
 
     def test_an_unclear_verdict_stops_the_script(self):
         with mock.patch.object(diagrams, "verdicts", return_value={"H6a vi": "not judged"}), self.assertRaises(ValueError):
