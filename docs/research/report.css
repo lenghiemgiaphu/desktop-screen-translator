@@ -17,6 +17,8 @@ tr { break-inside: avoid; }
 thead, tbody tr:nth-child(-n+3) { break-after: avoid; }
 figure { margin: 4mm 0 1mm; }
 figcaption { display: none; }
-img { display: block; width: 100%; max-width: 150mm; margin: 0 auto; break-inside: avoid; }
+img { display: block; width: 100%; max-width: 138mm; margin: 0 auto; break-inside: avoid; }
 blockquote { margin: 0 0 4mm; padding: 1mm 3mm; border-left: 2pt solid #b00020; }
-li { margin-bottom: 1.2mm; }
+p:has(+ ul), p:has(+ ol), p:has(+ table) { break-after: avoid; }
+ul, ol { margin: 0 0 2.4mm; padding-left: 6mm; }
+li { margin-bottom: 0.8mm; }

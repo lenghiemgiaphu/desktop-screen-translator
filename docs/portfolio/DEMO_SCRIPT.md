@@ -1,15 +1,20 @@
 # 3-minute demo video: script and shot list (you record it; use only screens with no private content)
 
-Rule: show only what really works on your machine today; if a step fails on camera, cut the claim, not the failure.
+**Rules**
+
+* Show only what really works on your machine today. If a step fails on camera, cut the claim, not the failure.
+* The video shows how the application works. It does not show that context makes translations better: study A found no gain.
+* Do not publish the video or send it to anyone who may take part before the user study is finished, and show none of the 12 labels of `study/task_cards.md`.
 
 | Time | Shot | Voice-over (rewrite in your words) | On-screen caption |
 | :-- | :-- | :-- | :-- |
-| 0:00-0:20 | Face or title card, then a menu in a foreign-language app | The problem: short UI text without context is ambiguous. | "Same word, different meaning" |
-| 0:20-0:50 | VS Code: capture "Branch" -> popup shows the IDE sense with the context pill | The app reads the foreground application and picks the matching term. | "Context: VS Code (IDE)" |
-| 0:50-1:15 | Word (or a form): capture "Branch" -> different sense | Same string, different application, different term. | "Context: Word (Office)" |
-| 1:15-1:40 | Browser tab on a site covered by a rule | Site-level context decides when the app is just "Chrome". | "Context: GitHub (IDE)" |
-| 1:40-2:05 | Translation memory: capture "3 files changed" then "12 files changed" -> badge *Memory* | Learned templates answer repeats without an engine call. | "Memory: no engine call" |
-| 2:05-2:30 | Privacy: Settings > Privacy / engines list; the Google hint | What leaves the machine, what does not. | "Screenshots never leave the PC" |
-| 2:30-3:00 | Terminal: `python -m experiments.run_all --quick`, then `results/status.json` | How I evaluated it, and what I have not measured yet. | "Evidence: reproducible; gaps listed" |
+| 0:00-0:20 | Title card, then a menu in a foreign-language app | Text on a screen is short, so one word can have several translations. | "One word, several translations" |
+| 0:20-0:45 | VS Code: capture "Branch"; the result window shows the programming sense and the context | The app reads which program is in front and looks for a term of that domain. | "Context: VS Code (IDE)" |
+| 0:45-1:05 | Word or LibreOffice: capture "Branch"; another sense | Same word, other program, other entry of the glossary. | "Context: Word (Office)" |
+| 1:05-1:25 | A GitHub page in the browser | In a browser the website decides, not the browser. | "Context: GitHub (IDE)" |
+| 1:25-1:45 | Translation memory: capture "3 files changed", then "12 files changed"; badge *Memory* | It has learned the pattern, so the second capture asks no engine. | "Memory: no engine call" |
+| 1:45-2:05 | Settings > Translation engines | The picture stays on the computer; the text goes to the engines that are switched on. | "Screenshots never leave the PC" |
+| 2:05-2:40 | Figures 1 to 3 of the paper | Does the program's domain predict what human translators chose? In my tests: no gain. A small model finds a named button in another language better than the baselines, but it does not stay silent reliably, so I left it out of the app. | "No gain shown" / "Finding: yes. Refusing: not good enough" |
+| 2:40-3:00 | The verdict on the user study, then the repository | The verdict of the study in the words of the paper, and what is still not measured. | The verdict, word for word |
 
-Checklist before recording: close private windows and notifications; use a clean profile; check the Windows features you show against `docs/MANUAL_QA.md`.
+Checklist before recording: close private windows and notifications; use a clean profile; the bundled database must be switched on for "Branch"; try every shot once; check the Windows features you show against `docs/MANUAL_QA.md`.

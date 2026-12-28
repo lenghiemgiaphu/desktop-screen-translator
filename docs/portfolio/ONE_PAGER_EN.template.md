@@ -1,25 +1,26 @@
 # Contextual UI Screen Translator - one-page summary
 
-**Problem.** Text on screen is short and has no context, so translation of UI terms is ambiguous ("Branch" in a code editor vs a
-company form). **Idea.** Read the foreground application and site and use it to choose terminology; add a learned translation
-memory and OCR tuned for UI text. **Scope of the claim.** This is a test of those mechanisms, not a claim to beat general engines.
+**Problem.** Text on a screen is short and has no sentence around it, so one word can have several translations ("Branch" in a code editor and in a
+company form). **Idea.** Let the running application choose the terminology. **What came out.** On translations that people wrote, following the domain of the program showed no gain.
+A trained model finds a named control in another language better than the baselines, but cannot refuse reliably when the control is missing. No claim is made to beat general engines.
 
-**What I built.** A Windows tray app (Python, PyQt5, Tesseract): hotkey -> drag over text -> popup with context-aware translation;
-glossary with application context, engine chain (online / offline / AI), SQLite translation memory, spaced-repetition study.
+**What I built.** A Windows tray app (Python, PyQt5, Tesseract): press a key, drag over text, read the translation next to it.
+A glossary with domains, a chain of engines (online, offline, AI), a memory of translations, flashcards.
 
-**Evidence (all numbers produced by `python scripts/build_report.py` from `results/`).**
-- Data: human translations from 17 open-source programs, eight languages, pinned by hash. Following the program's domain was compared with taking the most common translation.
-- Contested terms, difference in points with 95 % CI: Vietnamese {{natural.vi.effect}}, Simplified Chinese {{natural.zh_CN.effect}}: **no gain shown**.
-- As a soft weight on six new languages: {{soft.effect}}. On {{senses.marked.n_terms}} terms with several marked meanings: {{senses.marked.effect}}. No gain shown.
-- Finding a named control among 30 labels in another language, trained encoder minus best baseline: Vietnamese {{guide.vi.effect}}, Simplified Chinese {{guide.zh_CN.effect}}: supported. Refusing when the control is missing: **refuted**,
+**Evidence** (all numbers are filled in by `python scripts/build_report.py` from the result files; brackets are 95 % intervals)
+
+- **Data.** Human translations of 17 open-source programs in eight languages, at pinned commits. All limits were fixed before each run.
+- **Study A.** Following the program's domain minus taking the most common translation, in points: Vietnamese {{natural.vi.effect}}, Simplified Chinese {{natural.zh_CN.effect}}: **no gain shown**.
+  As a soft weight on six new languages: {{soft.effect}}. On {{senses.marked.n_terms}} terms with several marked meanings: {{senses.marked.effect}}. No gain shown.
+- **Study B.** Finding a named control among 30 labels in another language, trained encoder minus best baseline, in points: Vietnamese {{guide.vi.effect}}, Simplified Chinese {{guide.zh_CN.effect}}: **supported**. Refusing when the control is missing: **refuted**,
   also with a second model on six new programs in eight languages. Neither model is in the application. Lists of labels, not real screens.
 <!-- if study != not run -->
-- Study with {{study.n_participants}} acquaintances, 12 labels each. The application helps (saves at least 20 % of the time to a correct answer, no relevant loss of correct answers): **{{study.H5}}**.
+- **Study C.** {{study.n_participants}} acquaintances, 12 labels each. The application helps (saves at least 20 % of the time to a correct answer, no relevant loss of correct answers): **{{study.H5}}**.
 <!-- end -->
 <!-- if study = not run -->
-- Not run: user study.
+- **Study C**, with users: not run yet.
 <!-- end -->
-- Not run: text recognition on real screenshots. Translation memory and watch mode: checked on synthetic data only.
+- **Not run:** text recognition on real screenshots. Translation memory and watch mode: checked on synthetic data only.
 
-**Honest limits.** Windows-only features not verified by automated tests; Google default engine is unofficial; few programs per domain;
-AI assistance disclosed in `docs/AI_ASSISTANCE.md`.
+**Limits.** Few programs per domain. The Windows-only features are checked by hand, not by automated tests. The default Google engine is an unofficial endpoint.
+An AI assistant wrote most of the code; `docs/AI_ASSISTANCE.md` says what.

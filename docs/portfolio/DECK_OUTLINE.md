@@ -1,6 +1,15 @@
 # 10-slide deck outline
-1. Title + one-sentence claim (narrow, testable). 2. The problem: ambiguous UI strings (3 examples with screenshots you capture).
-3. Approach: context -> glossary -> memory -> engines (architecture diagram from `docs/ARCHITECTURE.md`). 4. Demo still frames.
-5. Research questions (context: RQ1b-RQ1d; finding and refusing a control: RQ6-RQ8) and what would refute them. 6. Data: human translations of open-source programs, pinned by hash.
-7. Results with confidence intervals, the negative ones first (no gain from context; refusing refuted), then finding a label (supported). 8. What is not measured (status table). 9. Privacy, ethics, licence,
-AI assistance. 10. What I learned and next steps.
+The deck follows the paper: three studies, the negative results first. Take every number from the output of `python scripts/build_report.py`; type none from memory.
+
+| Slide | One message | What is on it |
+| --: | :-- | :-- |
+| 1 | What can the translations of open-source programs teach a screen translator? | Title, name, one picture of the application |
+| 2 | One word, several translations | "Branch" in a code editor and in a spreadsheet, both captured by you |
+| 3 | The application lets the running program choose the term | Capture, context, lookup, result: four boxes |
+| 4 | It works as a tool | Two or three still frames of the demo |
+| 5 | Three questions, with the limits fixed before each run | Study A: does the domain predict the human translation? Study B: can a model find a named control, and stay silent when it is missing? Study C: does the application help people? |
+| 6 | Study A: following the domain showed no gain | Figure 1 of the paper; the data are human translations of open-source programs |
+| 7 | Study B: finding works better, refusing does not work well enough | Figures 2 and 3; no trained model is in the application |
+| 8 | Study C: the verdict on RQ5 | The verdict in the words of the paper, whatever it is. Before the study: the design and "not run" |
+| 9 | What this does not show | Lists of labels instead of real screens, few programs, acquaintances as participants, no test of text recognition on real screens; privacy; AI assistance |
+| 10 | What I learned and what comes next | Your own words (`REFLECTION_QUESTIONS.md`) |
