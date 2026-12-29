@@ -1,7 +1,7 @@
 # Threat model
 
 Scope: the Windows tray app (this repository). Method: assets -> trust boundaries -> STRIDE per boundary -> mitigations mapped to
-the tests that enforce them -> residual risks. Status: written by an AI assistant from the code and documents; **the owner must
+the tests that enforce them -> residual risks. Status: a draft made from the code and documents; **the owner must
 review it** (it is not a penetration test, and Windows-specific mitigations are unverified until `docs/MANUAL_QA.md` is run).
 
 ## 1. Assets

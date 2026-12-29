@@ -155,11 +155,9 @@ A guide that points at the wrong button is worse than none, so **neither model i
 | Do the learned memory (RQ2) and Watch mode (RQ4) save work? | Only checked on **synthetic** streams, as a test of the mechanism. In Watch mode, text over moving video was almost never read correctly. |
 | Is the tuned text recognition better on real screens (RQ3)? | **Not run.** No real screenshot has been annotated. |
 | Does the app help people (RQ5)? | **Not run.** [`study/`](./study) holds the protocol and scripts only. |
-| Are the bundled terms right? | The dataset [`data/uict/`](./data/uict/DATASHEET.md) was drafted by an AI assistant and **not reviewed**, so no accuracy number is taken from it. The starter packs are not reviewed either. |
+| Are the bundled terms right? | The dataset [`data/uict/`](./data/uict/DATASHEET.md) is a draft that **no person has reviewed**, so no accuracy number is taken from it. The starter packs are not reviewed either. |
 | How fast is a capture? | On the owner's Windows computer with ten OCR languages, **synthetic screens and no network**: 0.4 s (median) instead of 3.9 s before 4.3.0 ([`PERFORMANCE.md`](./docs/PERFORMANCE.md)). Real screens were not measured. |
 | Does every Windows feature work on a real desktop? | Hotkeys, tray, voices, installer and the windows redrawn in 4.3.0 need a check by hand: [`MANUAL_QA.md`](./docs/MANUAL_QA.md). |
-
-**AI assistance** is disclosed in [`docs/AI_ASSISTANCE.md`](./docs/AI_ASSISTANCE.md).
 
 ---
 

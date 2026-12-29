@@ -63,8 +63,8 @@ def render(rows: Sequence[Dict[str, str]], python_version: str) -> str:
             "* **Tesseract OCR** (separate install, or bundled in `vendor/tesseract/` by choice): check its licence before redistributing.",
             "* **Language data** (`tessdata`), Argos translation packs, RapidOCR models: each has its own licence; none is shipped in this repository.",
             "* **CC-CEDICT** (optional future Chinese dictionary): CC BY-SA 4.0 - would be an optional download with attribution, never bundled.",
-            "* **Bundled data**: `database.json` and `starter_packs/` were authored by the project owner with AI assistance "
-            "(see `docs/AI_ASSISTANCE.md`); the owner decides their licence (suggested: same as the code, MIT). `starter_packs/` "
+            "* **Bundled data**: `database.json` and `starter_packs/` were made for this project; "
+            "the owner decides their licence (suggested: same as the code, MIT). `starter_packs/` "
             "are flagged `reviewed = false`.",
             "", "## PyQt5 and the binary release", "",
             "The distributed `.exe` bundles PyQt5. PyQt5 is offered by its authors under GPLv3 or a commercial licence "

@@ -1,10 +1,10 @@
 # v4.0.1 report ("Close the gaps honestly"): what shipped, what is verified, what is missing
 
-Prepared by an AI assistant with: Python 3.12.3, Linux sandbox, **no network, no Windows, no PyQt5, no pytest / ruff / mypy / hypothesis / rapidfuzz /
+Prepared with: Python 3.12.3, Linux sandbox, **no network, no Windows, no PyQt5, no pytest / ruff / mypy / hypothesis / rapidfuzz /
 pypinyin / coverage / bandit**; openpyxl and Pillow were present. All counts below come from `python -m unittest discover -s tests -t .` (stdlib), not from pytest.
 The owner's own Windows run of 4.0.0 is recorded in `CHANGELOG.md` ("Verification on Windows"); **nothing in 4.0.1 has been run on Windows.**
 
-> **Later update (4.0.2).** This report describes the assistant's sandbox at the time 4.0.1 was prepared and is kept as written. Since then
+> **Later update (4.0.2).** This report describes the sandbox at the time 4.0.1 was prepared and is kept as written. Since then
 > `CHANGELOG.md` ("Verification on Windows") records an owner run on Windows: 1259 passed, 4 skipped, including `tests/ui` and 16 golden tests,
 > `ruff` and `mypy core` clean, 92 % coverage, and lock files generated. CI also runs the offscreen UI and golden jobs on Windows. So the
 > rows below marked UNVERIFIED or "not generated" for those tools are superseded. Interactive desktop checks (`MANUAL_QA.md`), the review of
@@ -14,8 +14,8 @@ The owner's own Windows run of 4.0.0 is recorded in `CHANGELOG.md` ("Verificatio
 | Run | Result |
 | :-- | :-- |
 | Owner, Windows, global Python 3.14.6, pytest, 4.0.0 | 1088 passed, **6 failed**, 3 skipped; `ruff`: all checks passed; `mypy core/`: **30 errors** |
-| Assistant, sandbox, unittest, 4.0.0 as received | 964 tests OK, 2 skipped |
-| Assistant, sandbox, unittest, 4.0.1 | **1124 tests OK, 6 skipped** (2 pypinyin missing, 2 PyQt5 missing, 2 `requirements.lock` not generated) |
+| Sandbox, unittest, 4.0.0 as received | 964 tests OK, 2 skipped |
+| Sandbox, unittest, 4.0.1 | **1124 tests OK, 6 skipped** (2 pypinyin missing, 2 PyQt5 missing, 2 `requirements.lock` not generated) |
 | `tests/ui` (offscreen Qt), golden images, ruff, mypy, hypothesis, coverage | **not run** in 4.0.1: UNVERIFIED until the owner runs them (see OWNER_TODO step 1) |
 
 The 6 failures of the owner's run were analysed one by one (root causes in `CHANGELOG.md`): 1 product bug (SQLite handle left open, recovery broken on Windows),

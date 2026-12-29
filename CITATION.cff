@@ -10,4 +10,4 @@ license: MIT
 repository-code: "https://github.com/lenghiemgiaphu/desktop-screen-translator"
 abstract: "A Windows tray application that uses the foreground application as context when translating text read from the screen, with an evaluation harness. Data and results status: see DESCRIPTION.md section 0 (and the \"Status and evidence\" section of README.md)."
 keywords: ["translation", "OCR", "context", "user interface", "terminology"]
-# identifiers: add the Zenodo DOI after the owner deposits a release (the assistant cannot mint one).
+# identifiers: add the Zenodo DOI after the owner deposits a release.

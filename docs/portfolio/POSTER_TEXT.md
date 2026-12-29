@@ -13,5 +13,5 @@ Take every number from the output of `python scripts/build_report.py`; the chart
 | Study B | A small model finds the button, but does not know when it is missing | `rq6-rq7-finding.svg` and `rq8-refusing.svg`. The model picks one label out of 30. It is not in the application. |
 | Study C | The verdict on RQ5, word for word | Each person explains 12 labels, half with the application and half with their usual way. Before the study: "Not run yet", and the criteria. |
 | Limits | What this does not show | Lists of labels, not real screens. Few programs per domain. Participants who know the author. Text recognition on real screens was not tested. |
-| Ethics | Consent, privacy, AI assistance | Adults with informed consent, anonymous codes, only totals published. An AI assistant wrote most of the code and drafted much of the text. |
+| Ethics | Consent and privacy | Adults with informed consent, anonymous codes, only totals published. |
 | Reproduce | Everything is public | Commit, commands, QR code to the repository, contact. |

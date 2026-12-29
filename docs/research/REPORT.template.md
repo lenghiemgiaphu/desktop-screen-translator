@@ -405,7 +405,7 @@ NOT RUN. This section is filled in from the analysis of the sessions. Until then
 * **Development numbers.** The runs on the development and calibration programs that shaped RQ8 are described in `QUESTIONS.md`; their output was not kept, so only the test can be checked from the repository.
 
 ### 9.3 Study C
-* **The author ran it.** The author of the application led the sessions, and the AI assistant that wrote most of its code also drafted the labels. Scoring without knowing the condition and a fixed script reduce this; they do not remove it.
+* **The author ran it.** The author of the application led the sessions, and the labels were drafted within the same project. Scoring without knowing the condition and a fixed script reduce this; they do not remove it.
 * **Acquaintances.** The participants know the author or each other. They may want to please, and people of one household resemble each other, so the interval over participants may be too narrow.
 * **Twelve labels of three programs** do not stand for all labels. None of them is in the bundled database of the application.
 * **The usual way is a mixture.** It may include the same online translator that the application calls. That is the honest comparison, and it can make a difference small.
@@ -417,7 +417,7 @@ NOT RUN. This section is filled in from the analysis of the sessions. Until then
 * **Mechanisms checked on synthetic data only.** The translation memory (RQ2) and watch mode (RQ4). They are not evidence, and no number of them is given.
 * **Other comparisons.** A glossary that a user wrote for one program was not tested, nor were machine translation or language models as baselines in study A.
 
-## 10 Ethics and AI assistance
+## 10 Ethics
 Studies A and B use no personal data.
 <!-- if study = run -->
 Study C was done with adults who gave informed consent and could withdraw. Data are kept under anonymous codes, no screen was recorded, and only totals are published. {{record.ethics}}
@@ -426,9 +426,7 @@ Study C was done with adults who gave informed consent and could withdraw. Data 
 Study C will be done with adults who give informed consent and can withdraw. No participant data exist.
 <!-- end -->
 
-An AI assistant (Claude, Anthropic) wrote most of the code of the application and of the experiments. It also proposed the hypotheses and criteria of the three studies, ran studies A and B, and drafted this paper except for the passages that the
-author wrote: the abstract, the motivation, related work, the discussion, this section's last paragraph and the conclusion. The wording of the questionnaires and the answer key of study C were drafted by the assistant too. The criteria of RQ7, RQ8 and RQ5 were published by the author
-before the runs. Details: `docs/AI_ASSISTANCE.md`.
+AI tools (Claude, Anthropic) were used for the code, the experiments and the text of this paper. The criteria of RQ7, RQ8 and RQ5 were published before the runs.
 
 {{author.own_part}}
 

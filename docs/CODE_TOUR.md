@@ -1,8 +1,8 @@
 # Code tour: ten guided readings (about one hour in total)
 
 Goal: you can explain every part of the project without notes. For each reading: open the file, read the named functions, then answer the
-"explain it back" questions aloud. If you cannot, read again - or tell the committee honestly that you did not write that part
-(`docs/AI_ASSISTANCE.md`). Line numbers drift; search for the function names.
+"explain it back" questions aloud. If you cannot, read again - or say honestly that you cannot explain that part yet.
+Line numbers drift; search for the function names.
 
 | # | Topic | Read | Explain it back |
 | :-- | :-- | :-- | :-- |

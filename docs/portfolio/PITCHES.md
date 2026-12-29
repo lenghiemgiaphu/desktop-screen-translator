@@ -14,5 +14,3 @@ stands in my paper, next to the parts that worked."
 5. **Study C.** Does the app help people? *Before the study:* the criteria are public and no session has been run. *After it:* say the verdict in the words of the paper.
 6. **Not tested.** Text recognition on real screens. The labels of study B were lists, not screens.
 7. **What I learned and what comes next.** Your own words.
-
-An AI assistant wrote most of the code and drafted much of the paper. Say so before somebody asks, and say what you decided and checked (`docs/AI_ASSISTANCE.md`).

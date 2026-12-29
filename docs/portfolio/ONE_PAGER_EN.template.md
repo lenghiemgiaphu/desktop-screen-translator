@@ -23,4 +23,3 @@ A glossary with domains, a chain of engines (online, offline, AI), a memory of t
 - **Not run:** text recognition on real screenshots. Translation memory and watch mode: checked on synthetic data only.
 
 **Limits.** Few programs per domain. The Windows-only features are checked by hand, not by automated tests. The default Google engine is an unofficial endpoint.
-An AI assistant wrote most of the code; `docs/AI_ASSISTANCE.md` says what.

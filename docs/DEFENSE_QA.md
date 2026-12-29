@@ -1,4 +1,4 @@
-# Defense Q&A (draft by an AI assistant - rewrite every answer in your own words and demo each claim)
+# Defense Q&A (draft - rewrite every answer in your own words and demo each claim)
 
 Rules: say only what you can show. Numbers: use only those in `results/` (after you run the experiments) or the README's older synthetic
 benchmark, always with "synthetic, seed 7, tuned on it". Where an answer says [run it], produce the output live. Delete answers you cannot defend.

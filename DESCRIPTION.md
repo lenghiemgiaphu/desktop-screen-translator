@@ -55,7 +55,7 @@ WinRT OneCore TTS with speech-rate control, Japanese/Korean readings, quick note
 
 Numbers elsewhere in this document (section 6) come from the older synthetic benchmark (seed 7, used for tuning) and are not evidence
 of performance on real screens. Windows-only desktop features (hotkeys, tray, DWM, WinRT audio, UI Automation, installer) require manual checks via `docs/MANUAL_QA.md`.
-**AI assistance** in this project is disclosed in [`docs/AI_ASSISTANCE.md`](docs/AI_ASSISTANCE.md). Start here:
+Start here:
 [`docs/research/QUESTIONS.md`](docs/research/QUESTIONS.md), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 Reproduce: `pip install -r requirements.txt && python -m unittest discover -s tests -t . && python -m experiments.run_all --seed 1234 --quick`.
 

@@ -35,4 +35,3 @@ Có bảng thuật ngữ theo lĩnh vực, chuỗi công cụ dịch (online, of
 - **Chưa chạy:** nhận dạng chữ trên ảnh chụp màn hình thật. Bộ nhớ dịch và chế độ theo dõi: chỉ kiểm tra trên dữ liệu tổng hợp.
 
 **Giới hạn.** Ít chương trình trong mỗi lĩnh vực. Tính năng riêng của Windows được kiểm tra bằng tay, không phải bằng test tự động. Engine Google mặc định là endpoint không chính thức.
-Trợ lý AI viết phần lớn mã nguồn; chi tiết trong `docs/AI_ASSISTANCE.md`.
