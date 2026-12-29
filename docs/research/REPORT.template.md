@@ -48,7 +48,7 @@ The numbers are those of the project's public list of questions, `docs/research/
 
 **Contributions.**
 
-1. A test of context on pinned open-source translation files, one program held out at a time, that needs no reference translations written by an AI.
+1. A test of context on pinned open-source translation files, one program held out at a time, that needs no reference translations made for the test.
 2. Three answers of study A, all negative, with refutation criteria that were written down before each run. The first run of RQ1b was corrected and repeated (section 9.1).
 3. A test, split by program, for finding and refusing a control across languages. A trained encoder finds more labels than every baseline; reliable refusing was not reached, with one model or with two.
 <!-- if study = run -->
@@ -94,7 +94,7 @@ Study C separates the two cases (section 4.3).
 ### 4.1 Study A
 **Data.** Vietnamese, Simplified Chinese, Japanese, Korean, French, German, Spanish and Russian translation files of 17 programs at pinned commits, with recorded hashes; 15 of
 them have a Vietnamese file and 16 a Korean one. The files are
-under GPL-family licences and are not redistributed; a script fetches them. A term has one to three words. An AI assistant assigned each program to a domain. Definitions: `UICT_NATURAL_PILOT.md`.
+under GPL-family licences and are not redistributed; a script fetches them. A term has one to three words. Each program was assigned to one domain (section 9.1). Definitions: `UICT_NATURAL_PILOT.md`.
 
 **Task.** One program is held out. From the translations of a term in the other programs, a rule guesses the held-out program's own translation. Only *contested* terms count,
 for which the programs, the held-out one included, use at least two answers.
@@ -115,10 +115,10 @@ RQ1c and RQ1d further ask that the gain exceeds the gains found with shuffled da
 
 ### 4.2 Study B
 **Data and split.** The same files, split by program: nine for training, one to choose the learning rate and the number of epochs, three to calibrate limits, four for the test (evince, gitg, inkscape, audacity). A *screen* is a list of
-30 labels that are neighbours in one file. On a *present* screen the named label is one of them; on an *absent* screen it is replaced by the next label of the file. Half of the screens are absent. The main results use English terms that no training program contains.
+30 labels that are neighbours in one file. On a *present* screen the named label is one of them; on an *absent* screen it is replaced by the next label of the file. Each of the 30 labels is the named one once, so one list gives 30 present and 30 absent screens. The main results use English terms that no training program contains.
 
 RQ6 is tested in Vietnamese and Chinese, RQ7 in the other six languages on the same four programs. RQ8 is tested in all eight languages on six further programs (gnucash, kicad, geany, transmission, poedit, dia), the first
-six of a list fixed in advance that had enough labels, with at most 50 screens per program and language.
+six of a list fixed in advance that had enough labels, with at most 50 lists per program and language.
 
 **Model.** `multilingual-e5-small` [@wang2024] is trained so that an English label lies closer to its translation than to the translations of its neighbours; the word embeddings stay frozen. It is trained three times with different random seeds.
 
@@ -417,7 +417,7 @@ NOT RUN. This section is filled in from the analysis of the sessions. Until then
 * **Mechanisms checked on synthetic data only.** The translation memory (RQ2) and watch mode (RQ4). They are not evidence, and no number of them is given.
 * **Other comparisons.** A glossary that a user wrote for one program was not tested, nor were machine translation or language models as baselines in study A.
 
-## 10 Ethics
+## 10 Ethics and tools
 Studies A and B use no personal data.
 <!-- if study = run -->
 Study C was done with adults who gave informed consent and could withdraw. Data are kept under anonymous codes, no screen was recorded, and only totals are published. {{record.ethics}}
@@ -426,7 +426,7 @@ Study C was done with adults who gave informed consent and could withdraw. Data 
 Study C will be done with adults who give informed consent and can withdraw. No participant data exist.
 <!-- end -->
 
-AI tools (Claude, Anthropic) were used for the code, the experiments and the text of this paper. The criteria of RQ7, RQ8 and RQ5 were published before the runs.
+Most of the code was written by Claude (Anthropic), and Gemini (Google) helped to explain technical terms; `docs/AI_ASSISTANCE.md` in the repository lists the use of AI tools.
 
 {{author.own_part}}
 

@@ -12,7 +12,8 @@ Reply to the owner in Vietnamese; code, comments, commits and repo docs stay in 
    - Never change an item's status to `reviewed`, fill in review or participant data, or tick MANUAL_QA for the owner.
    - Fix hypotheses and refutation criteria before a run; log changes in the Amendments table of `docs/research/QUESTIONS.md`.
    - Report negative results. Say NOT RUN / UNVERIFIED when that is the truth. Never tune on a frozen test split.
-3. **AI disclosure.** Record substantial AI work in `docs/AI_ASSISTANCE.md`. The owner's own entries are written by the owner.
+3. **AI disclosure stays short** (owner, 2026-12-29). `docs/AI_ASSISTANCE.md` and one sentence in section 10 of the paper name the tools; add no log of AI work and
+   no notes elsewhere. Never write that the owner wrote the code alone. Keep marks on unreviewed data (`draft_ai`): they are limits of the evidence.
    The owner studies the code after the final release: until then implement every part, unless the owner marks one as "mine".
 
 ## Architecture
@@ -20,8 +21,8 @@ Reply to the owner in Vietnamese; code, comments, commits and repo docs stay in 
 - `core/` Qt-free logic. `context_detector` + `web_context` (domain), `glossary` (fuzzy match, +/-10 context),
   `translator` (stores -> TM -> cache -> engines), `tm` + `placeholders` (templates), `engines/`, `ocr/`, `ocr_engine`.
 - `ui/` widgets; `overlay.py` is the popup, `result_card.py` one result in it. `ui/styles.py` holds all colours and is Qt-free.
-- `experiments/` X1-X3; `data/uict`, `data/screens`; `study/`; `scripts/`.
-- Lookup order: Glossary -> enabled packs -> Database -> memory/cache -> engines.
+- `experiments/` X1-X4 and X7-X9; `data/uict`, `data/screens`; `study/`; `scripts/`.
+- Lookup: best match among Glossary, enabled packs and Database (that order breaks ties) -> memory -> cache -> engines.
 
 ## Invariants
 - `core/` never imports Qt or `ui/`, including `core/ocr/` and `core/engines/` (`tests/test_architecture.py`).

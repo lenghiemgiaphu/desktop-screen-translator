@@ -60,5 +60,5 @@ Doubly divergent: 441 terms. Declared or doubly divergent: 928.
 
 **Consequence for X1 v2 (proposal; run later the same day, see `QUESTIONS.md`, RQ1b and RQ1c).** Do not label senses. Hold out one program at a time and predict its human translation from the other programs:
 same-domain programs (context) versus the most frequent translation overall (no context) versus a deliberately wrong domain. The gold is then a human
-translation that neither the app nor the assistant wrote, and style noise affects all arms alike. Limits: programs are few per domain, domains were
-assigned by the assistant, some PO files are old (2007 to 2014), and some translations are plain errors.
+translation that was not made for this project, and style noise affects all arms alike. Limits: programs are few per domain, domains were
+assigned by an AI tool, some PO files are old (2007 to 2014), and some translations are plain errors.

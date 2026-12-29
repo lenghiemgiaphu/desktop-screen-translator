@@ -4,7 +4,7 @@
 
 ## Motivation
 Evaluate whether the foreground application / site helps pick the right translation of ambiguous UI strings
-(RQ1 in `docs/research/QUESTIONS.md`). Created by the project owner with an AI assistant's help.
+(RQ1 in `docs/research/QUESTIONS.md`). Created for this project.
 
 ## Composition
 * Files: `uict_draft.jsonl` (items), `reviews.jsonl` (reviewer verdicts; **does not exist yet**), `example_reviews.jsonl`
@@ -39,8 +39,8 @@ typical, hand-written, contain no personal data.
 * Known weaknesses: several Vietnamese / Chinese glosses are judgement calls (e.g. Figma "Frame", Photoshop "Guide"
   in vi, Chrome "Profile" in zh); some terms may not be single UI strings in the current releases; gaming senses
   depend on the title.
-* **Contamination.** The project's `database.json`, the starter packs and these items were all drafted by the same assistant, so
-  on "seen" terms the shipped glossary agrees with the gold partly because one author wrote both. X1 therefore reports seen and
+* **Contamination.** The project's `database.json`, the starter packs and these items all come from the same source, so
+  on "seen" terms the shipped glossary agrees with the gold partly because one source wrote both. X1 therefore reports seen and
   unseen terms separately and labels every headline block (see `docs/research/QUESTIONS.md`, threats to validity).
 * **Small effective sample.** 168 terms, of which 143 are unseen; per-language ambiguity subsets are smaller still. Wide
   intervals are expected and are the honest result.

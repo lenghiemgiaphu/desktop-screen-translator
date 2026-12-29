@@ -46,7 +46,7 @@ No claim of "state of the art", "outperforms" or "novel" is made anywhere in the
   shipped KBs means: context selects senses correctly *when the glossary has them*, but the shipped data are too small
   to matter - report exactly that.
 * **Known limits.** `oracle` coverage is perfect by construction (a mechanism test). The shipped KB and the UICT draft
-  were authored with the same assistant, so overlap is not independent evidence of real-world coverage. The MT-only
+  come from the same source, so overlap is not independent evidence of real-world coverage. The MT-only
   baseline needs an engine; it is `NOT RUN` unless the owner records answers (`--mt-answers`).
 
 ### Threats to validity of RQ1 (added in 4.0.1, before any reportable result)
@@ -54,9 +54,9 @@ No claim of "state of the art", "outperforms" or "novel" is made anywhere in the
 1. **Non-independent items.** 375 items but 168 distinct terms (65 of 167 in 4.0.0). Item-level tests treat every item as an
    independent trial; with items nested in terms, they overstate certainty (synthetic demonstration with clustering changing the
    answer: `tests/test_experiments.py::ClusterStatsTests`). Mitigation: terms are resampled / compared as units.
-2. **Contamination by shared authorship.** The shipped `database.json`, the starter packs and the UICT items were drafted by the
-   same assistant. A term present in both ("seen": 61 of 375 items, 25 terms at 4.0.1, computed by `scripts/uict_tools.py overlap`)
-   can look correct because one author wrote both sides. Mitigation: X1 reports seen and unseen separately; the headline uses
+2. **Contamination by shared authorship.** The shipped `database.json`, the starter packs and the UICT items come from the
+   same source. A term present in both ("seen": 61 of 375 items, 25 terms at 4.0.1, computed by `scripts/uict_tools.py overlap`)
+   can look correct because one source wrote both sides. Mitigation: X1 reports seen and unseen separately; the headline uses
    unseen terms; seen-term numbers are labelled coverage-dependent and contaminated.
 3. **The oracle is a mechanism test.** Its glossary is built from the gold of the same items, so coverage is perfect and the number
    measures sense selection only. On unseen terms the oracle-free (shipped-KB) comparison has almost no coverage, so the effect of
@@ -94,7 +94,7 @@ domain agree 3 to 9 points more often than programs of different domains, so the
   result is not claimed for programs outside this set.
 * **Secondary, fixed in advance:** all cases; `other_team` (a GNOME program is never predicted from another GNOME program); `one_vote` (one random program of the
   same domain versus one of another domain, which removes the advantage of having more votes).
-* **Known limits.** Domains were assigned by the assistant, `media` and `system` are not domains of the app, few programs per domain, some old or wrong
+* **Known limits.** Domains were assigned by an AI tool, `media` and `system` are not domains of the app, few programs per domain, some old or wrong
   translations, exact match punishes synonyms in every arm. The arms model the app's rule (a matching domain wins, otherwise ordinary order); OCR, window
   detection and the shipped glossaries are not tested. MT / LLM baselines: NOT RUN.
 
@@ -424,7 +424,7 @@ The guide in the app (`core/guide.py`) uses the text baseline `translate` descri
 ## RQ7 - Does marking up to three places work where a single answer was refuted?
 
 Written on 2026-12-24 after the result of RQ6, before the experiment (X8, `experiments/x8_shortlist.py`) was run on any program. **Status: ran once on 2026-12-25. H7a is supported in all six languages, H7b in four of six (refuted in ko and de).**
-The assistant chose this follow-up while the owner was away; the owner published the criteria before the run.
+The criteria were published before the run.
 
 * **Why.** H6b was refuted: a single confident answer is too often a close relative of a missing control. The guide could instead mark up to three places and let the user choose. That is honest only if few places
   are marked and if often nothing is marked when the control is absent; three marks on every screen would help nobody.
@@ -468,8 +468,7 @@ The assistant chose this follow-up while the owner was away; the owner published
 
 ## RQ8 - Can a second model that reads both labels together tell when the control is not there?
 
-Written on 2026-12-25 after the results of RQ6 and RQ7. **Status: ran once on 2026-12-25. H8a is supported in five of eight languages, H8b is refuted in all eight.** The assistant chose this follow-up while the owner was away;
-the owner published the criteria and agreed to the download before the run.
+Written on 2026-12-25 after the results of RQ6 and RQ7. **Status: ran once on 2026-12-25. H8a is supported in five of eight languages, H8b is refuted in all eight.** The criteria were published before the run.
 
 * **Why.** H6b was refuted: when the control is missing, the encoder points at a close relative. A look at such mistakes on the development and calibration programs of RQ6 shows one pattern: mostly a single word differs
   ("Minimum GOP size" for "Maximum GOP size", "Install Windows Service" for "Uninstall Windows Service"). The encoder turns a label into one vector before anything is compared, and these vectors are nearly equal.

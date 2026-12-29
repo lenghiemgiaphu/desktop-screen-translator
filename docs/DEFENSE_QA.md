@@ -31,7 +31,7 @@ benchmark, always with "synthetic, seed 7, tuned on it". Where an answer says [r
 21. **Why McNemar?** Paired binary outcomes (same items, two conditions); exact test for small discordant counts.
 22. **Why bootstrap and Holm?** CI of the accuracy difference without distribution assumptions; Holm controls the family-wise error over the primary tests named for each question before the run; everything else is labelled secondary.
 23. **What is the oracle KB and why is it not cheating?** It is labelled a mechanism test (perfect coverage by construction); I never present it as coverage.
-24. **Is UICT reliable?** Not yet: 375 AI-drafted items over 168 distinct terms (the unit of analysis), none reviewed, no agreement statistic. After review I report Cohen's kappa. [show `uict_tools.py stats`]
+24. **Is UICT reliable?** Not yet: 375 draft items over 168 distinct terms (the unit of analysis), none reviewed, no agreement statistic. After review I report Cohen's kappa. [show `uict_tools.py stats`]
 25. **What is Cohen's kappa and why undefined sometimes?** Chance-corrected agreement; undefined if a rater never varies.
 26. **Why only 168 terms?** Time; items of one term are not independent, so the honest sample size is the number of terms (168 of 375 items, 34 of them re-statements in a browser context), and the statistics resample terms.
 27. **How do you avoid test-on-train?** Test programs, languages and criteria fixed before each run, and new programs for RQ8; a frozen test split for real screenshots (tooling built, no screenshot yet); reviewed-only guard; synthetic seed 7 declared contaminated.
@@ -55,8 +55,8 @@ benchmark, always with "synthetic, seed 7, tuned on it". Where an answer says [r
 ## E. Limitations and reflection
 39. **What does not work / is unverified?** Windows-only behaviour (hotkeys, DWM, Lens click-through, clipboard fallback) was written without a Windows desktop; see `docs/MANUAL_QA.md`.
 40. **What would you do differently?** Start with the real-screenshot set and a reviewed dataset before building features; get a second reviewer early.
-41. **What is the biggest risk to your conclusions?** Study A: few programs per domain, and domains assigned by an AI assistant. Study B: lists of labels, not real screens, and only four and six test programs. User study: I run it myself, with people who know me. The AI-drafted UICT items are not used for any result.
-42. **How did you use AI?** See `docs/AI_ASSISTANCE.md` - fill in what you designed, tested and found; do not claim more.
+41. **What is the biggest risk to your conclusions?** Study A: few programs per domain, and domains assigned by an AI tool. Study B: lists of labels, not real screens, and only four and six test programs. User study: I run it myself, with people who know me. The unreviewed UICT items are not used for any result.
+42. **How did you use AI?** Claude wrote most of the code, Gemini explained technical terms (`docs/AI_ASSISTANCE.md`). Say what you decided and tested yourself; do not claim more.
 43. **Which part can you explain best / least?** Be honest; use `docs/CODE_TOUR.md` to close gaps.
 44. **What would you build next?** Real-screenshot OCR evaluation, watch mode measured on real films and games, reviewed UICT >= 300 items, PySide6 migration.
 45. **Why should we believe your numbers?** Every number in the report comes from a script and a result file stamped with commit and environment; the experiments on translations need the pinned files and, for RQ6 to RQ8, the trained weights; the report build refuses draft / stale results.

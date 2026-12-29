@@ -5,7 +5,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ### Website
 - **A page that introduces the project** (`site/`, built by `scripts/build_site.py`): a demo that can be dragged over, the results including the refuted hypotheses, what has not been tested, and the download. Its charts are drawn
-  from `results/` when it is built, and a test keeps the labels of the user study off the page. `.github/workflows/pages.yml` publishes it once GitHub Pages is switched on. The application is unchanged.
+  from `results/` when it is built, and a test keeps the labels of the user study off the page. `.github/workflows/pages.yml` publishes it on GitHub Pages. The application is unchanged.
 
 ### Research
 - **The paper is ready for the user study.** Method and results of RQ5 are in the report template, with a text for every possible verdict that was written before the study. `build_report.py --final` needs RQ5, but not
@@ -17,6 +17,7 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - `build_report.py --rehearsal` builds a stamped paper from synthetic study data. `--pdf` uses pandoc and Edge or Chrome instead of LaTeX. **Not yet tried on Windows.**
 
 ### Documentation
+- The paper says how one list of 30 labels gives 30 present and 30 absent screens; before, the number of terms seemed too large for the number of screens.
 - **New diagrams** of the application, of the research questions with their results, and of the order of work, for the README, the paper and the poster (`scripts/make_diagrams.py`). They replace the Mermaid drawings of the README
   and `DESCRIPTION.md`. The old one said that the first store with an answer wins; in fact the best match of all stores wins, and the order decides only between equal matches.
 - Four README pictures showed labels of the user study, or close relatives, or a translation of one. They now show other labels, and a test keeps the labels of the task cards out of the script that makes the pictures.
