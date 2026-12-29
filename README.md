@@ -248,4 +248,6 @@ what they paint; [`MANIFEST.json`](./assets/generated/MANIFEST.json) records how
 
 ## License
 
+Most of the code was written with Claude (Anthropic); the [paper](./docs/research/paper/paper.tex) states who did what.
+
 Source code is licensed under **MIT** — see [`LICENSE`](./LICENSE). Packaged binaries bundle PyQt5 and are distributed under **GPL-3.0-or-later** terms (optional `pykakasi` is also GPL-3.0 if installed/bundled); see [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).

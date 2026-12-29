@@ -1,5 +1,5 @@
 # Poster text (A1)
-Take every number from the output of `python scripts/build_report.py`; the charts are in `assets/charts/`, the drawings in `assets/diagrams/`. After the user study, change RQ5 in `scripts/make_diagrams.py` before you print `research-map.svg`; it says NOT RUN. Large type for the titles of the boxes: they alone must tell the story.
+Take every number from the paper (`docs/research/paper/paper.tex`); the charts are in `assets/charts/`, the drawings in `assets/diagrams/`. After the user study, change RQ5 in `scripts/make_diagrams.py` before you print `research-map.svg`; it says NOT RUN. Large type for the titles of the boxes: they alone must tell the story.
 
 **Title:** What can the translations of open-source programs teach a screen translator?
 

@@ -56,7 +56,6 @@ benchmark, always with "synthetic, seed 7, tuned on it". Where an answer says [r
 39. **What does not work / is unverified?** Windows-only behaviour (hotkeys, DWM, Lens click-through, clipboard fallback) was written without a Windows desktop; see `docs/MANUAL_QA.md`.
 40. **What would you do differently?** Start with the real-screenshot set and a reviewed dataset before building features; get a second reviewer early.
 41. **What is the biggest risk to your conclusions?** Study A: few programs per domain, and domains assigned by an AI tool. Study B: lists of labels, not real screens, and only four and six test programs. User study: I run it myself, with people who know me. The unreviewed UICT items are not used for any result.
-42. **How did you use AI?** Claude wrote most of the code, Gemini explained technical terms (`docs/AI_ASSISTANCE.md`). Say what you decided and tested yourself; do not claim more.
-43. **Which part can you explain best / least?** Be honest; use `docs/CODE_TOUR.md` to close gaps.
-44. **What would you build next?** Real-screenshot OCR evaluation, watch mode measured on real films and games, reviewed UICT >= 300 items, PySide6 migration.
-45. **Why should we believe your numbers?** Every number in the report comes from a script and a result file stamped with commit and environment; the experiments on translations need the pinned files and, for RQ6 to RQ8, the trained weights; the report build refuses draft / stale results.
+42. **Which part can you explain best / least?** Be honest; use `docs/CODE_TOUR.md` to close gaps.
+43. **What would you build next?** Real-screenshot OCR evaluation, watch mode measured on real films and games, reviewed UICT >= 300 items, PySide6 migration.
+44. **Why should we believe your numbers?** Every number in the report comes from a script and a result file stamped with commit and environment; the experiments on translations need the pinned files and, for RQ6 to RQ8, the trained weights; the report build refuses draft / stale results.

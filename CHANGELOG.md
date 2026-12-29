@@ -8,13 +8,15 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
   from `results/` when it is built, and a test keeps the labels of the user study off the page. `.github/workflows/pages.yml` publishes it on GitHub Pages. The application is unchanged.
 
 ### Research
-- **The paper is ready for the user study.** Method and results of RQ5 are in the report template, with a text for every possible verdict that was written before the study. `build_report.py --final` needs RQ5, but not
+- **The paper is one LaTeX file**, `docs/research/paper/paper.tex`: figures, tables and references are inside, and it compiles with pdfLaTeX or on Overleaf without any script. It replaces the Markdown template, the
+  separate passages of the author and the PDF made by a browser. `build_report.py` now compares every quoted number of the paper with `results/`; `--study` writes the values of the user study after it has been run.
+- **The paper is ready for the user study.** Method and results of RQ5 are in the paper, with a text for every possible verdict that was written before the study. `build_report.py --final` needs RQ5, but not
   the test of text recognition on real screens (RQ3); the paper states that as a limit and draws no conclusion about it.
-- The passages that only the author writes are in `docs/research/author_passages.md`, the sources in `docs/research/references.json`. An unknown source, or a typed measurement that no table contains, keeps the paper open.
+- `docs/research/references.json` records what was opened to check each source of the paper.
 - **The paper and the portfolio texts are easier to read, with the same numbers.** The paper lists its questions and the criteria of study B in tables, says what *refuted* means, and describes the system and the
   limit used for RQ7. Deck, poster, pitches, demo script and one-page summaries now tell the same story as the paper, the negative results included.
 - The paper shows how the application works and the order of work (figures 1 and 2) and describes the lookup as the code does it.
-- `build_report.py --rehearsal` builds a stamped paper from synthetic study data. `--pdf` uses pandoc and Edge or Chrome instead of LaTeX. **Not yet tried on Windows.**
+- `build_report.py --rehearsal` tests the way from the study files to the paper with synthetic data, and stamps the paper.
 
 ### Documentation
 - The paper says how one list of 30 labels gives 30 present and 30 absent screens; before, the number of terms seemed too large for the number of screens.
@@ -225,7 +227,7 @@ This version closes the feature work: from here on only fixes.
   (+0.4 points). Lookup behaviour is therefore unchanged.
 - `scripts/uict_natural_pilot.py`, `data/uict_natural/`, `docs/research/UICT_NATURAL_PILOT.md`: feasibility count of naturally ambiguous UI terms in the translations
   of 17 open-source programs (pinned commits; no translation is copied into this repository). Exploratory, not evidence for RQ1.
-- `CLAUDE.md` and `.claude/` (working rules for the AI assistant; a hook and deny rules that stop it from publishing to GitHub).
+- `CLAUDE.md` and `.claude/` (working rules; a hook and deny rules against publishing to GitHub by accident).
 ### Documentation
 - README: working `git clone` command; states where application context does and does not apply. `CITATION.cff`: current repository URL.
 - `docs/research/QUESTIONS.md`: records that the X1 oracle comparison is close to true by construction, and two translation-memory defects.
@@ -337,7 +339,7 @@ Python 3.12.3 on Linux, stdlib `unittest`: **1124 tests OK, 6 skipped** (pypinyi
 - One-time hint about the unofficial default engine (`core/engine_hint.py`, config `engine_hint_shown`, EN/VI strings).
 - Research harness `experiments/` (X1 context ablation, X2 translation memory, stats, provenance, `run_all`).
 - UICT dataset draft (167 items, all `draft_ai`) and `scripts/uict_tools.py`; user-study toolkit `study/`; `scripts/build_report.py`.
-- Documents: research questions, datasheet, review workflow, decisions #31-#38, AI assistance, threat model, owner to-do, portfolio pack.
+- Documents: research questions, datasheet, review workflow, decisions #31-#38, threat model, owner to-do, portfolio pack.
 ### Not done
 - Track P1-P6 (watch mode, explain, CJK reading, hover precision, vision, compare); X3-X5; Windows verification; the PySide6 option.
 
