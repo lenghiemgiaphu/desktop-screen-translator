@@ -10,7 +10,10 @@ a comment: ``%= natural.vi.rate_a natural.zh_CN.rate_a`` at the end of the row, 
 (exit 1) when:
   * a named value is not in that line, or not in the order of the names;
   * the paper contains a decimal number that no named result and no fixed criterion explains;
+  * a number from synthetic data (``synthetic.*``) stands outside the section "Checks on synthetic data";
   * a result file is missing, marked NOT FOR REPORTING / synthetic, or stale (the sha256 of an input file differs from the recorded one).
+
+``code.ocr_engine.FAST_PATH_CONF`` is a constant of the application, read from its source file, so the paper describes the code as it is.
 
 The sentences for every outcome of the user study stand in ``paper.tex`` as ``\\whenstudy{H5}{refuted}{...}``. They were written before the
 study, so that the result cannot colour them; ``--study`` only supplies the values that choose between them.
@@ -24,12 +27,15 @@ In the Markdown templates of docs/portfolio/, ``{{natural.vi.effect}}`` is a num
 from __future__ import annotations
 
 import argparse
+import ast
+import csv
 import hashlib
 import importlib.util
 import json
 import re
 import sys
 from datetime import date
+from decimal import ROUND_HALF_UP, Decimal
 from functools import lru_cache
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence
@@ -95,9 +101,92 @@ def p_value(x) -> str:
     return "< 0.001" if float(x) < 0.001 else f"= {float(x):.{3 if float(x) < 0.1 else 2}f}"
 
 
-REPORTED = ("x1_natural", "x1_soft", "x1_senses", "x7_guide", "x8_shortlist", "x9_verify")     # experiments on human translations; everything else is not quoted
+REPORTED = ("x1_natural", "x1_soft", "x1_senses", "x7_guide", "x8_shortlist", "x9_verify")     # experiments on human translations; synthetic results have their own names below
 SHORTLIST_LANGS = ("ja", "ko", "fr", "de", "es", "ru")
 Registry = Dict[str, Callable[[], str]]
+
+
+# ------------------------------------------------------------------- synthetic checks and constants of the code
+SYNTHETIC = "synthetic."                                # names with this prefix may stand in one section of the paper only
+CODE = {"ocr_engine": "core/ocr_engine.py", "ocr_base": "core/ocr/base.py", "glossary": "core/glossary.py", "placeholders": "core/placeholders.py",
+        "tm": "core/tm.py", "chain": "core/engines/chain.py", "translator": "core/translator.py", "corrections": "core/corrections.py",
+        "watch": "core/watch.py", "guide": "core/guide.py"}
+
+
+def constants(path: Path) -> Dict[str, str]:
+    """The module's constants whose value is written out in its source. The module is not imported, so its packages need not be installed."""
+    found: Dict[str, str] = {}
+    for node in ast.parse(path.read_text(encoding="utf-8")).body:
+        if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name) and node.targets[0].id.isupper():
+            try:
+                value = ast.literal_eval(node.value)
+            except ValueError:
+                continue
+            if type(value) in (int, float):
+                found[node.targets[0].id] = f"{value:.10g}"
+            elif isinstance(value, tuple) and all(type(v) in (int, float) for v in value):
+                found[node.targets[0].id] = ", ".join(f"{v:.10g}" for v in value)
+    return found
+
+
+def load_synthetic(path: Path) -> List[dict]:
+    """The rows of a synthetic check. The label in the first line is required, so no other result can come in this way."""
+    if not path.exists():
+        raise ReportError(f"{path.name}: result missing (the experiment has not been run)")
+    label, _, table = path.read_text(encoding="utf-8").partition("\n")
+    if not label.startswith("# SYNTHETIC"):
+        raise ReportError(f"{path.name}: not marked as synthetic")
+    return list(csv.DictReader(table.splitlines()))
+
+
+def synthetic_registry(results: Path) -> Registry:
+    """Checks of a mechanism on synthetic data (X2, X4 and the older benchmark of text recognition). None of them is evidence about real use."""
+    @lru_cache(maxsize=None)
+    def rows(name: str) -> List[dict]:
+        return load_synthetic(results / f"{name}.csv")
+
+    @lru_cache(maxsize=None)
+    def images() -> dict:
+        return json.loads((ROOT / "docs" / "benchmark_results.json").read_text(encoding="utf-8"))
+
+    def errors(case: str) -> str:
+        """Character / word error rate in percent for the three methods."""
+        cases = list(images()) if case == "mean" else [case]
+        return ", ".join(" / ".join(f"{100 * sum(images()[c][method][key] for c in cases) / len(cases):.1f}" for key in ("cer", "wer"))
+                         for method in ("raw", "prototype", "adaptive"))
+
+    reg: Registry = {}
+    for case in ("light_menu", "dark_menu", "dark_ide", "dark_code", "stem_expr", "small_font", "paragraph", "mean"):
+        reg[f"{SYNTHETIC}ocr.{case}"] = lambda case=case: errors(case)
+        if case != "mean":
+            reg[f"{SYNTHETIC}ocr.{case}.blocks"] = lambda case=case: ", ".join(f"{100 * images()[case][m]['blocks_ok']:.0f}" for m in ("raw", "prototype", "adaptive"))
+    for stream, langs in (("static", ("vi", "ru", "ja")), ("templated", ("vi", "ru", "ja")), ("mixed", ("vi", "ru", "ja")),
+                          ("adversarial", ("vi", "fr", "ru", "ja", "ko"))):
+        for lang in langs:
+            def cell(key: str, stream: str = stream, lang: str = lang) -> str:
+                return str(_pick(rows("x2_translation_memory_replay"), stream=stream, lang=lang)[key])
+            name = f"{SYNTHETIC}tm.{stream}.{lang}"
+            reg[f"{name}.calls"] = lambda cell=cell: f"{cell('calls_cache_only')}, {cell('calls_cache_plus_tm')}"
+            reg[f"{name}.saved"] = lambda cell=cell: pct(cell("reduction_vs_cache_only"))
+            reg[f"{name}.agreement"] = lambda cell=cell: pct(cell("agreement_cache_plus_tm"))
+            reg[f"{name}.wrong"] = lambda cell=cell: "{} of {}: {} [{}, {}]".format(
+                cell("wrong_reuse"), cell("tm_answered"), *(points(cell(f"wrong_reuse_{k}")) for k in ("rate", "ci95_lo", "ci95_hi")))
+    for kind in ("idle", "plain", "typed", "fade", "video"):
+        def look(key: str, kind: str = kind) -> str:
+            return str(_pick(rows("x4_watch_summary"), kind=kind, policy="gate")[key])
+
+        def share(key: str, look=look) -> str:
+            """In percent. The table holds four digits, so a half is rounded up as in QUESTIONS.md and not by its binary neighbour."""
+            return str((Decimal(look(key)) * 100).quantize(Decimal("0.1"), ROUND_HALF_UP) + 0)
+        name = f"{SYNTHETIC}watch.{kind}"
+        reg[f"{name}.saved"] = lambda share=share: "{} [{}, {}]".format(*(share(k) for k in ("saved", "saved_ci95_lo", "saved_ci95_hi")))
+        reg[f"{name}.recall"] = lambda share=share: "{} [{}, {}]".format(*(share(k) for k in ("recall_diff", "recall_diff_ci95_lo", "recall_diff_ci95_hi")))
+        reg[f"{name}.read"] = lambda share=share: f"{share('read_correctly_naive')} / {share('read_correctly')}"
+    return reg
+
+
+def code_registry() -> Registry:
+    return {f"code.{module}.{name}": lambda value=value: value for module, path in CODE.items() for name, value in constants(ROOT / path).items()}
 
 
 # --------------------------------------------------------------------------------- user study (RQ5)
@@ -266,7 +355,7 @@ def build_registry(results: Path, study_results: Path, input_roots: Dict[str, Di
         return lambda: join_seeds([limited(row(name, table, arm=f"tuned_{s}", **where), key, fmt) for s in (1, 2, 3)])
 
     reg: Registry = {
-        **study_registry(study_results, study_data, rehearsal),
+        **study_registry(study_results, study_data, rehearsal), **synthetic_registry(results), **code_registry(),
         "soft.weight": lambda: str(doc("x1_soft")["meta"]["weight"]),
         "soft.verdict": lambda: str(doc("x1_soft")["verdict"]),
         "soft.shuffle_p": lambda: p_value(doc("x1_soft")["shuffle_check"]["p"]),
@@ -381,10 +470,12 @@ def check_paper(tex: str, registry: Registry) -> List[str]:
     problems: List[str] = []
     lines = tex.split("\n")
     first, last = lines.index(r"\begin{document}"), next(i for i, line in enumerate(lines) if line.startswith(r"\begin{thebibliography}"))
-    in_figure = False
+    in_figure = in_synthetic = False
     for i in range(first, last):
         line, below = lines[i], lines[i + 1]
         in_figure = (in_figure or line.startswith(r"\begin{figure}")) and not line.startswith(r"\end{figure}")
+        if line.startswith(r"\section{"):
+            in_synthetic = r"\label{sec:synthetic}" in line
         if line.startswith("%"):
             continue
         quoted = QUOTED.search(line) or (QUOTED.match(below))
@@ -395,6 +486,8 @@ def check_paper(tex: str, registry: Registry) -> List[str]:
             if name not in registry:
                 problems.append(f"line {i + 1}: {name} has no registered source")
                 continue
+            if name.startswith(SYNTHETIC) and not in_synthetic:
+                problems.append(f"line {i + 1}: {name} comes from synthetic data and may only stand in the section about synthetic checks")
             value = registry[name]()
             known |= set(DECIMAL.findall(value))
             after = says(line, value, at or 0)

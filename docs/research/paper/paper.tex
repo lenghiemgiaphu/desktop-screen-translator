@@ -5,7 +5,7 @@
 % `python scripts/build_report.py` compares them with results/. LaTeX ignores these comments.
 \documentclass[11pt,a4paper]{article}
 \usepackage[margin=2.35cm]{geometry}
-\usepackage[T1]{fontenc}
+\usepackage[T5,T1]{fontenc}
 \usepackage[utf8]{inputenc}
 \usepackage{CJKutf8}
 \usepackage{lmodern}
@@ -88,6 +88,7 @@
 \newcolumntype{L}{>{\raggedright\arraybackslash}X}
 \DeclareUrlCommand\code{\urlstyle{tt}}                 % file names and code; breaks at / _ and .
 \newcommand{\zh}[1]{\begin{CJK}{UTF8}{gbsn}#1\end{CJK}}
+\newcommand{\vn}[1]{{\fontencoding{T5}\selectfont #1}}      % Vietnamese
 
 % ---------- Charts: one macro call per row, positions in units of the axis ----------
 \colorlet{chartmain}{blue!55!black}
@@ -96,7 +97,8 @@
   main dot/.style={circle,fill=chartmain,inner sep=0pt,minimum size=5pt},
   base dot/.style={circle,fill=chartbase,inner sep=0pt,minimum size=5pt}}
 
-\title{\vspace{-1.2cm}\textbf{What Can the Translations of Open-Source Programs\\ Teach a Screen Translator?\\[3pt] \large \ifstudyrun Two Studies on UI Labels and One with Users\else Two Studies on UI Labels\fi}}
+\title{\vspace{-1.2cm}\Large\textbf{Context-Aware Screen Translation of User-Interface Text:\\  
+\large Learning from Open-Source Localizations for Adaptive OCR, Terminology Selection, and Safe Reuse}}
 \author{\textbf{Le Nghiem Gia Phu}\\[2pt]\small VNU-HCM High School for the Gifted\\[1pt]\small Independent Research Project}
 \date{December 2026\ifdraft\\ \small Independent Research Report -- Draft\else\\ \small Independent Research Report\fi}
 
@@ -148,7 +150,19 @@ C & RQ5 & Do people reach a correct explanation of a label sooner with the appli
 \end{tabularx}
 \end{table}
 
-\cref{tab:rqs} lists the questions. Their numbers are those of the project's public list of questions, \code{docs/research/QUESTIONS.md}. RQ2 to RQ4 are not answered here (\cref{sec:untested}), and RQ1 was replaced by RQ1b to RQ1d.
+\cref{tab:rqs} lists the questions. Their numbers are those of the project's public list of questions, \code{docs/research/QUESTIONS.md}. RQ1 was replaced by RQ1b to RQ1d. RQ2 (does the translation memory save requests safely?) and RQ4 (does watch mode save work?) were checked on synthetic data only, and RQ3 (does the adapted text recognition read real screens better?) has not been run. \cref{tab:evidence} keeps these kinds of evidence apart.
+
+\begin{table}[!htb]\centering\tabfont
+\caption{The parts of the application and the evidence for each.}\label{tab:evidence}
+\begin{tabularx}{\linewidth}{@{}l>{\hsize=0.95\hsize\raggedright\arraybackslash}X>{\hsize=1.05\hsize\raggedright\arraybackslash}X@{}}\toprule
+Part & Tested on & What may be concluded\\\midrule
+Choosing terms by context & translations made by people (study A) & whether the kind of program predicts a translation\\
+Finding a named control & the same translations, as lists of labels (study B) & how well a label is found and refused, not how a guide works on a screen\\
+Help for users & \ifstudyrun sessions with people (study C)\else nothing yet: study C has not been run\fi & \ifstudyrun the verdict in \cref{sec:results-c}\else nothing\fi\\
+Adaptive text recognition & drawn pictures (\cref{sec:synthetic-ocr}) & the mechanism works on such pictures; nothing about real screens\\
+Safe reuse of translations & generated streams, fake engine (\cref{sec:synthetic-tm}) & the rules hold under known conditions; nothing about real engines\\\bottomrule
+\end{tabularx}
+\end{table}
 
 \textbf{Contributions.}
 
@@ -161,10 +175,12 @@ C & RQ5 & Do people reach a correct explanation of a label sooner with the appli
 \else
 \item A protocol for a study with users whose criteria, and the sentences that report each possible outcome, are fixed before the first participant.
 \fi
-\item An open-source screen translator that uses the mechanism tested in study A.
+\item An open-source screen translator, described in \cref{sec:system}, that uses the mechanism tested in study A, adapts text recognition to the picture, and reuses a translation only when its values can be matched one to one.
 \end{enumerate}
 
 No claim of novelty or of superiority over general translation engines is made.
+
+\cref{sec:system} describes the application and \cref{sec:method} the three studies. \cref{sec:results-a,sec:results-b,sec:results-c} report them. \cref{sec:synthetic} reports the checks on synthetic data, apart from the studies.
 
 %=====================================================================
 \section{Related work}\label{sec:related}
@@ -175,8 +191,12 @@ A second body of work maps natural-language instructions onto interface elements
 
 Finally, knowing when a model should abstain is studied under selective classification, where a classifier refuses as often as needed to satisfy a user-specified error bound~\cite{geifman2017}. In language understanding, adding plausible unanswerable inputs causes sharp drops in strong systems~\cite{rajpurkar2018}, and selective question-answering models calibrated on one domain become overconfident under domain shift~\cite{kamath2020}. Most closely related to Study B, SafeGround calibrates GUI grounding models to abstain using the same Clopper--Pearson bound~\cite{clopper1934} applied here, but relies on calibration and test splits drawn from the same distribution without examining transfer to unseen applications~\cite{wang2026}. Study B tests Clopper--Pearson abstention directly under application shift---calibrating on one set of programs and evaluating on completely unseen programs with neighbouring labels as hard distractors---and shows that neither a single encoder nor a pair verifier reaches reliable abstention across unseen software.
 
+The application also builds on two older techniques. Tesseract is a general recogniser of printed text~\cite{smith2007}; the application changes what goes into it and what is done with its output, not the recogniser. A translation memory, long used by translators, returns a stored translation for a text that comes again. Here it is extended to lines that differ only in their values, which makes it more useful and also more dangerous, because one wrong template can spread (\cref{sec:memory}).
+
 %=====================================================================
 \section{System}\label{sec:system}
+
+\subsection{From a screen region to a translation}\label{sec:pipeline}
 
 \emph{Contextual UI Screen Translator} is a tray application for Windows, written in Python. The user presses a key and drags over a part of the screen. The application then works in four steps (\cref{fig:how-it-works}):
 
@@ -225,7 +245,160 @@ Finally, knowing when a model should abstain is studied under selective classifi
 
 The domain acts in the lookup. A glossary entry of the same domain is raised by a fixed amount and one of a conflicting domain is lowered (\code{core/glossary.py}); the default engine gets the text without the domain. Study A tests the assumption behind that rule, not the whole application.
 
-A prototype of an on-screen guide (\code{core/guide.py}) translates the label that a pasted instruction names and frames the matching text. Study B tests ways to do that matching. Its trained models are not part of the application. Study C tests the application as a person meets it.
+The rest of this section describes the parts one by one, as they are in version 4.3.1. Study C tests the application as a person meets it.
+
+\subsection{Assumptions and notation}\label{sec:assumptions}
+
+The design rests on six assumptions. \cref{tab:assumptions} says what is known about each; none of them is proven for all programs. \cref{tab:notation} lists the symbols of this section.
+
+\begin{table}[!htb]\centering\tabfont
+\caption{Assumptions behind the design, and what is known about them.}\label{tab:assumptions}
+\begin{tabularx}{\linewidth}{@{}l>{\hsize=0.85\hsize\raggedright\arraybackslash}X>{\hsize=1.15\hsize\raggedright\arraybackslash}X@{}}\toprule
+ & Assumption & State of the evidence\\\midrule
+A1 & The running program says something about the meaning of a label. & Tested on human translations in study A: the domain is informative, but choosing by it shows no gain over the most common translation.\\
+A2 & Preparing the picture and comparing several readings improves text recognition on interfaces. & Seen on drawn pictures only (\cref{sec:synthetic-ocr}). Real screens: not run.\\
+A3 & Many labels repeat with other numbers or names, so one translation can serve them all. & Seen in generated streams only (\cref{sec:synthetic-tm}). How often it happens in real use is not measured.\\
+A4 & A stored translation can be reused without changing its meaning if the values are put back exactly. & False in general: the wording may depend on the value. The rules in \cref{sec:memory} exclude the known cases but one.\\
+A5 & The application can be tested with people without recording their screens. & The protocol of study C stores times and typed answers only.\\
+A6 & Good parts make a helpful application. & Not assumed. Only study C can tell.\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[!htb]\centering\tabfont
+\caption{Notation.}\label{tab:notation}
+\begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X@{\hspace{1.5em}}l>{\raggedright\arraybackslash}X@{}}\toprule
+Symbol & Meaning & Symbol & Meaning\\\midrule
+$I$ & selected region of the screen & $c$ & context $(p, t, h, d)$: process, window title, website, domain\\
+$x$ & one recognised line or paragraph & $g$ & entry of a glossary, a pack or the database\\
+$W_m$ & words that Tesseract reads in mode $m$ & $s(g,x)$ & similarity of two texts, 0 to 100\\
+$q_w$ & confidence of word $w$, 0 to 100 & $T_x$, $v$, $k$ & template of $x$, its values and their kinds\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Text recognition that adapts to the picture}\label{sec:ocr}
+
+The application does not contain a new recogniser. It prepares the picture for an existing one, by default Tesseract~\cite{smith2007}, decides which reading to trust, and rebuilds the layout (\cref{fig:ocr}). The limits below were set by hand on drawn pictures; \cref{app:parameters} lists them.
+
+\begin{figure}[t]\centering
+\begin{tikzpicture}[font=\scriptsize,>=Stealth,node distance=5mm,
+ box/.style={draw,rounded corners=2pt,minimum height=19mm,align=center,fill=blue!6,text width=25mm,inner sep=2pt}]
+\node[box,fill=orange!12] (prep) {\textbf{1\quad Prepare}\\invert dark pictures, enlarge small ones, repair low contrast};
+\node[box,right=of prep] (first) {\textbf{2\quad First reading}\\mode for one line or for a block, by the number of rows};
+\node[box,right=of first] (second) {\textbf{3\quad Second reading}\\only if the first is not clearly good; the better one wins};
+\node[box,right=of second] (layout) {\textbf{4\quad Layout}\\words to rows, menu entries, paragraphs; code stays code};
+\node[box,right=of layout,fill=green!8] (lines) {\textbf{Lines of text}\\with position and confidence};
+\draw[->] (prep)--(first); \draw[->] (first)--(second); \draw[->] (second)--(layout); \draw[->] (layout)--(lines);
+\draw[->,dashed] (first.south) -- ++(0,-0.4) -| node[pos=0.25,below] {confident enough: skip the second reading} (layout.south);
+\end{tikzpicture}
+\caption{Text recognition: the work done depends on the picture.}\label{fig:ocr}
+\end{figure}
+
+\textbf{Preparing.} A picture whose mean brightness lies below 110 of 255 is taken for a dark theme and inverted. A picture less than 48 pixels high is enlarged three times, and one whose longer side is below 900 pixels twice, but never beyond a width of 3\,600 pixels. If the brightest and the darkest parts differ by less than 90 levels, the contrast is stretched and the picture is turned into black and white at Otsu's threshold~\cite{otsu1979}.
+
+\textbf{Reading.} The rows of dark pixels tell whether the picture holds one line or several. One line is read in Tesseract's single-line mode (7), several lines in its block mode (6). If the mean confidence reaches 88, that reading is used. Otherwise a second mode is tried (6 or 11), and the readings are compared by
+\begin{equation}
+S(m)=\sum_{w\in W_m} |w|\,\frac{\max(0,\;q_w-35)}{100-35},
+\label{eq:ocr-score}
+\end{equation}
+where $|w|$ is the number of characters of the word. The plain mean confidence would prefer one certain word to six slightly less certain ones; $S$ rewards text that is both long and confident. The second reading must be better by more than 3\% to replace the first. $S$ only ranks readings: it is not a probability that the text is right.
+
+\textbf{Layout.} Words are joined to rows. A gap wider than three line heights separates two items of a row, but a shortcut such as ``Ctrl+T'' stays with its menu entry. Rows become one paragraph when they have the same height, the same left edge and a small distance, and when the upper row nearly fills the width. Lines that look like code are never joined. In a fixed-width font, names that were torn apart at a dot or a bracket are joined again.
+
+\textbf{Other recognisers.} RapidOCR and the recogniser of Windows can be used instead. In the automatic setting Tesseract comes first, and RapidOCR for Chinese, Japanese, Korean and Thai. The next one is asked when a result is empty or its mean confidence is below 60. Two loaded Tesseract processes are kept ready between captures, because loading ten language packs took most of the time of a capture (\cref{sec:synthetic-speed}).
+
+\subsection{Context detection}\label{sec:context}
+
+The context comes from the foreground window at the moment of the capture. The first of these rules that matches gives the domain:
+
+\begin{enumerate}
+\item the domain that the user has locked by hand;
+\item the user's rules for websites, then the user's rules for programs;
+\item a built-in list of websites, for example a code-hosting site for \code{ide} and a preprint server for \code{academic};
+\item a built-in list of programs;
+\item words in the window title. If nothing matches, the domain is \code{general} and has no effect.
+\end{enumerate}
+
+In a browser the site is recognised from the window title. Reading the address bar is an experimental option, off by default, that keeps the host name and drops the rest of the address. Rules are plain text and not regular expressions, so an imported rule cannot block the program with an expensive pattern. The detector is a list of rules and not a trained classifier; how often it is wrong has not been measured.
+
+\subsection{Choosing a term}\label{sec:ranking}
+
+Before the comparison a line loses its shortcut, its trailing dots and its capital letters. An entry $g$ is a candidate when $s(g,x)\geq 80$. Its rank is
+\begin{equation}
+R(g\mid x,c)=\min\bigl(100,\;s(g,x)+\delta(g,c)\bigr),\quad
+\delta(g,c)=\begin{cases}+10&\text{if $g$ has the domain $d$,}\\-10&\text{if $g$ has only others,}\\0&\text{if either has none,}\end{cases}
+\label{eq:rank}
+\end{equation}
+where $d$ is the domain in $c$. Entries with $R<80$ are dropped. A tie is decided by the similarity without the domain, then by a matching domain, and last by the order glossary, packs, database.
+
+Three consequences matter. The domain cannot create a match, because the similarity alone must reach 80. An exact entry of another domain is still used if there is nothing better, since it keeps $R=90$; a merely similar one ($s<90$) is not. And numbers must agree: an entry for ``Step 1'' never answers ``Step 2'', however similar the two look. With two entries for ``Branch'', the application therefore shows the version-control term in a code editor and the office term in a word processor. Study A tests whether such a preference also helps when the entries come from other programs.
+
+\subsection{Translation memory: when reuse is safe}\label{sec:memory}
+
+An interface shows ``3 files changed'' and a minute later ``12 files changed''. The memory stores one template for both, \texttt{\{0\} files changed}, with its translation. A wrong template would repeat a wrong translation silently, so the rules prefer a missed reuse to a wrong one.
+
+\textbf{Learning.} The engine always translates the original line and never sees a placeholder. Afterwards the values are searched in its answer. A template is stored only if every value occurs exactly once and unchanged, no two values are equal, and the answer contains no other number (\cref{tab:tm-rules}). Lines longer than 80 characters, code and formulas are not turned into templates.
+
+\textbf{Looking up.} The key of an entry is a hash of
+\begin{equation}
+K=\bigl(T_x,\;k,\;\pi_L(v),\;L,\;d\bigr),
+\label{eq:tm-key}
+\end{equation}
+where $L$ is the target language, $d$ the domain and $\pi_L(v)$ the class of the numbers. 0 and 1 always have classes of their own, because many languages use another word form there, and Russian has the classes \emph{one}, \emph{few} and \emph{many}. An answer exists only if all five parts agree; the present values are then put into the stored translation.
+
+\begin{table}[!htb]\centering\tabfont
+\caption{What the memory learns from a line and its translation. The examples were run through the released code.}\label{tab:tm-rules}
+\begin{tabularx}{\linewidth}{@{}llL@{}}\toprule
+Line & Translation & Decision\\\midrule
+3 files changed & \vn{3 tệp đã thay đổi} & learned; answers 12, but not 1\\
+Page 2 of 9 & \zh{共9页，第2页} & learned, although the order of the values changes\\
+Page 3 of 3 & \vn{Trang 3 trên 3} & refused: it is unclear which 3 is which\\
+Page 12 of 40 & Trang 12 & refused: the engine dropped a value\\
+HTTP error 404 & HTTP 404 (not found) & \textbf{learned, and wrong for 403}: the known gap\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Storing.} Entries hold templates and not the numbers or file names that were on the screen. A translation typed by the user outranks one confirmed by the user, and both outrank an engine. The store is an SQLite file with at most 50\,000 entries; the least used ones are dropped first, and a damaged file is set aside and replaced by an empty one.
+
+\subsection{Engines, corrections and term packs}\label{sec:engines}
+
+\textbf{Engines.} Lines without a local answer go to a chain of engines in the order set by the user: Google, MyMemory, LibreTranslate, DeepL, Azure, Google Cloud, a language model, or Argos, which works offline. Only Google is on by default, through an unofficial address that may change or stop. An engine that fails three times in a row is paused for 30 seconds, later for up to five minutes, and the next engine is asked. A line that failed is not sent again for 30 seconds unless the user asks for it.
+
+\textbf{Corrections.} An edited translation is stored in the memory at once. When the same correction is made a second time, the application offers to add it to the glossary. A corrected reading (``Sav e'' to ``Save'') is applied to later captures only if the whole line is the same and has at least four characters, and it can be undone.
+
+\textbf{Term packs.} A pack is a file of terms that people can share. It is data only: size, fields and a checksum are verified before it is shown, and it never changes the user's own glossary. The packs that come with the application were drafted by an AI assistant and are not reviewed, so they are no evidence of good terminology.
+
+\subsection{Watch mode and on-screen guide}\label{sec:watch}
+
+\textbf{Watch mode} translates a chosen area again whenever its text changes. Reading is expensive, so three gates come before it: the picture must have changed, it must have been still for a moment (or have moved for 0.75 seconds), and the text must differ from the text already shown. Texts are compared exactly, because ``HP 99'' and ``HP 98'' are nearly equal and mean different things. %= code.watch.MAX_WAIT_S
+
+\textbf{The on-screen guide} (\code{core/guide.py}) is a prototype. It translates the label that a pasted instruction names and frames the matching text. Study B tests ways to do that matching. Its trained models are not part of the application.
+
+\subsection{Privacy and security}\label{sec:privacy}
+
+A program that reads the screen can see everything on it. \cref{tab:privacy} lists what leaves the computer.
+
+\begin{table}[!htb]\centering\tabfont
+\caption{What leaves the user's computer.}\label{tab:privacy}
+\begin{tabularx}{\linewidth}{@{}l>{\hsize=0.8\hsize\raggedright\arraybackslash}X>{\hsize=1.2\hsize\raggedright\arraybackslash}X@{}}\toprule
+Data & Leaves the computer? & Rule\\\midrule
+Picture of the screen & never & kept in memory only, never written to disk\\
+Recognised text & only lines without a local answer & to the engines that the user has switched on\\
+Name or domain of the program & only to DeepL or a language model & to choose the wording; a short website name only if the user allows it, window titles and addresses never\\
+Glossary, history, memory & no, except terms sent as hints & a language model gets the glossary terms that occur in the lines\\
+Usage statistics & only after consent, off by default & numbers and fixed words only, never text; any other value is dropped\\
+Keys of paid engines & only to their engine & kept in the credential store of Windows, never in the settings or the log\\\bottomrule
+\end{tabularx}
+\end{table}
+
+When a password manager is in front, nothing is written to the history or the memory and no online engine is asked. The user can extend the list of such programs. Files from outside (glossaries, packs, backups) are checked for size and structure before use. The text given to a language model is marked as data, and its answer is accepted only in the expected form, so that a sentence on the screen cannot act as an instruction.
+
+Limits remain. The history and the memory are not encrypted. The automatic list knows only common password managers. Watch mode checks which windows lie at 15 points of the area and may miss a smaller one. The threat model in \code{docs/THREAT_MODEL.md} was written from the code; nobody has carried out a penetration test.
+
+\subsection{Verification of the software}\label{sec:verification}
+
+The part that decides about translations (\code{core/}) does not depend on the user interface, and a test enforces this. It can therefore be tested without a screen. The suite holds about 1\,700 automated tests, some 260 of them for the interface. Each published change runs them on Windows and Linux, together with a style check, a type check of \code{core/} and a security scan; the interface is also compared with stored pictures on Windows. The run for the version described here (4.3.1) passed.
+
+Passing tests show that the code does what its author expected. They do not show that translations are right or that the application helps. Global hotkeys, the tray, speech output, several monitors and the installer need a real desktop; their checklist (\code{docs/MANUAL_QA.md}) has not been completed.
 
 %=====================================================================
 \section{Method}\label{sec:method}
@@ -618,6 +791,86 @@ NOT RUN. This section is filled in from the analysis of the sessions. Until then
 \fi
 
 %=====================================================================
+\section{Checks on synthetic data}\label{sec:synthetic}
+
+\noindent\fcolorbox{black!50}{black!4}{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule}{\small\textbf{SYNTHETIC -- not evidence about real use.} The pictures, streams and engine answers of this section were produced by scripts of this project. The numbers show whether a mechanism does what it was built for. They do not answer RQ2, RQ3 or RQ4 and are not used in the discussion of the studies.}}
+
+\subsection{Text recognition on drawn pictures (RQ3 not run)}\label{sec:synthetic-ocr}
+
+\textbf{Setup.} \code{scripts/benchmark.py} draws seven kinds of interface text, 20 pictures of each, and reads them in three ways: Tesseract alone, the first prototype of the application (always enlarge, first reading that is not empty), and the present method. The error rate of characters (CER) and of words (WER) is
+\begin{equation}
+\mathrm{CER}=\frac{S_c+D_c+I_c}{N_c},\qquad \mathrm{WER}=\frac{S_w+D_w+I_w}{N_w},
+\label{eq:cer}
+\end{equation}
+with the substitutions $S$, deletions $D$ and insertions $I$ needed to reach the true text of $N$ characters or words.
+
+\begin{table}[!htb]\centering\tabfont
+\caption{SYNTHETIC: errors on drawn pictures, CER / WER in \%, and share of pictures with the right number of text blocks. English only, seed 7, Tesseract 5.3.4 on Linux.}\label{tab:synthetic-ocr}
+\begin{tabularx}{\linewidth}{@{}Lrrrr@{}}\toprule
+ & Tesseract alone & Prototype & Present method & Blocks right, \%\\\midrule
+Menu with shortcuts, light & 23.9 / 24.7 & 1.1 / 6.4 & 0.0 / 0.4 & 45 / 100 / 100\\ %= synthetic.ocr.light_menu synthetic.ocr.light_menu.blocks
+Menu with shortcuts, dark & 28.4 / 33.7 & 1.4 / 8.8 & 0.1 / 0.6 & 40 / 100 / 100\\ %= synthetic.ocr.dark_menu synthetic.ocr.dark_menu.blocks
+Labels of a code editor, dark & 1.7 / 14.4 & 0.8 / 10.5 & 0.1 / 0.9 & 100 / 100 / 100\\ %= synthetic.ocr.dark_ide synthetic.ocr.dark_ide.blocks
+Source code, dark & 3.6 / 10.5 & 0.2 / 2.4 & 0.1 / 0.6 & 60 / 100 / 100\\ %= synthetic.ocr.dark_code synthetic.ocr.dark_code.blocks
+Formulas in plain characters & 18.7 / 66.1 & 10.9 / 43.0 & 11.3 / 44.6 & 85 / 100 / 100\\ %= synthetic.ocr.stem_expr synthetic.ocr.stem_expr.blocks
+Paragraph, 10 pixels & 1.2 / 7.0 & 0.0 / 0.0 & 0.0 / 0.0 & 0 / 0 / 100\\ %= synthetic.ocr.small_font synthetic.ocr.small_font.blocks
+Paragraph, 14 pixels & 0.2 / 0.8 & 0.0 / 0.0 & 0.0 / 0.0 & 0 / 0 / 100\\ %= synthetic.ocr.paragraph synthetic.ocr.paragraph.blocks
+\midrule Mean of the kinds & 11.1 / 22.4 & 2.0 / 10.1 & 1.7 / 6.7 & \\\bottomrule %= synthetic.ocr.mean
+\end{tabularx}
+\end{table}
+
+\textbf{Reading \cref{tab:synthetic-ocr}.} The present method makes fewer errors than Tesseract alone in every kind, most clearly on dark menus. It is \emph{worse} than the prototype on formulas, where nearly half of the words stay wrong. The grouping of lines improves most: only the present method joins the lines of a paragraph.
+
+\textbf{Why this is no evidence.} The limits of the method were tuned on this generator with this seed. The pictures are clean, in one font family and in English. Running the benchmark again with version 4.3.1 gave the same error rates, which shows only that the later changes for speed did not alter the reading. A test on real screens needs new pictures, split by program, with a test part that is never used for tuning.
+
+\subsection{Translation memory on generated streams (RQ2)}\label{sec:synthetic-tm}
+
+\textbf{Setup.} Streams of 2\,000 lines are translated by a fake engine that follows fixed rules for each language, once with the cache alone and once with cache and memory. The cache answers a line only if exactly the same line came before. A reuse is \emph{wrong} when the memory's answer differs from what the engine would have said. The stream \code{adversarial} was built from cases that had broken an earlier version of the memory; it was written together with the repair.
+
+\begin{table}[!htb]\centering\tabfont
+\caption{SYNTHETIC: requests to a fake engine for 2\,000 lines, and wrong reuse with its 95\% Wilson interval.}\label{tab:synthetic-tm}
+\begin{tabularx}{\linewidth}{@{}llrrrL@{}}\toprule
+Stream & Language & Cache alone & With memory & Requests saved & Wrong reuse, \% of the memory's answers\\\midrule
+\code{templated} & Vietnamese & 572 & 16 & 97.2\% & 0 of 1904: 0.0 [0.0, 0.2]\\ %= synthetic.tm.templated.vi.calls synthetic.tm.templated.vi.saved synthetic.tm.templated.vi.wrong
+ & Russian & 572 & 38 & 93.4\% & 0 of 1882: 0.0 [0.0, 0.2]\\ %= synthetic.tm.templated.ru.calls synthetic.tm.templated.ru.saved synthetic.tm.templated.ru.wrong
+ & Japanese & 572 & 14 & 97.5\% & 0 of 1986: 0.0 [0.0, 0.2]\\ %= synthetic.tm.templated.ja.calls synthetic.tm.templated.ja.saved synthetic.tm.templated.ja.wrong
+\code{mixed} & Vietnamese & 375 & 28 & 92.5\% & 0 of 1918: 0.0 [0.0, 0.2]\\ %= synthetic.tm.mixed.vi.calls synthetic.tm.mixed.vi.saved synthetic.tm.mixed.vi.wrong
+ & Russian & 375 & 50 & 86.7\% & 0 of 1896: 0.0 [0.0, 0.2]\\ %= synthetic.tm.mixed.ru.calls synthetic.tm.mixed.ru.saved synthetic.tm.mixed.ru.wrong
+ & Japanese & 375 & 26 & 93.1\% & 0 of 1974: 0.0 [0.0, 0.2]\\ %= synthetic.tm.mixed.ja.calls synthetic.tm.mixed.ja.saved synthetic.tm.mixed.ja.wrong
+\code{adversarial} & Vietnamese & 46 & 11 & 76.1\% & 292 of 1989: 14.7 [13.2, 16.3]\\ %= synthetic.tm.adversarial.vi.calls synthetic.tm.adversarial.vi.saved synthetic.tm.adversarial.vi.wrong
+ & French & 46 & 11 & 76.1\% & 292 of 1989: 14.7 [13.2, 16.3]\\ %= synthetic.tm.adversarial.fr.calls synthetic.tm.adversarial.fr.saved synthetic.tm.adversarial.fr.wrong
+ & Russian & 46 & 18 & 60.9\% & 152 of 1982: 7.7 [6.6, 8.9]\\ %= synthetic.tm.adversarial.ru.calls synthetic.tm.adversarial.ru.saved synthetic.tm.adversarial.ru.wrong
+ & Japanese & 46 & 11 & 76.1\% & 292 of 1989: 14.7 [13.2, 16.3]\\ %= synthetic.tm.adversarial.ja.calls synthetic.tm.adversarial.ja.saved synthetic.tm.adversarial.ja.wrong
+ & Korean & 46 & 20 & 56.5\% & 292 of 1601: 18.2 [16.4, 20.2]\\\bottomrule %= synthetic.tm.adversarial.ko.calls synthetic.tm.adversarial.ko.saved synthetic.tm.adversarial.ko.wrong
+\end{tabularx}
+\end{table}
+
+\textbf{Reading \cref{tab:synthetic-tm}.} Where lines repeat with other values, the memory saves most of the requests that the cache still needs. Where lines repeat exactly, it saves none: a third stream of that kind needs 12 requests with the cache alone and 12 with the memory. No reuse was wrong on the first two streams. An earlier version showed the same clean result while direct probes found wrong reuses, so a zero here says little about safety. The stream \code{adversarial} shows the remaining gap: every wrong answer in it comes from error codes, whose wording depends on the number (``HTTP 404 (not found)'').
+%= synthetic.tm.static.vi.calls
+
+\subsection{Watch mode on drawn captions (RQ4)}\label{sec:synthetic-watch}
+
+\textbf{Setup.} Twelve streams of 60 seconds for each of five kinds are watched in two ways: reading the area four times per second, and reading it only when the gates of \cref{sec:watch} allow it. The criterion, fixed before the run, asked for at least 70\% fewer readings and a loss of at most 2 points of the captions looked at.
+
+\begin{table}[!htb]\centering\tabfont
+\caption{SYNTHETIC: watch mode against reading four times per second (95\% intervals over 12 streams).}\label{tab:synthetic-watch}
+\begin{tabularx}{\linewidth}{@{}Lrrr@{}}\toprule
+Kind of stream & Readings saved, \% & Captions looked at, points & Read correctly, \%: always / gates\\\midrule
+One text with a blinking caret & 99.2 [99.2, 99.2] & 0.0 [0.0, 0.0] & 100.0 / 100.0\\ %= synthetic.watch.idle.saved synthetic.watch.idle.recall synthetic.watch.idle.read
+Captions on a still background & 81.3 [80.4, 82.3] & 0.0 [0.0, 0.0] & 89.2 / 89.2\\ %= synthetic.watch.plain.saved synthetic.watch.plain.recall synthetic.watch.plain.read
+Text typed letter by letter & 86.3 [85.5, 86.9] & 0.0 [0.0, 0.0] & 91.0 / 91.0\\ %= synthetic.watch.typed.saved synthetic.watch.typed.recall synthetic.watch.typed.read
+Captions that fade in and out & 89.1 [88.8, 89.5] & $-0.6$ [$-1.9$, 0.0] & 92.5 / 91.9\\ %= synthetic.watch.fade.saved synthetic.watch.fade.recall synthetic.watch.fade.read
+Captions over a moving background & 75.0 [75.0, 75.0] & $-0.5$ [$-1.5$, 0.0] & 8.5 / 1.9\\\bottomrule %= synthetic.watch.video.saved synthetic.watch.video.recall synthetic.watch.video.read
+\end{tabularx}
+\end{table}
+
+\textbf{Reading \cref{tab:synthetic-watch}.} The criterion is met for all five kinds. It hides a failure, because it counts captions that were looked at and not captions that were read. Over a moving background almost no caption is read correctly, and with the gates even fewer. Watch mode is therefore not shown to be useful for text over a film.
+
+\subsection{Speed}\label{sec:synthetic-speed}
+
+On the author's Windows computer with ten language packs, keeping two loaded Tesseract processes ready shortened the median time from the end of the selection to the translation from 3\,881 to 428 milliseconds (nine kinds of drawn screens, four captures each, an engine that answers at once). The recognised text was the same in every case. The price is about 750 MB of memory. The time of a real engine comes on top. Protocol and tables are in \code{docs/PERFORMANCE.md}; the raw output was not kept.
+
+%=====================================================================
 \section{Discussion}\label{sec:discussion}
 
 Study A sets clear limits on what coarse application context can contribute to a screen translator. Although the domain carries genuine signal---beating a wrong domain by 6.0 [2.2, 9.8] points in Vietnamese and 5.2 [1.4, 9.2] points in Simplified Chinese---hard domain selection fails to beat taking the most frequent translation ($-0.9$ [$-3.3$, 1.5] points in Vietnamese, $-1.6$ [$-3.7$, 0.6] points in Simplified Chinese, and $-2.6$ [$-3.8$, $-1.5$] points across the six held-out languages). Assigning same-domain votes a soft weight (\code{w} $=$ 0.25) fares no better on unseen languages (0.4 [$-0.5$, 1.2] points, indistinguishable from shuffled answers at $p = 0.17$), and narrowing the test to terms with multiple meanings still shows no gain ($-1.4$ [$-3.9$, 1.3] points on \code{marked} and $-2.2$ [$-4.8$, 0.5] points on \code{divergent}). For tool designers, pooling open-source translations into generic domain packs to predict an unseen program's wording is therefore not supported: discarding consensus across other programs costs more than the coarse domain label recovers. In this application, domain scoring is retained only to re-rank entries inside a user's own glossary---a personal, single-program setting that Study A did not test---and no claim is made that domain detection improves general translation. Moreover, because the single-program ceilings in RQ1d stand at 89.5\% and 93.2\%, one application itself often assigns several translations to the same short string; tools aiming to disambiguate UI labels will likely require finer signals than the running process alone, such as control role~\cite{muntes2012} or surrounding layout.
@@ -667,10 +920,23 @@ Study B offers a complementary design lesson: stronger retrieval does not guaran
 \subsection{What was not tested}\label{sec:untested}
 
 \begin{itemize}
-\item \textbf{Text recognition on real screens (RQ3) was not run.} A design exists, but no set of real screenshots. This paper therefore draws no conclusion about how well the application reads real screens. In study C a label that is read wrongly costs the application time and correct answers, but such errors are not measured on their own.
-\item \textbf{Mechanisms checked on synthetic data only.} The translation memory (RQ2) and watch mode (RQ4). They are not evidence, and no number of them is given.
+\item \textbf{Text recognition on real screens (RQ3) was not run.} A design exists, but no set of real screenshots; the pictures of \cref{sec:synthetic-ocr} are drawings. This paper therefore draws no conclusion about how well the application reads real screens. In study C a label that is read wrongly costs the application time and correct answers, but such errors are not measured on their own.
+\item \textbf{Mechanisms checked on synthetic data only.} The translation memory (RQ2) and watch mode (RQ4). \cref{sec:synthetic} gives the numbers of these checks; they are not evidence about real use.
 \item \textbf{Other comparisons.} A glossary that a user wrote for one program was not tested, nor were machine translation or language models as baselines in study A.
 \end{itemize}
+
+%=====================================================================
+\section{Future work}\label{sec:future}
+
+In the order of what limits the conclusions most:
+
+\begin{enumerate}
+\item \textbf{Real screens (RQ3).} Pictures from real programs, split by program, in dark themes and small fonts, with a test part frozen before any tuning. Without them nothing can be said about reading real interfaces. The protocol is ready (\code{docs/research/SCREENSHOT_PROTOCOL.md}).
+\item \textbf{Finer signals than the program.} The best rate possible for a rule that knows only the application is below 100\% (\cref{tab:rq1d}). The kind of control and the labels around it are the next candidates.
+\item \textbf{The glossary of one user.} Study A tested terms taken from other programs. Whether the preference in \cref{eq:rank} helps with a glossary that a person built for the programs they use is an open question.
+\item \textbf{Refusing on unseen programs.} The limits of study B did not carry over. A next test could calibrate on a few labels of the new program itself, and would need programs that no experiment has used.
+\item \textbf{The memory with a real engine.} Let it answer silently beside a real engine, compare the two, and count wrong reuses by language and kind of line, before it is trusted.
+\end{enumerate}
 
 %=====================================================================
 \section{Ethics and tools}\label{sec:ethics}
@@ -706,6 +972,9 @@ python -m experiments.x1_senses run --po-dir <dir>
 python -m experiments.x7_guide test --po-dir <dir> --models <dir>
 python -m experiments.x8_shortlist --po-dir <dir> --models <dir>
 python -m experiments.x9_verify test --po-dir <dir> --new-dir <dir> --models <dir>
+python -m experiments.run_all --seed 1234                    (synthetic: memory)
+python -m experiments.x4_watch                               (synthetic: watch mode)
+python scripts/benchmark.py --samples 20 --seed 7            (synthetic: pictures)
 python scripts/build_report.py
 \end{verbatim}}
 
@@ -714,6 +983,43 @@ The trained weights are identified by their SHA-256 in \code{experiments/configs
 \ifstudyrun
 The data files of study C are not published, to protect the participants; the analysis records their SHA-256.
 \fi
+
+\section{Parameters of the application}\label{app:parameters}
+
+\cref{tab:parameters} lists the constants that decide what is read, reused or shown. They were set by hand. A script compares the table with the source code of the released version.
+
+\begin{table}[!htb]\centering\tabfont
+\caption{Parameters in version 4.3.1.}\label{tab:parameters}
+\begin{tabularx}{\linewidth}{@{}lrL@{}}\toprule
+Parameter & Value & Use\\\midrule
+\multicolumn{3}{@{}l}{\textbf{Text recognition}}\\
+Dark theme: mean brightness below & 110 & invert the picture\\ %= code.ocr_engine.DARK_LUMINANCE_THRESHOLD
+Low contrast: spread of brightness below & 90 & stretch the contrast, then black and white\\ %= code.ocr_engine.LOW_CONTRAST_SPREAD
+Clearly good reading: mean confidence from & 88 & skip the second reading\\ %= code.ocr_engine.FAST_PATH_CONF
+Noise floor of the confidence & 35 & subtracted in \cref{eq:ocr-score}\\ %= code.ocr_engine.MIN_WORD_CONF
+Longest wait for Tesseract, seconds & 30 & a stuck process cannot block the application\\ %= code.ocr_engine.OCR_TIMEOUT_S
+Weak result: mean confidence below & 60 & ask the next recogniser\\ %= code.ocr_base.LOW_CONFIDENCE
+Gap between two items, line heights & 3 & split a row\\ %= code.ocr_engine.GAP_SPLIT_FACTOR
+Gap inside a paragraph, line heights & 0.55 & join two rows\\ %= code.ocr_engine.TIGHT_GAP_FACTOR
+The same if the sentence goes on & 0.9 & join two rows\\ %= code.ocr_engine.LOOSE_GAP_FACTOR
+Width of the upper row, share of the widest & 0.6 & only a full row continues\\ %= code.ocr_engine.MIN_PREV_WIDTH_RATIO
+Variation of the letter width at most & 0.05 & recognise a fixed-width font\\ %= code.ocr_engine.FIXED_PITCH_CV
+\midrule \multicolumn{3}{@{}l}{\textbf{Terms and memory}}\\
+Lowest similarity of a match & 80 & candidate in \cref{eq:rank}\\ %= code.glossary.DEFAULT_THRESHOLD
+Same domain / other domain & 10 / 10 & added / subtracted in \cref{eq:rank}\\ %= code.glossary.CONTEXT_BOOST code.glossary.CONTEXT_PENALTY
+Longest line for a template, characters & 80 & longer lines are not learned\\ %= code.placeholders.MAX_LINE
+Most values in one line & 6 & more values: no template\\ %= code.placeholders.MAX_SLOTS
+Entries in the memory & 50\,000 & then the least used are dropped\\ %= code.tm.MAX_ROWS
+Shortest corrected reading, characters & 4 & shorter ones are not applied again\\ %= code.corrections.MIN_OCR_FIX_LEN
+\midrule \multicolumn{3}{@{}l}{\textbf{Engines, watch mode, guide}}\\
+Failures in a row & 3 & pause the engine\\ %= code.chain.BREAKER_THRESHOLD
+First / longest pause, seconds & 30 / 300 & doubled after each failed trial\\ %= code.chain.BREAKER_COOLDOWN code.chain.BREAKER_MAX
+Time between two looks, seconds & 0.25 & watch mode\\ %= code.watch.POLL_S
+Stillness / longest wait, seconds & 0.2 / 0.75 & read the area\\ %= code.watch.SETTLE_S code.watch.MAX_WAIT_S
+Requests per minute at most & 30 & watch mode\\ %= code.watch.MAX_TRANSLATIONS_PER_MIN
+Similarity for a frame / a suggestion & 80 / 60 & on-screen guide\\\bottomrule %= code.guide.MIN_SCORE code.guide.MIN_SUGGEST
+\end{tabularx}
+\end{table}
 
 %=====================================================================
 \phantomsection
@@ -773,6 +1079,12 @@ Clopper, C. J., and Pearson, E. S. (1934). The use of confidence or fiducial lim
 
 \bibitem{wang2026}
 Wang, Q., Fan, Y., and Wang, X. E. (2026). SafeGround: Know when to trust GUI grounding models via uncertainty calibration. arXiv:2602.02419. \url{https://arxiv.org/abs/2602.02419}
+
+\bibitem{smith2007}
+Smith, R. (2007). An overview of the Tesseract OCR engine. \emph{Proc. ICDAR 2007}, 629--633. \url{https://doi.org/10.1109/ICDAR.2007.4376991}
+
+\bibitem{otsu1979}
+Otsu, N. (1979). A threshold selection method from gray-level histograms. \emph{IEEE Transactions on Systems, Man, and Cybernetics} 9(1), 62--66. \url{https://doi.org/10.1109/TSMC.1979.4310076}
 
 \bibitem{efron1979}
 Efron, B. (1979). Bootstrap methods: Another look at the jackknife. \emph{The Annals of Statistics} 7(1), 1--26. \url{https://doi.org/10.1214/aos/1176344552}

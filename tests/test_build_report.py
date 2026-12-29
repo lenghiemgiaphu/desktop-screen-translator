@@ -159,6 +159,27 @@ class BuildReportTests(unittest.TestCase):
             with self.assertRaises(br.ReportError):
                 br.load_result(ROOT / "results" / f"{name}.json")
 
+    def test_synthetic_numbers_stay_in_their_section(self):
+        reg = br.build_registry(ROOT / "results", self.dir, br.default_input_roots())
+        start = PAPER.index(r"\section{Checks on synthetic data}")
+        section = PAPER[start:PAPER.index(r"\section{", start + 1)]
+        captions = re.findall(r"\\caption\{(.{9})", section)
+        self.assertEqual(captions, ["SYNTHETIC"] * 3)
+        self.assertNotIn("synthetic.", "".join(re.findall(r"%=.*", PAPER.replace(section, ""))))
+        self.assertEqual(reg["synthetic.watch.video.read"](), "8.5 / 1.9")          # a half is rounded up, as in QUESTIONS.md
+        moved = PAPER.replace("No claim of novelty", "The memory saves 97.2\\% of the requests. %= synthetic.tm.templated.vi.saved\nNo claim of novelty", 1)
+        self.assertIn("synthetic data", " ".join(br.check_paper(moved, reg)))
+        unmarked = self.dir / "x.csv"
+        unmarked.write_text("a,b\n1,2\n", encoding="utf-8")
+        with self.assertRaises(br.ReportError):
+            br.load_synthetic(unmarked)
+
+    def test_the_parameters_in_the_paper_are_those_of_the_code(self):
+        reg = br.build_registry(ROOT / "results", self.dir, br.default_input_roots())
+        self.assertGreater(len(re.findall(r"code\.\w+\.\w+", PAPER)), 20)
+        self.assertEqual(reg["code.ocr_engine.TIGHT_GAP_FACTOR"](), "0.55")
+        self.assertTrue(br.check_paper(PAPER.replace("line heights & 0.55 &", "line heights & 0.65 &", 1), reg))
+
     def test_numbers_are_written_without_surprises(self):
         self.assertEqual([br.points(x) for x in (-0.0001, 0.05994, "-0.0141")], ["0.0", "6.0", "-1.4"])
         self.assertEqual([br.p_value(x) for x in (0.00005, 0.0412, 0.45)], ["< 0.001", "= 0.041", "= 0.45"])

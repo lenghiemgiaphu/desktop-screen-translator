@@ -12,7 +12,7 @@ Reply to the owner in Vietnamese; code, comments, commits and repo docs stay in 
    - Never change an item's status to `reviewed`, fill in review or participant data, or tick MANUAL_QA for the owner.
    - Fix hypotheses and refutation criteria before a run; log changes in the Amendments table of `docs/research/QUESTIONS.md`.
    - Report negative results. Say NOT RUN / UNVERIFIED when that is the truth. Never tune on a frozen test split.
-3. **AI disclosure** (owner, 2026-12-29) stands only in section 10 of the paper and in one line of the README; add no log of AI work and
+3. **AI disclosure** (owner, 2026-12-29) stands only in the section "Ethics and tools" of the paper and in one line of the README; add no log of AI work and
    no notes elsewhere. Never write that the owner wrote the code alone. Keep marks on unreviewed data (`draft_ai`): they are limits of the evidence.
    The owner studies the code after the final release: until then implement every part, unless the owner marks one as "mine".
 
@@ -21,7 +21,8 @@ Reply to the owner in Vietnamese; code, comments, commits and repo docs stay in 
 - `core/` Qt-free logic. `context_detector` + `web_context` (domain), `glossary` (fuzzy match, +/-10 context),
   `translator` (stores -> TM -> cache -> engines), `tm` + `placeholders` (templates), `engines/`, `ocr/`, `ocr_engine`.
 - `ui/` widgets; `overlay.py` is the popup, `result_card.py` one result in it. `ui/styles.py` holds all colours and is Qt-free.
-- `docs/research/paper/paper.tex` is the paper and the owner edits it: change it in place, never regenerate it. `%= name` comments tie its numbers to `results/`.
+- `docs/research/paper/paper.tex` is the paper and the owner edits it: change it in place, never regenerate it. `%= name` comments tie its numbers to `results/` and its
+  parameters to the code. Synthetic numbers stand only in its section "Checks on synthetic data"; captions there begin with SYNTHETIC. Deliver `.tex`, no PDF.
 - `experiments/` X1-X4 and X7-X9; `data/uict`, `data/screens`; `study/`; `scripts/`.
 - Lookup: best match among Glossary, enabled packs and Database (that order breaks ties) -> memory -> cache -> engines.
 

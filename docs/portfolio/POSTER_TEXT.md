@@ -1,7 +1,9 @@
 # Poster text (A1)
 Take every number from the paper (`docs/research/paper/paper.tex`); the charts are in `assets/charts/`, the drawings in `assets/diagrams/`. After the user study, change RQ5 in `scripts/make_diagrams.py` before you print `research-map.svg`; it says NOT RUN. Large type for the titles of the boxes: they alone must tell the story.
 
-**Title:** What can the translations of open-source programs teach a screen translator?
+**Title:** Context-Aware Screen Translation of User-Interface Text
+
+**Line below it:** What can the translations of open-source programs teach a screen translator?
 
 | Box | Title of the box | Text |
 | :-- | :-- | :-- |

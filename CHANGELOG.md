@@ -10,6 +10,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 ### Research
 - **The paper is one LaTeX file**, `docs/research/paper/paper.tex`: figures, tables and references are inside, and it compiles with pdfLaTeX or on Overleaf without any script. It replaces the Markdown template, the
   separate passages of the author and the PDF made by a browser. `build_report.py` now compares every quoted number of the paper with `results/`; `--study` writes the values of the user study after it has been run.
+- **The paper describes the whole application again**, under the title "Context-Aware Screen Translation of User-Interface Text": text recognition, context, choice of terms, translation memory, privacy, tests and parameters, as they
+  are in 4.3.1. The checks on synthetic data have a section of their own, marked as no evidence. `build_report.py` compares the parameters with the source code and refuses synthetic numbers outside that section.
 - **The paper is ready for the user study.** Method and results of RQ5 are in the paper, with a text for every possible verdict that was written before the study. `build_report.py --final` needs RQ5, but not
   the test of text recognition on real screens (RQ3); the paper states that as a limit and draws no conclusion about it.
 - `docs/research/references.json` records what was opened to check each source of the paper.

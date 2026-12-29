@@ -9,4 +9,5 @@ It comes from the clean commit `2f6fec7`; the first run had used uncommitted cod
 uncommitted code (`05611e0b1701+dirty`, a local commit), so its provenance is weaker than that of the test runs.
 `x8_shortlist*` is tracked: the one test run of RQ7, from the clean commit `071576a`.
 `x9_verify*` is tracked: the one test run of RQ8, from the published commit `0b4594c` plus a local commit that only adds `data/uict_natural/sources_refusal.json`.
-A file whose JSON `banner` or first CSV line says NOT FOR REPORTING / SYNTHETIC must never be quoted.
+A file whose JSON `banner` or first CSV line says NOT FOR REPORTING / SYNTHETIC must never be quoted as evidence. The one place for its numbers is the section
+"Checks on synthetic data" of the paper, where every table says SYNTHETIC; `build_report.py` refuses them anywhere else.

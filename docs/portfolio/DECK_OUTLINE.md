@@ -3,7 +3,7 @@ The deck follows the paper: three studies, the negative results first. Take ever
 
 | Slide | One message | What is on it |
 | --: | :-- | :-- |
-| 1 | What can the translations of open-source programs teach a screen translator? | Title, name, one picture of the application |
+| 1 | Context-aware screen translation of user-interface text: what can the translations of open-source programs teach it? | Title, name, one picture of the application |
 | 2 | One word, several translations | "Branch" in a code editor and in a spreadsheet, both captured by you |
 | 3 | The application lets the running program choose the term | `assets/diagrams/how-it-works.svg` |
 | 4 | It works as a tool | Two or three still frames of the demo |
