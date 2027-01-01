@@ -3,6 +3,24 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+## [4.3.2] - "A second translation service for the user study" (2027-01-01)
+Only fixes. This is the version for the user study (RQ5); it replaces 4.3.1 before any participant took part.
+
+- **MyMemory works for English text**, so it can stand in when Google refuses requests.
+- **List items are translated as one text**, without the bullet.
+- **Short results no longer stretch** over the window.
+
+### Fixed
+- **MyMemory never translated English.** The translator marks Latin text as "auto", and the engine refused that, so it could not stand in when Google refuses requests. It now guesses the
+  language on this computer and takes English when unsure. Tested against a local stub server only.
+- **List items were cut in two.** A bullet was read as `+` or `e` and made the first line start further left than the second, which then became a text of its own; two short items in a row
+  could also become one text. The marker is now dropped and each item is one text.
+- **Short result rows no longer stretch** over the free height of a tall result window. The four `popup_*` reference pictures changed with it.
+
+### User study
+- **The sessions use Google first and MyMemory when Google does not answer.** With Google alone, a refused request would have left the participant without a translation. The consent form names both services.
+  The release itself still has only Google switched on. Hypotheses, margins and criteria of RQ5 are unchanged (`docs/research/QUESTIONS.md`, Amendments).
+
 ### Website
 - **A page that introduces the project** (`site/`, built by `scripts/build_site.py`): a demo that can be dragged over, the results including the refuted hypotheses, what has not been tested, and the download. Its charts are drawn
   from `results/` when it is built, and a test keeps the labels of the user study off the page. `.github/workflows/pages.yml` publishes it on GitHub Pages. The application is unchanged.

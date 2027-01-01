@@ -351,6 +351,19 @@ def test_glossary_hit_is_highlighted_and_error_text_is_specific(qtbot, services)
     assert "Rate limited" in card.trans_label.text()
 
 
+def test_free_height_goes_below_the_cards_not_into_them(qtbot, services):
+    """A short error card used to take half of a tall window, with its text pulled apart."""
+    overlay = make_overlay(qtbot, services)
+    overlay.results = [TranslationResult(text, "", Source.ERROR, error="429", error_kind="rate_limit", retry_after=7)
+                       for text in ("Many learners are school pupils who practise at home. Sending video to a server is a", "barrier.")]
+    overlay.render_results()
+    overlay.resize(700, 720)
+    overlay.show()
+    qtbot.waitUntil(lambda: overlay._cards()[0].height() < 400)            # laid out: a new widget is 480 px tall
+    for card in overlay._cards():
+        assert card.height() <= card.heightForWidth(card.width()) + 2
+
+
 def test_more_menu_exists_on_successful_cards_only(qtbot):
     from ui.overlay import ResultCard
     ok = ResultCard.from_result(results()[1], "", "academic_light")

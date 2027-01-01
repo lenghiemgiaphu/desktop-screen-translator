@@ -52,12 +52,13 @@ paper must say so. These rules were added for it:
 `consent_VI.md` / `consent_EN.md`, `sus_VI.md` / `sus_EN.md`. One computer, used by everybody, with the three programs in English.
 
 **State of the tool, the same for everyone:** the released version, a new empty profile before **each** participant (no history, glossary,
-memory or cache of earlier people), no packs, default engine, target language Vietnamese, internet on.
+memory or cache of earlier people), no packs, target language Vietnamese, internet on. Engines: Google first, and MyMemory when Google does not
+answer (changed on 2027-01-01, before any participant, with version 4.3.2). The result window names the service; when it is MyMemory, write that in `note`.
 
 ## 4. Session (about 45 minutes)
 Run it with `python study/session_window.py --app <released .exe>` (`--pilot` for the pilot). The window draws the line of the schedule, keeps the time,
 stops at 180 seconds, saves after every step, and starts and closes the tool with a new empty profile. In that profile the first-run questions
-are answered and the history is off, so that no captured text is written to the disk; every other setting is the default of the release.
+are answered and the history is off, so that no captured text is written to the disk; MyMemory is switched on behind Google; every other setting is the default of the release.
 Before the first card choose how the person answers: typed in the window, or on paper and copied by you after the time has stopped. It stays the
 same for all 12 cards. Writing is part of the measured time in both halves.
 
@@ -89,7 +90,7 @@ same for all 12 cards. Writing is part of the measured time in both halves.
 * Anonymous ids only; no screen recording; **no screen content is stored**: the history of the tool is off, and its folder is
   deleted after each person.
 * Keep the consent sheets (paper / separate folder) apart from the CSVs. Right to withdraw until the data are analysed.
-* The tool sends the text of the captured label to its online translation engine; the consent form says so. Open only empty or sample files.
+* The tool sends the text of the captured label to Google or MyMemory; the consent form says so. Open only empty or sample files.
 * Relatives can recognise each other in a small sample: publish no row, quote or age of a single person, only totals.
 * No data go into the repository: `study/data/` is git-ignored.
 

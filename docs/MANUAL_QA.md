@@ -10,9 +10,11 @@ Start with the diagnosis, which reports missing packages, the Tesseract path and
 python main.py --check
 ```
 
-## Before the v4.3.1 tag (about 10 minutes, real desktop)
-This is the version for the user study, so the first four decide about the release. They also cover what was still open from 4.3.0. Record date, Windows build and result for every line.
+## Before the v4.3.2 tag (about 15 minutes, real desktop)
+This is the version for the user study, so the first six decide about the release. They also cover what was still open from 4.3.0 and 4.3.1. Record date, Windows build and result for every line.
 
+- [ ] **MyMemory:** Settings > engines: switch MyMemory on and Google off, `F8` on an English button that was not captured before: a Vietnamese translation appears, marked MyMemory. Switch Google on again.
+- [ ] **List items:** `F8` on a web page with a bulleted list whose items run over two lines: one result per item, no `+` or `e` in front, and no large gap in the window.
 - [ ] **Speed and window size:** start the application, wait 10 s, `F8` and select a single button, then a menu with several entries: right text, both in about a second or less, and the second window is taller than the first.
 - [ ] **The programs of the study:** open a menu in VS Code, in LibreOffice and in Krita, press `F8` while it is open, select one entry: the entry is read correctly and translated.
 - [ ] **Network:** disconnect it, capture a new label: an error. Connect it again, wait until a web page loads, capture the same label again: it is translated.
@@ -20,7 +22,7 @@ This is the version for the user study, so the first four decide about the relea
 - [ ] **Lens:** `F8` > *Lens*, select a paragraph: the translation is about as tall as the original and lies on it. `Esc` with the result window active: window and Lens are gone.
 - [ ] **On-screen guide:** open Notepad, paste `Click Edit > Select All`, choose the Notepad window as the area: *Edit* is framed. Open the menu, next step: *Select all* is framed, and the menu stays open.
 
-After the release: the `.exe` starts (note any SmartScreen message), captures, and Tray > What's new shows the 4.3.1 notes.
+After the release: the `.exe` starts (note any SmartScreen message), captures, and Tray > What's new shows the 4.3.2 notes.
 
 ## Still open from v4.3.0 (not needed for the study)
 - [ ] Guide with a step that names a control that is not there (`Click Zebra`): it says so and frames nothing.

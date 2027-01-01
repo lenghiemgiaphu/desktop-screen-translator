@@ -9,7 +9,7 @@
   biết nhãn đó từ trước hay chưa, cách bạn thường tra cứu, nhóm tuổi, mức độ dùng
   máy tính, bạn thuộc nhóm người quen nào (chỉ ghi mã nhóm), 10 câu trả lời về công cụ,
   ngày làm khảo sát, và ghi chú ngắn về những chỗ bạn thấy khó hiểu. **Chúng tôi không ghi màn hình,
-  giọng nói hay khuôn mặt của bạn và không lưu bất kỳ nội dung màn hình nào.** Công cụ gửi dòng chữ được chụp tới một dịch vụ dịch trực tuyến; các nhiệm vụ chỉ dùng
+  giọng nói hay khuôn mặt của bạn và không lưu bất kỳ nội dung màn hình nào.** Công cụ gửi dòng chữ được chụp tới dịch vụ dịch trực tuyến (Google, hoặc MyMemory khi Google không trả lời); các nhiệm vụ chỉ dùng
   tệp mẫu, không có thông tin của bạn.
 * Việc tham gia là tự nguyện. Bạn có thể dừng bất cứ lúc nào và rút dữ liệu của mình cho đến khi phân tích xong, không cần nêu
   lý do và không có hệ quả nào, kể cả khi bạn là họ hàng hay bạn bè của người thực hiện. Kết quả của bạn không được kể cho người khác.

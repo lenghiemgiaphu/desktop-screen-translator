@@ -275,8 +275,10 @@ class WebEngineTests(unittest.TestCase):
             self.assertEqual(engine.translate_batch(["hello", "bye"], "en", "vi"), ["xin chào", "xin chào"])
             self.assertEqual(len(srv.requests), 2)
             self.assertIn("langpair=en%7Cvi", srv.requests[0]["path"])
-            with self.assertRaises(EngineError):
-                engine.translate_batch(["x"], "auto", "vi")       # needs an explicit source
+            # the translator says "auto" for all Latin text; the service needs a language
+            lines = ["Nobody has seen the captain", "Xyzzy", "Открыть файл", "Mở tệp"]
+            self.assertEqual(engine.translate_batch(lines, "auto", "vi"), ["xin chào"] * 3 + ["Mở tệp"])
+            self.assertEqual([r["path"].split("langpair=")[1] for r in srv.requests[2:]], ["en%7Cvi", "en%7Cvi", "ru%7Cvi"])
         finally:
             srv.close()
         srv = StubServer(lambda p, h, b: (200, {"responseData": {"translatedText": "MYMEMORY WARNING: YOU USED ALL"},

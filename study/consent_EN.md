@@ -8,7 +8,7 @@
 * We record only: an anonymous id, how long each task took, your written answer and its score, whether you knew the label before, how you
   usually look words up, your age band, how often you use a computer, the group of acquaintances you belong to (a code only), your 10 answers about the tool,
   the date of the session, and short notes on what you tell us was confusing. **We do not record your
-  screen, your voice or your face, and we do not store any screen content.** The tool sends the captured text to an online translation service; the tasks use sample
+  screen, your voice or your face, and we do not store any screen content.** The tool sends the captured text to an online translation service (Google, or MyMemory when Google does not answer); the tasks use sample
   files only, with nothing about you.
 * Taking part is voluntary. You may stop at any time and withdraw your data until the analysis is done, without giving a reason
   and without any consequence, also if you are a relative or friend of the researcher. Your results are not told to others.

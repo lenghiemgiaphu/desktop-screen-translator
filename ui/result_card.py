@@ -400,11 +400,11 @@ class ResultCard(QWidget):
         side.setSpacing(1)
         side.addLayout(buttons)
         side.addWidget(caption, alignment=Qt.AlignRight)
-        side.addStretch()
         row = QHBoxLayout()
         row.setSpacing(8)
         row.addLayout(column, stretch=1)
         row.addLayout(side)
+        row.setAlignment(side, Qt.AlignTop)                 # not a stretch: the card would take the free height of the window
         layout.addLayout(row)
 
     @staticmethod

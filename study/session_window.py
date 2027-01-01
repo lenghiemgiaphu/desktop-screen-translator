@@ -32,8 +32,9 @@ from config import APP_SERVER_NAME  # noqa: E402
 from session import STUDY, Session, Study, StudyError, load_settings  # noqa: E402
 
 # The first-run questions would take up the participant's time. Nothing that was captured is written to the disk.
-# Everything else keeps the default of the released app.
-PROFILE = {"onboarding_done": True, "engine_hint_shown": True, "telemetry_prompted": True, "save_history": False}
+# Google may refuse requests for hours, so MyMemory answers when it does. Everything else keeps the default of the released app.
+PROFILE = {"onboarding_done": True, "engine_hint_shown": True, "telemetry_prompted": True, "save_history": False,
+           "translation_engines": [{"id": "google", "enabled": True}, {"id": "mymemory", "enabled": True}]}
 COUNTDOWN_S = 5                 # most labels are in a menu, and a menu closes when this window is clicked: open it during the countdown
 USUAL_WAY = "Cách quen thuộc: từ điển, tìm kiếm, công cụ dịch khác, AI, hoặc tự đoán. KHÔNG dùng công cụ của nghiên cứu."
 WITH_TOOL = "Được dùng công cụ dịch của nghiên cứu (phím F8). KHÔNG dùng nguồn nào khác."

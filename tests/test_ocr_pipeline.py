@@ -235,6 +235,23 @@ class ParagraphMergingTests(unittest.TestCase):
         b = line_of("onto a second centered line", 80, 30, 220)
         self.assertTrue(should_merge(a, b, 14, 300))
 
+    def test_a_list_item_keeps_its_second_line_and_loses_its_marker(self):
+        """Boxes measured on a PDF viewer: the round bullet was read as "e" (or "+"), 13 px left of the words."""
+        for mark, conf in (("e", 52), ("+", 88), ("\u2022", 90), ("-", 93)):
+            words = [W(mark, 11, 11, 5, height=5, conf=conf), W("Private.", 29, 5, 64, height=12),
+                     W("Many", 102, 5, 40, height=16), W("learners", 148, 5, 55, height=12),
+                     W("barrier.", 29, 26, 52, height=12),
+                     W(mark, 11, 53, 5, height=5, conf=conf), W("Modest.", 29, 47, 64, height=12)]
+            self.assertEqual([b.text for b in layout_blocks(words)], ["Private. Many learners barrier.", "Modest."], mark)
+
+    def test_what_only_looks_like_a_list_marker_is_kept(self):
+        kept = ([W("a", 10, 14, 8, height=8, conf=60), W("cat", 23, 10, 24, height=12)],          # a word space
+                [W("-", 10, 15, 5, height=2), W("5", 30, 10, 8, height=12)],                      # a sign
+                [W("x", 10, 14, 8, height=8, conf=96), W("Close", 34, 10, 40, height=12)],        # read with confidence
+                [W("1.", 10, 10, 12, height=12), W("Open", 34, 10, 40, height=12)])
+        for words in kept:
+            self.assertEqual(layout_blocks(words)[0].text.split()[0], words[0].text)
+
     def test_cjk_paragraph_lines_join_without_spaces(self):
         a = OcrLine([W("这是一个很长的句子用来测试", 10, 10, 330)])
         b = OcrLine([W("段落合并功能", 10, 30, 160)])

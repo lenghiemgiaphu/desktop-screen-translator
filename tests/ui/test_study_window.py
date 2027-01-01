@@ -160,6 +160,7 @@ def test_the_translator_gets_an_empty_profile_and_is_closed(tmp_path, qtbot):
 def test_the_profile_uses_real_settings_and_there_are_ten_statements():
     import config
     clean = config.sanitize(dict(sw.PROFILE))
-    assert {k: clean[k] for k in sw.PROFILE} == sw.PROFILE
+    assert {k: clean[k] for k in sw.PROFILE if k != "translation_engines"} == {k: v for k, v in sw.PROFILE.items() if k != "translation_engines"}
+    assert [e["id"] for e in clean["translation_engines"] if e["enabled"]] == ["google", "mymemory"]
     assert clean["last_target_lang"] == "Vietnamese"
     assert len(sw.sus_statements()) == 10

@@ -66,6 +66,9 @@ LOOSE_GAP_FACTOR = 0.90            # ... when the next line clearly continues a 
 MIN_PREV_WIDTH_RATIO = 0.60        # a wrapped line spans most of the paragraph width
 HEIGHT_RATIO_RANGE = (0.65, 1.55)  # same font size on both lines
 ALIGN_TOLERANCE = 1.5              # left-edge tolerance (x line height)
+BULLET_HEIGHT_RATIO = 0.75         # a list marker is lower than the words of its line ...
+BULLET_GAP_FACTOR = 0.7            # ... and further away from them than a word space (x their height)
+BULLET_LETTER_CONF = 70.0          # a round bullet is often read as "e" or "o", with little confidence
 INDENT_JUMP_FACTOR = 0.8           # left-edge jump (x line height) = code / tree nesting, not wrapped prose
 
 # fixed-pitch (monospace) detection: every glyph advances the same distance, so the
@@ -105,6 +108,7 @@ class OcrWord:
 class OcrLine:
     words: List[OcrWord]
     text: str = ""
+    list_item: bool = False            # a bullet stood before the words: the line starts a new item
 
     def __post_init__(self):
         if not self.text:
@@ -452,6 +456,24 @@ def median_line_height(lines: Sequence[OcrLine]) -> float:
     return float(statistics.median(l.height for l in lines)) if lines else 0.0
 
 
+_BULLET_SYMBOLS = frozenset("\u2022\u25e6\u25aa\u25ab\u25cf\u25cb\u25a0\u00b7\u00b0*+-\u2013\u2014")
+
+
+def strip_bullet(line: OcrLine) -> OcrLine:
+    """Take the marker off a list item. OCR reads it as ``+``, ``e`` or ``*``, and with it the item starts further left than
+    its second line, which then looked like a separate text. ``- 5`` keeps its sign: only words can follow a marker."""
+    if len(line.words) < 2:
+        return line
+    mark, rest = line.words[0], line.words[1:]
+    height = statistics.median(w.height for w in rest)
+    symbol = all(c in _BULLET_SYMBOLS for c in mark.text)
+    misread = len(mark.text) <= 2 and mark.conf < BULLET_LETTER_CONF and not is_cjk_char(mark.text[:1])
+    if ((symbol or misread) and rest[0].text[:1].isalpha() and mark.height <= BULLET_HEIGHT_RATIO * height
+            and rest[0].left - mark.right >= BULLET_GAP_FACTOR * height):
+        return OcrLine(rest, list_item=True)
+    return line
+
+
 def split_line_on_gaps(line: OcrLine, ref_height: float,
                        gap_factor: float = GAP_SPLIT_FACTOR) -> List[OcrLine]:
     """Split a row into separate items at very wide horizontal gaps.
@@ -468,10 +490,11 @@ def split_line_on_gaps(line: OcrLine, ref_height: float,
         else:
             groups[-1].append(word)
     segments = [OcrLine(g) for g in groups]
+    segments[0].list_item = line.list_item
     merged = [segments[0]]
     for seg in segments[1:]:
         if is_shortcut(seg.text):
-            merged[-1] = OcrLine(merged[-1].words + seg.words)
+            merged[-1] = OcrLine(merged[-1].words + seg.words, list_item=merged[-1].list_item)
         else:
             merged.append(seg)
     return merged
@@ -615,6 +638,8 @@ def should_merge(prev: OcrLine, nxt: OcrLine, ref_height: float, ref_width: floa
         return False
     if prev.text.rstrip().endswith(("\u2026", "...")) or has_trailing_shortcut(prev.text):
         return False                                  # menu item (opens dialog / has shortcut)
+    if nxt.list_item:
+        return False
     if looks_like_code(prev.text) or looks_like_code(nxt.text):
         return False                                  # code lines are separate statements
     gap = nxt.top - prev.bottom
@@ -678,6 +703,8 @@ def layout_blocks(words: Sequence[OcrWord], *, group_paragraphs: bool = True,
     cell = estimate_fixed_pitch(words)
     if cell:                                         # monospace capture: repair dot-split identifiers
         lines = [OcrLine(glue_fixed_pitch_tokens(l.words, cell)) for l in lines]
+    else:                                            # in source code "*" and "-" at the start are content
+        lines = [strip_bullet(l) for l in lines]
     if gate_conf is not None:
         lines = [l for l in lines if _passes_gate(l, gate_conf)]
     if not lines:

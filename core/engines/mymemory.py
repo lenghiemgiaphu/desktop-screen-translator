@@ -9,11 +9,21 @@ from __future__ import annotations
 import urllib.parse
 from typing import List, Optional, Sequence, Union
 
+from . import codes
 from .base import Capabilities, EngineContext, EngineError, ErrorKind, EngineResult, TranslationEngine
 from .http import request_json
+from ..langguess import UNDETERMINED, detect_source_lang
 
 ENDPOINT = "https://api.mymemory.translated.net/get"
 MAX_BYTES = 480
+ASSUMED_SOURCE = "en"            # Latin text whose language cannot be told: most interfaces and tutorials are in English
+
+
+def source_code(text: str) -> str:
+    """The language of a line for ``langpair``. The translator passes "auto" for everything but CJK text, and this service
+    needs a language, so it is guessed on this computer."""
+    guess = detect_source_lang(text).code
+    return ASSUMED_SOURCE if guess == UNDETERMINED else codes.to_app_code(guess)
 
 
 class MyMemoryEngine(TranslationEngine):
@@ -28,13 +38,15 @@ class MyMemoryEngine(TranslationEngine):
 
     def translate_batch(self, texts: Sequence[str], source: str, target: str,
                         context: Optional[EngineContext] = None) -> List[Union[str, EngineResult]]:
-        if source == "auto":
-            raise EngineError("MyMemory needs an explicit source language", ErrorKind.BAD_RESPONSE)
         out: List[Union[str, EngineResult]] = []
         for text in texts:
             if len(text.encode("utf-8")) > MAX_BYTES:
                 raise EngineError("text too long for MyMemory", ErrorKind.BAD_RESPONSE)
-            params = {"q": text, "langpair": f"{source}|{target}"}
+            spoken = source_code(text) if source == "auto" else source
+            if spoken == target:
+                out.append(text)                              # already in the target language: the service rejects equal pairs
+                continue
+            params = {"q": text, "langpair": f"{spoken}|{target}"}
             if self.email:
                 params["de"] = self.email
             data = request_json(self.endpoint + "?" + urllib.parse.urlencode(params), timeout=self.timeout)

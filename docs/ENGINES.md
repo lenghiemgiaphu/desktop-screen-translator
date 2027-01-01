@@ -7,7 +7,7 @@ enabled by default. What each engine sends: `docs/PRIVACY_AND_TELEMETRY.md` sect
 | Engine | Needs | Batch | Detects language | Notes |
 | :-- | :-- | :-- | :-- | :-- |
 | Google | `deep-translator` | yes (joined lines, per-line fallback) | no | unofficial web endpoint; 4 requests/s |
-| MyMemory | nothing (optional e-mail) | no (one request per line) | no | needs an explicit source language; about 480 bytes per request |
+| MyMemory | nothing (optional e-mail) | no (one request per line) | no | the source language is guessed on this computer (English when unsure); about 480 bytes per request |
 | LibreTranslate | an endpoint URL (key optional) | yes | yes | self-host to stay local |
 | Offline (Argos) | `argostranslate` + a downloaded pack | no | no | pairs available are those you install |
 | DeepL | your key | yes | yes | free keys (`:fx`) use `api-free.deepl.com`; the app name is sent as `context` (not billed) |

@@ -12,7 +12,7 @@
 1. Cắm sạc, tắt thông báo, kiểm tra mạng, mở sẵn bốn phần mềm với tệp mẫu.
 2. Mở PowerShell trong thư mục dự án và chạy, thay đường dẫn bằng file app của bạn:
    `python study/session_window.py --app "C:\duong\dan\ContextualUITranslator.exe"`
-3. Bấm F8 thử một lần khi công cụ chạy. Kéo cửa sổ khảo sát ra góc không che nhãn.
+3. Bấm F8 thử một lần khi công cụ chạy, với một nhãn không có trong bài, và chờ thấy bản dịch. Kéo cửa sổ khảo sát ra góc không che nhãn.
 
 ## Với mỗi người
 **Mở đầu**

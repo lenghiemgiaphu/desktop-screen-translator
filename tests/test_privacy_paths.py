@@ -94,7 +94,7 @@ class NoConnectionTests(unittest.TestCase):
         for engines in (None, *([e] for e in online_engines())):
             tr = translator(engines)
             with NoNetwork() as net:
-                tr.translate_texts(["你好世界"], "Vietnamese", NOTEPAD)                 # MyMemory needs a known source language
+                tr.translate_texts(["你好世界"], "Vietnamese", NOTEPAD)
             self.assertTrue(net.attempts, engines and engines[0].id)
 
     def test_every_engine_is_covered(self):

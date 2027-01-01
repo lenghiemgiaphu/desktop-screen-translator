@@ -729,7 +729,7 @@ Full list: [`CHANGELOG.md`](CHANGELOG.md).
 - **Research.** X8 (supported for finding; the bounds for marking fail in ko and de) and X9 (more right answers, but not good enough for use in any language); see `docs/research/QUESTIONS.md`.
 
 This version closes the feature work (decision 85). **v4.3.1** only fixes: the result window fits its rows again, a new capture after a network failure asks again,
-the Lens keeps the size of the text, and the Glossary index no longer misses matches exactly at the limit. It is the version for the user study (RQ5). Full list: [`CHANGELOG.md`](CHANGELOG.md).
+the Lens keeps the size of the text, and the Glossary index no longer misses matches exactly at the limit. **v4.3.2** repairs the MyMemory engine and the reading of list items; it is the version for the user study (RQ5). Full list: [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 
