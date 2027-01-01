@@ -9,7 +9,7 @@ enabled by default. What each engine sends: `docs/PRIVACY_AND_TELEMETRY.md` sect
 | Google | `deep-translator` | yes (joined lines, per-line fallback) | no | unofficial web endpoint; 4 requests/s |
 | MyMemory | nothing (optional e-mail) | no (one request per line) | no | the source language is guessed on this computer (English when unsure); about 480 bytes per request |
 | LibreTranslate | an endpoint URL (key optional) | yes | yes | self-host to stay local |
-| Offline (Argos) | `argostranslate` + a downloaded pack | no | no | pairs available are those you install |
+| Offline | one download in Settings | yes | no | the source language is guessed on this computer (English when unsure); see below |
 | DeepL | your key | yes | yes | free keys (`:fx`) use `api-free.deepl.com`; the app name is sent as `context` (not billed) |
 | Azure Translator | your key (+ region) | yes | yes | |
 | Google Cloud (API key) | your key | yes (128 lines / 5 000 chars per request) | yes | official Cloud Translation - Basic (v2) API |
@@ -17,11 +17,28 @@ enabled by default. What each engine sends: `docs/PRIVACY_AND_TELEMETRY.md` sect
 
 ## Terms of use (verify before relying on them)
 These notes were written offline and could not be re-checked against the providers' current pages.
-- **Google (unofficial endpoint via deep-translator) - the DEFAULT engine**: not an official API and not covered by a stable contract or service level; it can rate-limit (the reference installation's log shows repeated back-offs), change or stop working, and its terms of use may not permit automated use. It is the default only because it works with zero set-up. The first-run guide shows a one-time hint (decision #34); for reliability enable the offline (Argos) engine or an engine with your own key.
+- **Google (unofficial endpoint via deep-translator) - the DEFAULT engine**: not an official API and not covered by a stable contract or service level; it can rate-limit (the reference installation's log shows repeated back-offs), change or stop working, and its terms of use may not permit automated use. It is the default only because it works with zero set-up. The first-run guide shows a one-time hint (decision #34); for reliability enable the offline engine or an engine with your own key.
 - **MyMemory**: free anonymous use has a small daily character allowance and a per-request size limit; adding an e-mail raises the allowance. Check translated.net's current terms.
 - **LibreTranslate**: the server is open source (AGPL); a public instance may require an API key. The app only calls its HTTP API.
 - **DeepL / Azure / Google Cloud / Anthropic / OpenAI-compatible**: your account, your key, your terms and prices.
+- **OPUS-MT** (Helsinki-NLP): the model cards state Apache-2.0. CTranslate2 is MIT, SentencePiece Apache-2.0.
 - **Argos Translate**: MIT; language packs have their own licences (shown by Argos when you install).
+
+## Offline translation
+*Settings > Translation engines > Offline > Download*, then *Save*. From then on the engine needs no network, no account and has no limit.
+It stands behind Google in the default order, so it answers when Google refuses; drag it to the top to use it first.
+
+- **Models.** OPUS-MT models converted to CTranslate2. `core/offline_models.py` pins the revision, size and SHA-256 of each file; a file that differs is deleted.
+  They are stored in `offline_models/` inside the data folder.
+- **Quality** (an informal look at about 50 lines on 2027-01-01, no measurement): English to Vietnamese is usable for menus and sentences, with wrong choices such as *Sign in* -> *Ký vào* and
+  *Branch* -> *Chi nhánh*; your glossary is asked first and corrects such terms. Placeholders such as `{0}` can get lost. Chinese to Vietnamese is usable for sentences and poor for short labels.
+- **Cost.** 76 MB (English) and 158 MB (Chinese) on disk. In that look a line took about 20 ms on four cloud CPU cores and the English model about 180 MB of memory in all; not measured on Windows.
+- **Runtime.** `core/engines/local_model.py` calls CTranslate2 and SentencePiece directly. Argos Translate is not needed for these models: it requires PyTorch for its sentence splitter.
+- **C++ runtime.** PyQt5 brings `msvcp140.dll` 14.26, with which CTranslate2 crashes the program. `core/cpp_runtime.py` loads the copy of Windows first; where that is older than 14.40 the engine
+  stays off and Settings says why.
+- **Lines in other languages** go to the next engine.
+- **Other languages.** Packs of an installed `argostranslate` are still used (`requirements-extras.txt`, source installation only).
+- **A local language model** (Ollama, llama.cpp): use the *AI (LLM)* engine with the OpenAI-compatible protocol and a `localhost` endpoint. It gets the application and your glossary terms, which OPUS-MT does not.
 
 ## Google Cloud Translation with your own key
 The default *Google* engine needs no key and has no place for one. *Google Cloud (API key)* is a separate engine for the official API

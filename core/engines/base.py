@@ -129,6 +129,8 @@ class TranslationEngine(ABC):
     timeout: float = 8.0
     #: send the lines one by one when a batch comes back unusable (only for engines without a price per request)
     per_line_fallback: bool = False
+    #: False for an engine that answers at once: a pause after errors would only keep the next lines from it
+    pause_after_errors: bool = True
     #: one-line privacy notice shown in Settings next to the engine
     privacy_note: str = ""
 

@@ -122,7 +122,7 @@ class EngineRunner:
         self.clock, self.sleep, self.rng = clock, sleep, rng
         self.limiter = limiter or (RateLimiter(engine.rate, clock, sleep) if engine.rate > 0 else None)
         self.breaker = CircuitBreaker(clock)
-        self.use_breaker = use_breaker
+        self.use_breaker = use_breaker and engine.pause_after_errors
         self.use_timeout_thread = use_timeout_thread
         self.last_error: Optional[EngineError] = None
         self._abandoned: List[threading.Thread] = []

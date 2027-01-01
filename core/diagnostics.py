@@ -115,7 +115,7 @@ def build_report(config_values: Mapping[str, object], *, app_version: str, versi
 
 
 def package_versions(names=("PyQt5", "pytesseract", "PIL", "numpy", "deep_translator", "keyboard",
-                            "rapidfuzz", "pypinyin", "keyring", "genanki", "openpyxl", "argostranslate",
+                            "rapidfuzz", "pypinyin", "keyring", "genanki", "openpyxl", "ctranslate2", "sentencepiece", "argostranslate",
                             "rapidocr_onnxruntime")) -> Dict[str, str]:
     import importlib
     out: Dict[str, str] = {}

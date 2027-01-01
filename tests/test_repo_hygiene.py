@@ -33,7 +33,7 @@ RUNTIME_NAMES = frozenset({
     "app.log", "session.lock", "capture.png", ".env"})
 RUNTIME_PATTERNS = ("*.sqlite", "*.sqlite-wal", "*.sqlite-shm", "*.sqlite-journal", "*.corrupt", "*.tmp",
                     "*.bak1", "*.bak2", "*.bak3", "app.log.*", "glossary.sync-base*.json")
-RUNTIME_DIRS = frozenset({"backups", "packs"})          # <data_dir>/backups and <data_dir>/packs (not starter_packs)
+RUNTIME_DIRS = frozenset({"backups", "packs", "offline_models"})          # folders of <data_dir> (not starter_packs)
 
 
 def is_runtime_file(relative: Path) -> bool:
@@ -94,7 +94,8 @@ class SecretsAndStrayFilesTests(unittest.TestCase):
 
     def test_runtime_file_detector_knows_every_store(self):
         for name in ("tm.sqlite", "tm.sqlite-wal", "tm.sqlite-shm", "study_log.json", "corrections.json",
-                     "tm.sqlite.corrupt", "config.json.bak1", "app.log.1", "backups/x.zip", "packs/p.cutpack.json"):
+                     "tm.sqlite.corrupt", "config.json.bak1", "app.log.1", "backups/x.zip", "packs/p.cutpack.json",
+                     "offline_models/en-vi/model.bin"):
             self.assertTrue(is_runtime_file(Path(name)), name)
         for name in ("database.json", "starter_packs/starter-git-vscode.cutpack.json", "data/uict/uict_draft.jsonl",
                      "study/example_data/x.json", "docs/benchmark_results.json"):

@@ -1,18 +1,23 @@
-"""Offline translation with Argos Translate (CTranslate2 + Opus-MT models; MIT licence).
+"""Offline translation: downloaded OPUS-MT models (:mod:`core.offline_models`) first, Argos Translate packs second.
 
-``argostranslate`` is imported lazily and is NOT required: without it the engine reports itself
-unavailable and the chain skips it. Language packs are downloaded by the user from Settings (size shown,
-delete button) - nothing is downloaded automatically. All pack functions accept an injected module so they
-are testable without the heavy dependency.
+``argostranslate`` is imported lazily and is NOT required: it serves people who already have packs of other languages.
+Without a model and without a pack the engine reports itself unavailable and the chain skips it. Nothing is downloaded
+automatically. All pack functions accept an injected module so they are testable without the heavy dependency.
 """
 from __future__ import annotations
 
 import importlib
 from dataclasses import dataclass
-from typing import Any, List, Optional, Sequence, Union
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Sequence, Union
 
-from . import codes
+from .. import offline_models
+from ..offline_models import ModelStore, OfflineModel
+from . import codes, local_model
 from .base import Capabilities, EngineContext, EngineError, ErrorKind, EngineResult, TranslationEngine
+from .mymemory import source_code
+
+TEST_WORDS = {"en": "Settings", "zh": "\u8bbe\u7f6e"}
 
 
 def load_argos(module_name: str = "argostranslate"):
@@ -80,44 +85,80 @@ def delete_pack(info: PackInfo, argos=None) -> None:
 
 class OfflineEngine(TranslationEngine):
     id = "offline"
-    label = "Offline (Argos)"
+    label = "Offline"
     capabilities = Capabilities(batch=True, detect_language=False, needs_key=False, offline=True,
                                 sends_text_off_device=False)
     rate = 0.0
     timeout = 20.0
-    privacy_note = "Runs on this computer with a downloaded language pack; nothing is sent anywhere."
+    pause_after_errors = False           # three lines in a language without a model must not stop the others
+    privacy_note = "Runs on this computer with a downloaded model; nothing is sent anywhere."
 
-    def __init__(self, argos=None):
+    def __init__(self, argos=None, store: Optional[ModelStore] = None):
         self._argos = argos if argos is not None else load_argos()
+        self._store = store
 
     def is_configured(self) -> bool:
-        return self._argos is not None and bool(installed_packs(self._argos))
+        return bool(self._models()) or (self._argos is not None and bool(installed_packs(self._argos)))
+
+    def _models(self) -> List[OfflineModel]:
+        return self._store.installed() if self._store is not None and local_model.runtime_available() else []
+
+    def _model(self, source: str, target: str) -> Optional[OfflineModel]:
+        model = offline_models.find(source, target)
+        return model if model is not None and model in self._models() else None
 
     def has_pair(self, source: str, target: str) -> bool:
         s, t = codes.argos(source), codes.argos(target)
         return any(p.from_code == s and p.to_code == t for p in installed_packs(self._argos))
 
+    def warm_up(self) -> None:
+        """The libraries only: a model takes memory, and another engine may answer first."""
+        if self._models():
+            local_model.preload()
+
     def translate_batch(self, texts: Sequence[str], source: str, target: str,
                         context: Optional[EngineContext] = None) -> List[Union[str, EngineResult]]:
-        if not self._argos:
-            raise EngineError("argostranslate is not installed", ErrorKind.AUTH)
+        """Lines may be in several languages. A line without a model comes back empty, so the next engine gets only that line."""
+        out: List[str] = [""] * len(texts)
+        groups: Dict[str, List[int]] = {}
+        for i, text in enumerate(texts):
+            groups.setdefault(source_code(text) if source == "auto" else source, []).append(i)
+        missing = []
+        for spoken, where in groups.items():
+            lines = [texts[i] for i in where]
+            model = self._model(spoken, target)
+            if spoken == target:
+                answers = lines                              # already in the target language
+            elif model is not None and self._store is not None:
+                answers = self._with_model(self._store.path(model), model.prefix, lines)
+            elif self._argos and self.has_pair(spoken, target):
+                answers = self._with_argos(lines, spoken, target)
+            else:
+                missing.append(spoken)
+                continue
+            for i, answer in zip(where, answers):
+                out[i] = answer
+        if len(missing) == len(groups) and missing:
+            raise EngineError(f"no offline model for {missing[0]}->{target}", ErrorKind.BAD_RESPONSE)
+        return list(out)
+
+    @staticmethod
+    def _with_model(folder: Path, prefix: str, lines: Sequence[str]) -> List[str]:
+        try:
+            return local_model.load(folder, prefix).translate(lines)
+        except Exception as exc:  # noqa: BLE001 - a library or a model that does not load must not stop the chain
+            raise EngineError(f"offline translation failed ({type(exc).__name__})", ErrorKind.BAD_RESPONSE) from exc
+
+    def _with_argos(self, lines: Sequence[str], source: str, target: str) -> List[str]:
         _pkg, trn = self._argos
-        s, t = codes.argos(source if source != "auto" else "en"), codes.argos(target)
-        if source == "auto":
-            # no detector inside Argos: assume a pack exists for the first installed source of that target
-            for p in installed_packs(self._argos):
-                if p.to_code == t:
-                    s = p.from_code
-                    break
-        if not self.has_pair(s, t):
-            raise EngineError(f"no offline pack for {s}->{t}", ErrorKind.BAD_RESPONSE)
-        out: List[Union[str, EngineResult]] = []
-        for text in texts:
-            try:
-                value = (trn.translate(text, s, t) or "").strip()
-            except Exception as exc:  # noqa: BLE001
-                raise EngineError(f"offline translation failed ({type(exc).__name__})", ErrorKind.BAD_RESPONSE)
-            if not value:
-                raise EngineError("empty translation", ErrorKind.BAD_RESPONSE)
-            out.append(value)
-        return out
+        try:
+            return [(trn.translate(text, codes.argos(source), codes.argos(target)) or "").strip() for text in lines]
+        except Exception as exc:  # noqa: BLE001
+            raise EngineError(f"offline translation failed ({type(exc).__name__})", ErrorKind.BAD_RESPONSE) from exc
+
+    def test_connection(self) -> str:
+        """Translate one word with the first model or pack."""
+        models = self._models()
+        pair = (models[0].source, models[0].target) if models else next(
+            ((p.from_code, p.to_code) for p in installed_packs(self._argos)), ("en", "vi"))
+        return str(self.translate_batch([TEST_WORDS.get(pair[0], "Settings")], *pair)[0])

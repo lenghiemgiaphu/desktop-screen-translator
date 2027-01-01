@@ -93,7 +93,7 @@ The other two modes are **Lens**, which puts the translation over the original t
 * **Context:** the foreground program (`Code.exe`, `chrome.exe`, `figma.exe`, ...) and rules for websites (GitHub is `IDE`, arXiv is `Academic`). It selects among the terms that your glossary, the packs or the bundled database contain,
   and is passed to the optional AI engine; the default Google engine translates without it.
 * **Text recognition:** Tesseract (default), Windows OCR and RapidOCR (ONNX), with dark-mode inversion, upscaling, repair of monospace code, and grouping of lines into paragraphs.
-* **Engines:** Google (default), MyMemory, LibreTranslate, offline Argos, DeepL, Azure, Google Cloud with your own key, and AI models, with fallback when one fails.
+* **Engines:** Google (default), MyMemory, LibreTranslate, offline OPUS-MT models (downloaded from Settings), DeepL, Azure, Google Cloud with your own key, and AI models, with fallback when one fails.
 * **Chinese, Korean and Japanese:** Pinyin (optional `pypinyin`), Korean romanization (built in), Romaji (optional `pykakasi`), and speech through Windows voices at 0.75x to 1.25x.
 * **Daily use:** pinnable result windows, notes and tags, hover to translate, five theme choices with checked contrast, an interface in English and Vietnamese, and a command palette (`Ctrl+K`).
 * **Learning:** fuzzy glossary search that never confuses numbers, SM-2 flashcards, a quiz, export to Anki and Markdown, backups and folder sync.

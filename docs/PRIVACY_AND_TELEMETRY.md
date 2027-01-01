@@ -36,7 +36,7 @@ on the enabled engines in order; the glossary, the database and the cache are al
 
 | Engine | Text leaves the computer? | What is sent | Key |
 | :-- | :-- | :-- | :-- |
-| Offline (Argos) | no | nothing; a downloaded language pack runs locally | none |
+| Offline | no | nothing; a downloaded model runs locally. Only the *Download* button in Settings contacts huggingface.co, which sees your IP address and the name of the model, never a text | none |
 | Google | yes | the line text | none |
 | MyMemory | yes | the line text and language pair (and the e-mail you typed, if any) | none |
 | LibreTranslate | only if the server is not yours | the line text to the endpoint you configured | optional |

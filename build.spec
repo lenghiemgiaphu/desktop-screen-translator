@@ -35,6 +35,8 @@ pypinyin_data = collect_data_files("pypinyin")
 # winrt-* is loaded through importlib (Windows OCR, OneCore speech).
 winrt_modules = collect_submodules("winrt")
 winrt_binaries = collect_dynamic_libs("winrt")
+# Offline translation. The DLLs are opened by path from the folder of the package, so they must stay in that folder.
+ct2_binaries = collect_dynamic_libs("ctranslate2")
 # pykakasi dictionaries (Japanese readings). pykakasi is GPL-3.0: install it here only if the release may ship it.
 pykakasi_data = collect_data_files("pykakasi")
 
@@ -55,7 +57,7 @@ if vendored_tesseract.is_dir():
 a = Analysis(
     [str(ROOT / "main.py")],
     pathex=[str(ROOT)],
-    binaries=winrt_binaries,
+    binaries=winrt_binaries + ct2_binaries,
     datas=datas,
     hiddenimports=[
         # PyQt5 (Qt plugins are auto-detected; list the modules we import).
@@ -74,6 +76,8 @@ a = Analysis(
         "rapidfuzz.fuzz",
         "keyboard",
         "pypinyin",
+        "ctranslate2",                     # imported by name in core/engines/local_model.py
+        "sentencepiece",
         # Optional extras: bundled only when installed in the build environment (see requirements-extras.txt).
         "keyring.backends.Windows",
         # Local modules (some are imported lazily inside functions).
@@ -81,6 +85,7 @@ a = Analysis(
         "core",
         "core.command_palette",
         "core.corrections",
+        "core.cpp_runtime",
         "core.packs",
         "core.placeholders",
         "core.selection",
@@ -104,6 +109,7 @@ a = Analysis(
         "core.engines.google_cloud",
         "core.engines.http",
         "core.engines.libretranslate",
+        "core.engines.local_model",
         "core.engines.llm",
         "core.engines.mymemory",
         "core.engines.offline",
@@ -115,6 +121,7 @@ a = Analysis(
         "core.integration",
         "core.lens_layout",
         "core.ocr",
+        "core.offline_models",
         "core.ocr.base",
         "core.ocr.onnx_ocr",
         "core.ocr.selector",
@@ -151,6 +158,7 @@ a = Analysis(
         "ui.illustrations",
         "ui.key_capture",
         "ui.lens",
+        "ui.offline_models_panel",
         "ui.onboarding",
         "ui.palette_dialog",
         "ui.result_card",
@@ -174,7 +182,9 @@ a = Analysis(
     # Heavy optional extras are excluded from the default one-file build to keep it small; install them in the
     # build environment and remove them from this list to bundle them (measure with scripts/dependency_sizes.py).
     excludes=["tkinter", "pytest", "IPython", "matplotlib", "argostranslate", "onnxruntime", "rapidocr_onnxruntime",
-              "genanki", "openpyxl", "uiautomation"],
+              "genanki", "openpyxl", "uiautomation",
+              # Only the model converters of ctranslate2 use these.
+              "torch", "transformers", "tensorflow"],
     noarchive=False,
 )
 

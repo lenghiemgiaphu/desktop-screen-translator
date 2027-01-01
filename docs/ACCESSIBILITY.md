@@ -14,7 +14,7 @@ Reproduce every number below: `python scripts/audit_accessibility.py` (static, n
   This is arithmetic on the colour tokens in `ui/styles.py` (also asserted by `tests/test_ui_themes.py`), not a measurement of what
   is drawn on a real screen (anti-aliasing, DWM transparency in `midnight_glass`, user colour profiles are not covered).
 * **Accessible names (`setAccessibleName` / `setAccessibleDescription`):** 58 controls (buttons, inputs, tables ...) are assigned to `self.<attr>`
-  in 37 `ui/` files and 14 of them get an accessible name. 0 icon-only buttons without a name were found; the scan sees only
+  in 38 `ui/` files and 14 of them get an accessible name. 0 icon-only buttons without a name were found; the scan sees only
   attributes, not controls created in loops or kept in local variables, so these counts are a floor. Controls made by the helpers of
   `ui/form_kit.py` are not counted; there a settings row passes its title to its control as the accessible name.
 * **Inputs without an accessible name:** 15 line edits, combo boxes, spin boxes and text edits assigned to `self.<attr>` have no

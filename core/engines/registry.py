@@ -4,13 +4,14 @@ from __future__ import annotations
 from typing import Callable, Dict, List, Optional, Sequence
 
 from .. import secrets
+from ..offline_models import FOLDER, ModelStore
 from .base import TranslationEngine
 from .chain import EngineChain
 from .llm import LLMEngine, UsageMeter
 
 ENGINE_IDS = ("google", "offline", "mymemory", "libretranslate", "deepl", "azure", "google_cloud", "llm")
 # Which engines send recognised text to a third party (Settings shows this; all but google/offline are off by default)
-ENGINE_LABELS = {"google": "Google", "offline": "Offline (Argos)", "mymemory": "MyMemory",
+ENGINE_LABELS = {"google": "Google", "offline": "Offline", "mymemory": "MyMemory",
                  "libretranslate": "LibreTranslate", "deepl": "DeepL", "azure": "Azure Translator",
                  "google_cloud": "Google Cloud (API key)", "llm": "AI (LLM)"}
 KEY_NAMES = {"deepl": "deepl", "azure": "azure", "google_cloud": "google_cloud", "llm": "llm",
@@ -54,6 +55,12 @@ def sanitize_engine_settings(raw) -> Dict[str, Dict[str, str]]:
     return out
 
 
+def offline_store() -> ModelStore:
+    """The models downloaded from Settings."""
+    import config                                            # late: config imports this module
+    return ModelStore(config.data_dir() / FOLDER)
+
+
 def build_engine(engine_id: str, settings: Dict[str, Dict[str, str]],
                  meter: Optional[UsageMeter] = None,
                  google_backend: Optional[Callable[[str, str, str], str]] = None) -> Optional[TranslationEngine]:
@@ -63,7 +70,7 @@ def build_engine(engine_id: str, settings: Dict[str, Dict[str, str]],
         return GoogleEngine(google_backend)
     if engine_id == "offline":
         from .offline import OfflineEngine
-        return OfflineEngine()
+        return OfflineEngine(store=offline_store())
     if engine_id == "mymemory":
         from .mymemory import MyMemoryEngine
         return MyMemoryEngine(email=s.get("email", ""))

@@ -16,6 +16,7 @@ import threading
 import time
 
 import config as cfg_mod
+from core import cpp_runtime
 from core.context_detector import get_foreground_context
 from core.glossary import KIND_DATABASE, KIND_GLOSSARY, Glossary
 from core.history import HistoryStore
@@ -47,7 +48,8 @@ def run_check() -> int:
     """Environment diagnosis, handy before the manual QA checklist."""
     config = cfg_mod.Config()
     print(f"Python        : {platform.python_version()} on {platform.system()} {platform.release()}")
-    for module in ("PyQt5", "pytesseract", "PIL", "numpy", "deep_translator", "keyboard", "thefuzz", "rapidfuzz"):
+    for module in ("PyQt5", "pytesseract", "PIL", "numpy", "deep_translator", "keyboard", "thefuzz", "rapidfuzz",
+                   "ctranslate2", "sentencepiece"):
         try:
             __import__(module)
             status = "ok"
@@ -845,6 +847,7 @@ def build_app():
 
 
 def main() -> int:
+    cpp_runtime.prefer_current()                             # before anything imports PyQt5
     parser = argparse.ArgumentParser(description="Contextual UI Screen Translator")
     parser.add_argument("--check", action="store_true", help="print an environment diagnosis and exit")
     parser.add_argument("--version", action="store_true", help="print the version and exit")

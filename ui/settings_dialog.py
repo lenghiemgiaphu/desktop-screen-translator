@@ -20,7 +20,7 @@ from config import HOTKEY_KEYS, Config, find_tesseract, normalize_hotkey
 from core import secrets
 from core.context_detector import sanitize_app_rules, sanitize_custom_domains
 from core.engines.base import EngineError
-from core.engines.registry import ENGINE_LABELS, build_engine, sanitize_engine_list
+from core.engines.registry import ENGINE_LABELS, build_engine, offline_store, sanitize_engine_list
 from core.i18n import LANGUAGES, tr
 from core.languages import OCR_PACKS, PREFERRED_OCR_LANGS, display_name
 from core.netpolicy import endpoint_problem, host_of
@@ -30,6 +30,7 @@ from ui.form_kit import (CONTROL_WIDTH, Combo, Group, Page, SearchBox, SettingRo
                          theme_label)
 from ui.icons import icon
 from ui.key_capture import KeyCapture, hotkey_label
+from ui.offline_models_panel import OfflineModelsPanel
 from ui.styles import THEME_LABELS
 
 # (title, icon) in the order of the list at the left
@@ -391,6 +392,10 @@ class SettingsDialog(QDialog):
         self.engine_privacy.setWordWrap(True)
         self.engine_privacy.setObjectName("Status")
         dl.addWidget(self.engine_privacy)
+        self.offline_panel = OfflineModelsPanel(offline_store())
+        self.offline_panel.installed.connect(self._use_offline)
+        self.finished.connect(lambda _r: self.offline_panel.stop_all())
+        dl.addWidget(self.offline_panel)
         settings = c.get("engine_settings")
         self.f_key = QLineEdit()
         self.f_key.setEchoMode(QLineEdit.Password)
@@ -456,6 +461,14 @@ class SettingsDialog(QDialog):
         entry.setCheckState(Qt.Checked if item["enabled"] else Qt.Unchecked)
         self.engine_list.addItem(entry)
 
+    def _use_offline(self) -> None:
+        """A model was downloaded: tick the engine, so that Save is the only step left."""
+        for i in range(self.engine_list.count()):
+            if self.engine_list.item(i).data(Qt.UserRole) == "offline":
+                self.engine_list.item(i).setCheckState(Qt.Checked)
+        if self._current_engine_id() == "offline":
+            self.test_result.setText(tr("off.enabled"))
+
     def _current_engine_id(self) -> str:
         item = self.engine_list.currentItem()
         return item.data(Qt.UserRole) if item else ""
@@ -497,6 +510,7 @@ class SettingsDialog(QDialog):
         for name, holder in self._engine_rows.items():
             holder.setVisible(visible[name])
         self.clear_key_btn.setVisible(eid in KEYED_ENGINES)
+        self.offline_panel.setVisible(eid == "offline")
         self.test_result.setText("")
         engine = build_engine(eid, self._settings_cache)
         off = getattr(getattr(engine, "capabilities", None), "sends_text_off_device", True)

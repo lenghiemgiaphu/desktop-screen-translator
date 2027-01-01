@@ -7,3 +7,5 @@ keyboard>=0.13.5,<0.14
 thefuzz>=0.22.1,<1
 rapidfuzz>=3.0,<4
 pypinyin>=0.51.0,<1
+ctranslate2>=4.6,<5
+sentencepiece>=0.2,<0.3

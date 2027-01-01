@@ -61,7 +61,7 @@ def render(rows: Sequence[Dict[str, str]], python_version: str) -> str:
         out.append(f"| {r['name']} | {r['version']} | {r['license'].replace('|', '/')} | {r['url']} |")
     out += ["", "## Not Python packages", "",
             "* **Tesseract OCR** (separate install, or bundled in `vendor/tesseract/` by choice): check its licence before redistributing.",
-            "* **Language data** (`tessdata`), Argos translation packs, RapidOCR models: each has its own licence; none is shipped in this repository.",
+            "* **Language data** (`tessdata`), offline translation models (OPUS-MT, Argos packs), RapidOCR models: each has its own licence; none is shipped in this repository.",
             "* **CC-CEDICT** (optional future Chinese dictionary): CC BY-SA 4.0 - would be an optional download with attribution, never bundled.",
             "* **Bundled data**: `database.json` and `starter_packs/` were made for this project; "
             "the owner decides their licence (suggested: same as the code, MIT). `starter_packs/` "

@@ -19,6 +19,7 @@ app.log.*
 *.tmp
 /backups/
 /packs/
+/offline_models/
 # real screenshots may show private content: the owner decides whether to publish them
 /data/screens/images/
 .env

@@ -4,6 +4,9 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 ## [Unreleased]
 
 ### Added
+- **Offline translation that can be switched on in Settings** (`core/offline_models.py`, `core/engines/local_model.py`): *Translation engines > Offline > Download* fetches an OPUS-MT model, checks it
+  and ticks the engine. It needs no account and has no limit, and it answers when Google refuses requests. The libraries are in `requirements.txt` and in the `.exe`; until now the engine needed Argos
+  Translate, which the `.exe` left out and no window could set up.
 - **Film subtitles in Watch mode** (`core/subtitles.py`, a button on the watch card): light subtitles are taken out of the moving picture before they are read, and the film behind them no longer triggers
   readings. Not yet tried on a real film. X10 (`experiments/x10_subtitles.py`, RQ9) tests it on synthetic streams: the first run missed
   its criterion and showed a fault with thin letters; after the repair, a run on new streams met it.

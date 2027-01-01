@@ -113,7 +113,7 @@ It started as a single-file prototype (`snipping_tool.py`). This version is a mo
 | **History** | Last 100 captures in a window of their own, by day, with search and a target-language filter; copy, save to the Glossary, delete one (with Undo) or all. Local only; can be switched off in Settings → Privacy. |
 | **CJK readings (Pinyin / Romaji / Romanization)** | Shown under whichever side contains CJK script (`reading_side()`). Curated `pinyin` fields are preserved. Otherwise: **Chinese** uses optional `pypinyin`; **Korean** uses pure-Python Revised Romanization (Unicode Hangul decomposition, zero extra dependencies); **Japanese** uses optional lazy-loaded `pykakasi` (strictly gated on Kana so pure Chinese Kanji is not misclassified as Japanese; GPL-3.0 licence note in `requirements-extras.txt`). Stored in the existing `pinyin` field (no schema change). |
 | **Read aloud (`🔊`)** | A speaker button reads the translation aloud (the original: row menu) in a background thread. In v4.0.2, Windows 10/11 supports an optional **WinRT OneCore** backend (`winrt-Windows.Media.SpeechSynthesis`, played via `winsound`) with automatic fallback to **PowerShell SAPI5** (text passed via stdin, never inside a command line; rate passed via `CUT_TTS_RATE`). Configurable `tts_backend` (`auto` / `winrt` / `sapi5`) and speech rate (`0.75x`–`1.25x` in Study & Settings; clamped `0.5`–`2.0`). A new click or closing the window stops previous speech. |
-| **Translation engine chain** (v3.0) | Ordered, optional engines with per-engine pacing, back-off, circuit breaker and automatic fallback: Google (default, only one enabled), MyMemory, LibreTranslate, **offline** (Argos packs), DeepL, Azure, Google Cloud (own key), and a **context-aware AI engine** (Anthropic or any OpenAI-compatible endpoint). The badge names the engine that answered. See section 14.2 and [`docs/ENGINES.md`](docs/ENGINES.md). |
+| **Translation engine chain** (v3.0) | Ordered, optional engines with per-engine pacing, back-off, circuit breaker and automatic fallback: Google (default, only one enabled), MyMemory, LibreTranslate, **offline** (OPUS-MT models downloaded from Settings, Argos packs), DeepL, Azure, Google Cloud (own key), and a **context-aware AI engine** (Anthropic or any OpenAI-compatible endpoint). The badge names the engine that answered. See section 14.2 and [`docs/ENGINES.md`](docs/ENGINES.md). |
 | **OCR backends** (v3.0) | Tesseract (default), Windows built-in OCR, RapidOCR (ONNX); `Auto` picks per script and falls back on empty / weak results. |
 | **Lens, hover, selection** (v3.0) | Translated text drawn over the original region (click-through, never captured); hold a key and hover to translate a line; select several cards (click / Ctrl / Shift) to save, export or copy only those. |
 | **Watch mode** (v4.2.0, not yet tried on a real desktop) | Choose an area; its translation appears next to it and is renewed only when the text changes. Pauses when another window covers the area or a sensitive application is in front. Free engines only (engines with your own key after you allow it), nothing goes to the history. *Film subtitles* on its card reads light subtitles over a moving picture. See section 14.4. |
@@ -165,7 +165,7 @@ desktop-screen-translator/
 │   ├── text_search.py          # search that ignores case and Vietnamese accents ("cai dat" finds "Cài đặt")
 │   ├── translator.py           # glossary -> LRU cache -> engine chain (by default only Google); ja/ko/zh-CN buckets
 │   ├── engines/                # base, chain (breaker, back-off, fallback), registry, google, mymemory, libretranslate,
-│   │                           #   deepl, azure, google_cloud, llm (context-aware prompts), offline (Argos), http, codes, ratelimit
+│   │                           #   deepl, azure, google_cloud, llm (context-aware prompts), offline + local_model (OPUS-MT, Argos), http, codes, ratelimit
 │   ├── ocr/                    # OcrBackend interface: tesseract, windows_ocr, onnx_ocr, selector (Auto), uia (not connected)
 │   ├── secrets.py              # API keys in the Windows Credential Manager (keyring) - never in config / logs
 │   ├── srs.py                  # SM-2 scheduling, study queue and session (injectable clock)
@@ -178,6 +178,8 @@ desktop-screen-translator/
 │   ├── undo.py                 # snapshot undo / redo stack (manager window)
 │   ├── rescan.py               # Re-scan planning: snapshot vs live grab, thumbnail hash, blank detection (Pillow get_flattened_data helper)
 │   ├── watch.py                # Watch mode: frame gate, stability wait, text gate, when grabbing is allowed, room for the card
+│   ├── cpp_runtime.py          # loads a current msvcp140.dll before PyQt5 loads its old one (ctranslate2 crashes with that)
+│   ├── offline_models.py       # offline translation models: pinned catalogue, checked download, delete
 │   ├── subtitles.py            # Watch mode over a film: takes light subtitles out of a moving picture, decides when to read them
 │   ├── guide.py                # On-screen guide: instructions -> labels, labels -> place on the screen, or a refusal
 │   ├── lens_layout.py          # Lens / hover geometry: DPI mapping, background colour, font fitting, wrapping
@@ -226,6 +228,7 @@ desktop-screen-translator/
 │   ├── pictures/               # the tick of the check boxes (a style sheet can only load it from a file)
 │   ├── history_window.py       # translation history: captures by day, details, copy, save, delete with undo
 │   ├── settings_dialog.py      # settings with a search box, left navigation, engine list, TTS backend/rate, Test connection, key vault
+│   ├── offline_models_panel.py # Settings > Translation engines > Offline: download, stop and delete a model
 │   ├── onboarding.py           # first-run guide (4 steps: language and look, capture key, Tesseract, privacy)
 │   ├── glossary_dialog.py      # Glossary / Database manager (filters, detail panel, tools, palette, import preview)
 │   ├── tools_dialogs.py        # duplicates, bulk edit, find & replace, import preview dialogs
@@ -643,7 +646,7 @@ Every language-code field of an entry (`en`, `zh`, `zh-CN`; **not** the metadata
   | Google (default) | yes | recognised text of unresolved lines |
   | MyMemory | yes | recognised text, language pair (optional e-mail you typed) |
   | LibreTranslate | only if the server is remote | text to the endpoint you configured; must be `https://` unless it is `localhost` (v4.0) |
-  | Offline (Argos) | no | runs locally with downloaded packs |
+  | Offline | no | runs locally with downloaded models or Argos packs |
   | Google Cloud | yes | text, with **your** key |
   | DeepL / Azure | yes | text (+ the application name as DeepL's `context`) with **your** key |
   | AI (LLM) | yes, unless the endpoint is `localhost` | text, application name, domain, and the few glossary terms found in the lines (as hard constraints) with **your** key. **Never screenshots** |

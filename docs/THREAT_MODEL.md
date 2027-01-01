@@ -22,7 +22,7 @@ flowchart LR
     G -->|no match only| E{Engine chain}
     E -->|Google default: text, https| GO[Google unofficial endpoint]
     E -->|your key: text, https| API[DeepL / Azure / Google Cloud / LLM / LibreTranslate]
-    E -->|local| AR[Offline Argos / localhost LLM]
+    E -->|local| AR[Offline model / localhost LLM]
     T -.->|opt-in numbers and enums only| TEL[Telemetry - Supabase, insert-only]
     UPD[Update check, opt-in] -->|GET, version in User-Agent| GH[api.github.com]
     KEY[Keys] --> CM[Windows Credential Manager]
