@@ -21,9 +21,9 @@ Reply to the owner in Vietnamese; code, comments, commits and repo docs stay in 
 - `core/` Qt-free logic. `context_detector` + `web_context` (domain), `glossary` (fuzzy match, +/-10 context),
   `translator` (stores -> TM -> cache -> engines), `tm` + `placeholders` (templates), `engines/`, `ocr/`, `ocr_engine`.
 - `ui/` widgets; `overlay.py` is the popup, `result_card.py` one result in it. `ui/styles.py` holds all colours and is Qt-free.
-- `docs/research/paper/paper.tex` is the paper and the owner edits it: change it in place, never regenerate it. `%= name` comments tie its numbers to `results/` and its
+- `docs/research/paper/technical-report.tex` is the only paper (two columns, about 5 pages) and the owner edits it: change it in place, never regenerate it. `%= name` comments tie its numbers to `results/` and its
   parameters to the code. Synthetic numbers stand only in its section "Checks on synthetic data"; captions there begin with SYNTHETIC. Deliver `.tex`, no PDF.
-  `technical-report.tex` beside it is the short two-column edition (4-5 pages); a change of a result or claim goes into both.
+  Its sentences for the verdicts of RQ5 (`\whenstudy`) must not be reworded after the first session.
 - `experiments/` X1-X4 and X7-X10; `data/uict`, `data/screens`; `study/`; `scripts/`.
 - Lookup: best match among Glossary, enabled packs and Database (that order breaks ties) -> memory -> cache -> engines.
 

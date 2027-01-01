@@ -612,11 +612,12 @@ X4 (RQ4) showed that Watch mode almost never reads text over a moving picture: 1
 | 2027-01-01, twenty-third entry (after the X10 development seeds, before any test seed was run) | RQ9: the constants of `core/subtitles.py` are fixed. Hypothesis, streams, measures and limits are unchanged. | On the development streams (4 per kind) the share read is at least 94 % for every kind; the Watch mode of 4.3.1 read none, and 11 % on `noise`. Ten settings of six constants were compared; most work went into the rules themselves, with the same streams in view, so these numbers are optimistic. |
 | 2027-01-01, twenty-fourth entry (**after** the RQ9 result, before the second run) | RQ9: result added, H9 is not supported. A second run on new seeds is announced, after the removal of one rule. Limits and verdict are unchanged. | The first run showed that the rule deletes thin letters in small type. A repair that the test data suggested needs new data. |
 | 2027-01-01, twenty-fifth entry (**after** the second run of RQ9) | RQ9: result of the second run added beside the first. No limit or verdict rule is changed. | The run of X10 from commit `35f315e`. Seeds 201-212 and 301-312 are used up. |
+| 2027-01-01, twenty-sixth entry (before any participant, pilot included) | `paper/paper.tex` is deleted; the two-column `paper/technical-report.tex` is the only paper. The sentences for every verdict of RQ5 moved into it word for word, with the criteria, the checks and the limits of the study. It also reports both runs of X10, marked SYNTHETIC. No hypothesis, margin, criterion or verdict is changed. | The owner wants one short paper. The deleted file remains in the history (last in commit `7231361`), so the sentences can be compared. |
 
 ## What the paper needs (decided on 2026-12-25)
 
 * The final paper needs the result of RQ5. It does not need RQ3: the owner postponed the real-screen test, so the paper states it as a limit and draws no conclusion about recognition on real screens. `build_report.py --final` follows this rule.
-* The sentences for every verdict of RQ5 stand in `paper/paper.tex` (section 7) and are chosen by the values that `build_report.py --study` writes. They must be committed before the first main session and not be reworded after it.
+* The sentences for every verdict of RQ5 stand in `paper/technical-report.tex` (section 4.3) and are chosen by the values that `build_report.py --study` writes. They must be committed before the first main session and not be reworded after it.
 * Facts about the sessions that no data file holds (dates, version, pilot, exclusions, kappa, ethics) go into the file `study_record.json` beside the analysis, which the build checks.
 
 ## Reproduction

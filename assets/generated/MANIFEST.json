@@ -47,7 +47,7 @@
       "widget": "WatchCorners",
       "width": 1880,
       "height": 1240,
-      "date": "2026-12-28"
+      "date": "2027-01-01"
     },
     {
       "file": "guide.png",
@@ -103,7 +103,8 @@
       "kind": "window",
       "widget": "SettingsDialog",
       "width": 1800,
-      "height": 1200
+      "height": 1200,
+      "date": "2027-01-01"
     },
     {
       "file": "settings-vietnamese.png",

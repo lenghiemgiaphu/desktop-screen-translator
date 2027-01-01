@@ -20,6 +20,6 @@ A glossary with domains, a chain of engines (online, offline, AI), a memory of t
 <!-- if study = not run -->
 - **Study C**, with users: not run yet.
 <!-- end -->
-- **Not run:** text recognition on real screenshots. Translation memory and watch mode: checked on synthetic data only.
+- **Not run:** text recognition on real screenshots. Translation memory, watch mode and film subtitles: checked on synthetic data only. The quality of the offline models was not measured.
 
-**Limits.** Few programs per domain. The Windows-only features are checked by hand, not by automated tests. The default Google engine is an unofficial endpoint.
+**Limits.** Few programs per domain. The Windows-only features are checked by hand, not by automated tests. The default Google engine is an unofficial endpoint that may refuse requests; MyMemory or an offline model can stand in.

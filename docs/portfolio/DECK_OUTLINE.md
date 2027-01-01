@@ -1,5 +1,5 @@
 # 10-slide deck outline
-The deck follows the paper: three studies, the negative results first. Take every number from the paper (`docs/research/paper/paper.tex`); type none from memory.
+The deck follows the paper: three studies, the negative results first. Take every number from the paper (`docs/research/paper/technical-report.tex`); type none from memory.
 
 | Slide | One message | What is on it |
 | --: | :-- | :-- |

@@ -32,6 +32,6 @@ Có bảng thuật ngữ theo lĩnh vực, chuỗi công cụ dịch (online, of
 <!-- if study = not run -->
 - **Nghiên cứu C**, khảo sát người dùng: chưa chạy.
 <!-- end -->
-- **Chưa chạy:** nhận dạng chữ trên ảnh chụp màn hình thật. Bộ nhớ dịch và chế độ theo dõi: chỉ kiểm tra trên dữ liệu tổng hợp.
+- **Chưa chạy:** nhận dạng chữ trên ảnh chụp màn hình thật. Bộ nhớ dịch, chế độ theo dõi và đọc phụ đề phim: chỉ kiểm tra trên dữ liệu tổng hợp. Chất lượng của mô hình dịch offline chưa được đo.
 
-**Giới hạn.** Ít chương trình trong mỗi lĩnh vực. Tính năng riêng của Windows được kiểm tra bằng tay, không phải bằng test tự động. Engine Google mặc định là endpoint không chính thức.
+**Giới hạn.** Ít chương trình trong mỗi lĩnh vực. Tính năng riêng của Windows được kiểm tra bằng tay, không phải bằng test tự động. Engine Google mặc định là endpoint không chính thức và có thể từ chối yêu cầu; MyMemory hoặc mô hình offline có thể thay thế.

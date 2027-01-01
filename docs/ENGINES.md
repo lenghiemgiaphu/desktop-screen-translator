@@ -18,7 +18,7 @@ enabled by default. What each engine sends: `docs/PRIVACY_AND_TELEMETRY.md` sect
 ## Terms of use (verify before relying on them)
 These notes were written offline and could not be re-checked against the providers' current pages.
 - **Google (unofficial endpoint via deep-translator) - the DEFAULT engine**: not an official API and not covered by a stable contract or service level; it can rate-limit (the reference installation's log shows repeated back-offs), change or stop working, and its terms of use may not permit automated use. It is the default only because it works with zero set-up. The first-run guide shows a one-time hint (decision #34); for reliability enable the offline engine or an engine with your own key.
-- **MyMemory**: free anonymous use has a small daily character allowance and a per-request size limit; adding an e-mail raises the allowance. Check translated.net's current terms.
+- **MyMemory**: free anonymous use has a small daily character allowance and a per-request size limit; adding an e-mail raises the allowance. Check translated.net's current terms. On the owner's computer it answered on 2027-01-01 while Google refused requests; its quality was not measured.
 - **LibreTranslate**: the server is open source (AGPL); a public instance may require an API key. The app only calls its HTTP API.
 - **DeepL / Azure / Google Cloud / Anthropic / OpenAI-compatible**: your account, your key, your terms and prices.
 - **OPUS-MT** (Helsinki-NLP): the model cards state Apache-2.0. CTranslate2 is MIT, SentencePiece Apache-2.0.

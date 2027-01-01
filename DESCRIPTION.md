@@ -51,7 +51,7 @@ WinRT OneCore TTS with speech-rate control, Japanese/Korean readings, quick note
 | X9 refusing with a verifier (RQ8) | **ran once** on six new programs in eight languages (`experiments/x9_verify.py`, `x9_model.py`): with a second model that reads both labels together the guide would give 8 to 20 points more right answers than the same encoder without it, each at its own limit (6 to 12 points at equal shares of wrong answers); supported in vi, ja, ko, fr, ru, refuted in zh-CN, de, es (more than 5 % wrong). **The bounds for use (at most 5 % wrong, at least 60 % right) failed in all eight languages**, so the model is not in the application. Lists of strings, not real screens |
 | X10 film subtitles (RQ9) | **ran on synthetic streams only** (`experiments/x10_subtitles.py`): the first run read 82 to 97 % of the captions exactly, against 0 to 4 % for the Watch mode of 4.3.1, and **missed its criterion**, because thin letters in small type were dropped. After this repair a run on new seeds read 94 to 100 % and met it. No real film was tested |
 | User study (RQ5) | toolkit only; **no participants, no data** |
-| Technical report | `docs/research/paper/technical-report.tex` is the short edition (four pages, two columns). The full paper is `docs/research/paper/paper.tex`, a draft; the numbers of synthetic checks stand in a section of their own, marked as no evidence; `build_report.py --final` still refuses, because the user study has not been run and the passages that the author has to write are open |
+| Technical report | `docs/research/paper/technical-report.tex` (five pages, two columns) is the only paper; the numbers of synthetic checks stand in a section of their own, marked as no evidence; `build_report.py --final` still refuses, because the user study has not been run |
 | Automated CI (`main`) | **passing** on GitHub Actions: Qt-free suite (Windows + Linux, Python 3.12 / 3.14), `ruff`, `mypy core`, import smoke, research harness, `bandit`, and `windows-latest` (Server 2025) offscreen Qt UI + 16 golden tests (`PyQt5 5.15.11`); desktop-only checks in `docs/MANUAL_QA.md` remain unverified |
 
 Numbers elsewhere in this document (section 6) come from the older synthetic benchmark (seed 7, used for tuning) and are not evidence
@@ -271,7 +271,7 @@ desktop-screen-translator/
 │   ├── make_readme_charts.py   # draws the result charts of the README from results/ into assets/charts/; --check compares them
 │   ├── build_site.py           # builds the project website from site/, results/ and database.json into build/site/
 │   ├── make_diagrams.py        # draws the diagrams of the README, paper and poster into assets/diagrams/; --check compares them
-│   ├── build_report.py         # compares the numbers of docs/research/paper/paper.tex with results/, writes the study values; fails on missing, stale or draft results
+│   ├── build_report.py         # compares the numbers of docs/research/paper/technical-report.tex with results/, writes the study values; fails on missing, stale or draft results
 │   ├── make_notices.py         # v4.0 THIRD_PARTY_NOTICES.md from installed package metadata (never from memory)
 │   ├── dependency_sizes.py     # on-disk size of the (optional) dependencies
 │   ├── build_exe.py            # PyInstaller wrapper -> dist/ContextualUITranslator.exe + SHA256SUMS.txt
@@ -627,7 +627,7 @@ Every language-code field of an entry (`en`, `zh`, `zh-CN`; **not** the metadata
 9. **Desktop-only Windows behaviour is verified by hand.** CI now covers the offscreen Qt layer and the 16 golden PNGs on `windows-latest` (Server 2025, `PyQt5 5.15.11`), while foreground detection, High-DPI/multi-monitor capture, hotkeys, WinRT audio output, and the packaged `.exe` still follow [`docs/MANUAL_QA.md`](docs/MANUAL_QA.md).
 10. **Benchmark hardware.** The accuracy numbers were produced on Linux with synthetic images; they have not been repeated on Windows or on a real-screenshot set.
 11. **PyQt5 5.15.12 on Windows.** `PyQt5 5.15.12` triggers an access violation (`0xC0000005`) inside `QApplication` initialization on Windows; `requirements.txt` and CI cap `PyQt5>=5.15.9,<5.15.12`.
-12. **Translation engines.** Alternative engines are optional and only Google is on by default; MyMemory / LibreTranslate terms and Argos / RapidOCR / WinRT package availability must be re-checked before you rely on them ([`docs/ENGINES.md`](docs/ENGINES.md)). No offline pack list is shipped: Argos reports what it offers at run time.
+12. **Translation engines.** Alternative engines are optional and only Google is on by default; MyMemory / LibreTranslate terms and Argos / RapidOCR / WinRT package availability must be re-checked before you rely on them ([`docs/ENGINES.md`](docs/ENGINES.md)). Two offline models can be downloaded from Settings (English and Chinese to Vietnamese); their quality was not measured. For other languages an installed Argos Translate reports what it offers at run time.
 13. **Interface language.** English and Vietnamese cover the new v3.0/v4.0 surfaces and the tray menu; the popup and the older dialogs. Application names in the context label (`Chrome (Browser)`), stored badges in the history file and log messages stay English.
 14. **Remaining gaps from v3.0:** a free-form "report wrong OCR" action and a recorded performance run on Windows ([`docs/PERFORMANCE.md`](docs/PERFORMANCE.md)). *(Quick note and tags on saved cards were added in v4.0.2.)*
 
@@ -734,7 +734,10 @@ Full list: [`CHANGELOG.md`](CHANGELOG.md).
 - **Research.** X8 (supported for finding; the bounds for marking fail in ko and de) and X9 (more right answers, but not good enough for use in any language); see `docs/research/QUESTIONS.md`.
 
 This version closes the feature work (decision 85). **v4.3.1** only fixes: the result window fits its rows again, a new capture after a network failure asks again,
-the Lens keeps the size of the text, and the Glossary index no longer misses matches exactly at the limit. **v4.3.2** repairs the MyMemory engine and the reading of list items; it is the version for the user study (RQ5). Full list: [`CHANGELOG.md`](CHANGELOG.md).
+the Lens keeps the size of the text, and the Glossary index no longer misses matches exactly at the limit. **v4.3.2** repairs the MyMemory engine and the reading of list items; it is the version for the user study (RQ5).
+
+**After 4.3.2, in the source code and not yet in a release:** offline translation with OPUS-MT models downloaded from Settings, and *Film subtitles* in Watch mode. MyMemory and the offline engine
+have translated on the owner's Windows computer; neither was scored, and the subtitles were not tried on a real film. Full list: [`CHANGELOG.md`](CHANGELOG.md).
 
 ---
 

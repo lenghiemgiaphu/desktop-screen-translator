@@ -12,6 +12,14 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
   its criterion and showed a fault with thin letters; after the repair, a run on new streams met it.
 - **Watch mode may use engines with your own key** (Settings > Hotkeys), off by default. After a service refuses a request, Watch mode leaves it alone for 30 seconds.
 
+### Research
+- **One paper instead of two.** The two-column `docs/research/paper/technical-report.tex` is now the paper, and the long `paper.tex` is deleted (it stays in the history). The sentences for every verdict of the user study moved into it
+  word for word, with the criteria and the limits of the study. `build_report.py` checks it by default.
+- **The paper describes the present state:** MyMemory, offline translation and film subtitles, with both runs of X10 marked SYNTHETIC. What was not measured is named.
+
+### Documentation
+- README, website, one-pagers and defence notes agree with the application again, and say which parts are newer than the release. The pictures of the engine settings and of Watch mode were rendered again.
+
 ## [4.3.2] - "A second translation service for the user study" (2027-01-01)
 Only fixes. This is the version for the user study (RQ5); it replaces 4.3.1 before any participant took part.
 

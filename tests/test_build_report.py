@@ -22,7 +22,6 @@ import plan  # noqa: E402
 
 RESEARCH = ROOT / "docs" / "research"
 PAPER = br.PAPER.read_text(encoding="utf-8")
-SHORT = (br.PAPER.parent / "technical-report.tex").read_text(encoding="utf-8")          # the two-column edition
 REFERENCES = json.loads((RESEARCH / "references.json").read_text(encoding="utf-8"))
 RECORD = {"app_version": "4.3.1", "closing_date": "2027-02-21", "first_session": "2027-02-01", "last_session": "2027-02-14",
           "stopped_because": "target reached", "n_pilot": 3, "n_withdrawn": 0, "n_knew_labels": 1, "n_tasks_left_out": 2, "n_double_scored": 288,
@@ -96,30 +95,22 @@ class BuildReportTests(unittest.TestCase):
         reg = br.build_registry(ROOT / "results", self.dir, br.default_input_roots())
         self.assertEqual(br.check_paper(PAPER, reg), [])
         named = {name for line in PAPER.split("\n") for found in [br.QUOTED.search(line)] if found for name in found.group(1).split()}
-        for name in ("natural.vi.effect", "soft.effect", "senses.marked.effect", "guide.zh_CN.effect", "shortlist.ko.verdict_b", "refusing.ru.verdict_b"):
+        for name in ("natural.vi.effect", "soft.effect", "senses.marked.effect", "guide.zh_CN.effect", "shortlist.ko.effect", "refusing.ru.reach"):
             self.assertIn(name, named)                  # the names were not simply deleted
-        self.assertGreater(len(named), 200)
+        self.assertGreater(len(named), 120)
 
-    def test_the_short_edition_agrees_with_the_results_and_the_paper(self):
+    def test_the_caption_about_p_values_holds_for_every_language(self):
         reg = br.build_registry(ROOT / "results", self.dir, br.default_input_roots())
-        self.assertEqual(br.check_paper(SHORT, reg), [])
-        self.assertTrue(br.check_paper(SHORT.replace("{59.5,59.7,59.5}", "{60.5,59.7,59.5}", 1), reg))                  # a dot of the chart
         for prefix in ("guide.vi", "guide.zh_CN", *(f"shortlist.{lang}" for lang in br.SHORTLIST_LANGS),
                        *(f"refusing.{lang}" for lang in ("vi", "zh_CN", *br.SHORTLIST_LANGS))):
             self.assertEqual(reg[f"{prefix}.p_holm"](), "< 0.001", prefix)          # the caption says it once for all of them
-        # One file with the values of the user study serves both editions, and both say what the other says about the sources.
-        self.assertLessEqual(set(br.NAMED.findall(SHORT)), set(br.NAMED.findall(PAPER)))
-        entries, full = (dict(re.findall(r"\\bibitem\{(\w+)\}\n(.+)", tex)) for tex in (SHORT, PAPER))
-        self.assertEqual({key for group in re.findall(r"\\cite\{([^}]+)\}", SHORT) for key in group.split(",")}, set(entries))
-        self.assertLessEqual(entries.items(), full.items())
-        self.assertIn("\\caption{SYNTHETIC", SHORT)
 
     def test_a_changed_number_in_the_paper_is_noticed(self):
         reg = br.build_registry(ROOT / "results", self.dir, br.default_input_roots())
         for old, new in (("$-0.9$ [$-3.3$, 1.5]", "$-0.8$ [$-3.3$, 1.5]"),            # table
-                         (r"\gain{2}{Vietnamese, contested terms}{-0.9}", r"\gain{2}{Vietnamese, contested terms}{0.9}"),       # chart
+                         ("{59.5,59.7,59.5}", "{60.5,59.7,59.5}"),                                                                # a dot of the chart
                          ("No claim of novelty", "It rose by 99.7 points. No claim of novelty"),                                  # no source
-                         ("refuted: too few right answers", "supported"),                                                         # verdict
+                         ("89.5\\% and 93.2\\%", "93.2\\% and 89.5\\%"),                                                         # order
                          ("%= soft.weight", "%= soft.nothing")):
             self.assertIn(old, PAPER)
             self.assertTrue(br.check_paper(PAPER.replace(old, new, 1), reg), new)
@@ -179,9 +170,12 @@ class BuildReportTests(unittest.TestCase):
         start = PAPER.index(r"\section{Checks on synthetic data}")
         section = PAPER[start:PAPER.index(r"\section{", start + 1)]
         captions = re.findall(r"\\caption\{(.{9})", section)
-        self.assertEqual(captions, ["SYNTHETIC"] * 3)
+        self.assertEqual(captions, ["SYNTHETIC"])
         self.assertNotIn("synthetic.", "".join(re.findall(r"%=.*", PAPER.replace(section, ""))))
         self.assertEqual(reg["synthetic.watch.video.read"](), "8.5 / 1.9")          # a half is rounded up, as in QUESTIONS.md
+        for name in ("first.read", "second.read"):                                  # the run that failed stands beside the one that passed
+            self.assertIn(f"synthetic.subtitles.{name}", section)
+        self.assertEqual(json.loads((ROOT / "results" / "x10_subtitles.json").read_text(encoding="utf-8"))["h9_verdict"], "not supported")
         moved = PAPER.replace("No claim of novelty", "The memory saves 97.2\\% of the requests. %= synthetic.tm.templated.vi.saved\nNo claim of novelty", 1)
         self.assertIn("synthetic data", " ".join(br.check_paper(moved, reg)))
         unmarked = self.dir / "x.csv"
@@ -191,9 +185,9 @@ class BuildReportTests(unittest.TestCase):
 
     def test_the_parameters_in_the_paper_are_those_of_the_code(self):
         reg = br.build_registry(ROOT / "results", self.dir, br.default_input_roots())
-        self.assertGreater(len(re.findall(r"code\.\w+\.\w+", PAPER)), 20)
+        self.assertGreaterEqual(len(re.findall(r"code\.\w+\.\w+", PAPER)), 3)
         self.assertEqual(reg["code.ocr_engine.TIGHT_GAP_FACTOR"](), "0.55")
-        self.assertTrue(br.check_paper(PAPER.replace("line heights & 0.55 &", "line heights & 0.65 &", 1), reg))
+        self.assertTrue(br.check_paper(PAPER.replace("first reading is below 88", "first reading is below 85", 1), reg))
 
     def test_numbers_are_written_without_surprises(self):
         self.assertEqual([br.points(x) for x in (-0.0001, 0.05994, "-0.0141")], ["0.0", "6.0", "-1.4"])
@@ -272,7 +266,7 @@ class StudyReportTests(unittest.TestCase):
                 self.assertEqual(self.build("--template", str(ROOT / "docs" / "portfolio" / f"{name}.template.md"), "--out", str(self.dir / "page.md"))[0], 0)
 
     def test_the_criteria_in_the_paper_are_those_of_the_analysis(self):
-        method = PAPER[PAPER.index(r"\label{sec:study-c}"):PAPER.index(r"\label{sec:results-a}")].replace("$", "")
+        method = PAPER[PAPER.index(r"\point{Study C"):PAPER.index(r"\label{sec:results}")].replace("$", "")
         for written in (f"at most {analyze.MAX_TIME_RATIO:.2f}", f"lies above -{100 * analyze.MAX_SUCCESS_LOSS:.0f} points", f"lies above {analyze.SUS_BENCHMARK:.0f}",
                         f"counts as {analyze.TIME_CAP_S:.0f} seconds", f"Below {analyze.MIN_PARTICIPANTS} participants"):
             self.assertIn(written, method)

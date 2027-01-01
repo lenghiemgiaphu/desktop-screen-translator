@@ -108,7 +108,7 @@ The other two modes are **Lens**, which puts the translation over the original t
 ## Research: what the evidence says
 
 Every hypothesis, limit and correction is in [`QUESTIONS.md`](./docs/research/QUESTIONS.md), every number in [`results/`](./results/README.md). The charts and the dots below are drawn from those files by `scripts/make_readme_charts.py` and `scripts/make_diagrams.py`.
-The data are translations that people wrote for open-source programs. The experiments have not been peer reviewed.
+The [paper](./docs/research/paper/technical-report.tex) (LaTeX, five pages) tells it in one piece. The data are translations that people wrote for open-source programs. The experiments have not been peer reviewed.
 
 <div align="center">
 <img src="assets/diagrams/research-map.svg" alt="Study A: no useful gain in five tests. Study B: finding a button is supported in all languages, reliable refusing in none. Study C with users and the test on real screens have not been run" width="780"/>
@@ -155,6 +155,7 @@ A guide that points at the wrong button is worse than none, so **neither model i
 | Do the learned memory (RQ2) and Watch mode (RQ4) save work? | Only checked on **synthetic** streams, as a test of the mechanism. In Watch mode, text over moving video was almost never read correctly; the new *Film subtitles* (RQ9) reads it in synthetic streams, not yet tested on a real film. |
 | Is the tuned text recognition better on real screens (RQ3)? | **Not run.** No real screenshot has been annotated. |
 | Does the app help people (RQ5)? | **Not run.** [`study/`](./study) holds the protocol and scripts only. |
+| How good are the offline translations? | **Not measured.** About 50 lines were looked at: English to Vietnamese is usable, short Chinese labels are poor ([`ENGINES.md`](./docs/ENGINES.md#offline-translation)). |
 | Are the bundled terms right? | The dataset [`data/uict/`](./data/uict/DATASHEET.md) is a draft that **no person has reviewed**, so no accuracy number is taken from it. The starter packs are not reviewed either. |
 | How fast is a capture? | On the owner's Windows computer with ten OCR languages, **synthetic screens and no network**: 0.4 s (median) instead of 3.9 s before 4.3.0 ([`PERFORMANCE.md`](./docs/PERFORMANCE.md)). Real screens were not measured. |
 | Does every Windows feature work on a real desktop? | Hotkeys, tray, voices, installer and the windows redrawn in 4.3.0 need a check by hand: [`MANUAL_QA.md`](./docs/MANUAL_QA.md). |
@@ -185,6 +186,7 @@ Download the Windows installer from [UB Mannheim](https://github.com/UB-Mannheim
 ### 2. Get the application
 
 **Download:** `ContextualUITranslator.exe` from the [latest release](https://github.com/lenghiemgiaphu/desktop-screen-translator/releases/latest), with its checksum in `SHA256SUMS.txt`. The file is not signed, so Windows may warn about it or block it.
+Version 4.3.2 does not contain offline translation and *Film subtitles* yet; for these, run from source.
 
 **Or run from source:**
 
@@ -231,7 +233,7 @@ Outputs `dist/ContextualUITranslator.exe` and `dist/SHA256SUMS.txt`. `build.spec
 ## Privacy
 
 * **Screenshots** are processed in memory and never written to disk.
-* **Google Translate** is the only online engine enabled by default (unofficial endpoint, no key); the official *Google Cloud (API key)* engine is separate ([setup](docs/ENGINES.md#google-cloud-translation-with-your-own-key)). All other online/AI engines are opt-in. API keys use **Windows Credential Manager** when `keyring` is installed (otherwise memory-only) and are never written to `config.json`.
+* **Google Translate** is the only online engine enabled by default (unofficial endpoint, no key); the official *Google Cloud (API key)* engine is separate ([setup](docs/ENGINES.md#google-cloud-translation-with-your-own-key)). All other online/AI engines are opt-in; MyMemory needs no account and can answer when Google refuses requests. The *Offline* engine sends no text: only its download button contacts huggingface.co. API keys use **Windows Credential Manager** when `keyring` is installed (otherwise memory-only) and are never written to `config.json`.
 * **Telemetry & update checks** are opt-in (off by default) and never send text, paths, or screenshots. See [`docs/PRIVACY_AND_TELEMETRY.md`](./docs/PRIVACY_AND_TELEMETRY.md).
 
 ---
@@ -248,6 +250,6 @@ what they paint; [`MANIFEST.json`](./assets/generated/MANIFEST.json) records how
 
 ## License
 
-Most of the code was written with Claude (Anthropic); the [paper](./docs/research/paper/paper.tex) states who did what.
+Most of the code was written with Claude (Anthropic); the [paper](./docs/research/paper/technical-report.tex) states who did what.
 
 Source code is licensed under **MIT** — see [`LICENSE`](./LICENSE). Packaged binaries bundle PyQt5 and are distributed under **GPL-3.0-or-later** terms (optional `pykakasi` is also GPL-3.0 if installed/bundled); see [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md).

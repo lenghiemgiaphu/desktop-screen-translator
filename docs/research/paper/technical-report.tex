@@ -1,8 +1,8 @@
-% The technical report: the short, two-column edition of paper.tex. It compiles as it is with pdfLaTeX (Overleaf: upload it and press Recompile).
+% The paper, in two columns. This one file is the source: it compiles as it is with pdfLaTeX (Overleaf: upload it and press Recompile).
 %
-% Switch: \studyruntrue shows the verdicts of study C (needs study-values.tex next to this file, the same file that paper.tex reads).
+% Switch: \studyruntrue shows the verdicts of study C (needs study-values.tex next to this file).
 % "%= name" at the end of a line, or below a paragraph, names the results that the line quotes.
-% `python scripts/build_report.py --paper docs/research/paper/technical-report.tex` compares them with results/. LaTeX ignores these comments.
+% `python scripts/build_report.py` compares them with results/. LaTeX ignores these comments.
 \documentclass[10pt,a4paper,twocolumn]{article}
 \usepackage[top=1.9cm,bottom=1.8cm,left=1.7cm,right=1.7cm,columnsep=6mm]{geometry}
 \usepackage[T1]{fontenc}
@@ -46,9 +46,11 @@
 \fancyfoot[C]{\footnotesize\thepage}
 \renewcommand{\headrulewidth}{0.3pt}
 
-% ---------- Study C: values come from study-values.tex, which `python scripts/build_report.py --study` writes for paper.tex ----------
+% ---------- Study C: values come from study-values.tex, which `python scripts/build_report.py --study` writes ----------
+% \setstudy{name}{value} stores one; \studyval{name} prints it; \whenstudy{name}{value}{text} prints the text only for that value.
 \newcommand{\setstudy}[2]{\csdef{study@#1}{#2}}
 \newcommand{\studyval}[1]{\ifcsdef{study@#1}{\csuse{study@#1}}{\textcolor{red}{\textbf{??}}}}
+\newcommand{\whenstudy}[3]{\ifcsstring{study@#1}{#2}{#3}{}}
 \newcommand{\unlessstudy}[3]{\ifcsstring{study@#1}{#2}{}{#3}}
 \ifstudyrun \input{study-values}\fi
 
@@ -70,7 +72,7 @@
 \end{center}
 \vspace{2pt}
 \begin{center}\begin{minipage}{\dimexpr\textwidth-14mm}\small
-\textbf{Abstract.} Labels such as ``Branch'' or ``Layer'' mean different things in different programs, so a screen translator might choose better terms if it knew which program is running. This report describes an open-source translator for Windows that uses this signal, and tests the idea on human translations of 17 open-source programs. The main result is negative: in eight languages, following the program's domain never beat the most common translation by the required margin. The same translations serve a second task, finding the control that an English instruction names in a program shown in another language. A small trained encoder found the control more often than every baseline in all eight languages, but neither it nor a second model could refuse reliably when the control was missing, so neither is part of the application.
+\textbf{Abstract.} Labels such as ``Branch'' or ``Layer'' mean different things in different programs, so a screen translator might choose better terms if it knew which program is running. This paper describes an open-source translator for Windows that uses this signal, and tests the idea on human translations of 17 open-source programs. The main result is negative: in eight languages, following the program's domain never beat the most common translation by the required margin. The same translations serve a second task, finding the control that an English instruction names in a program shown in another language. A small trained encoder found the control more often than every baseline in all eight languages, but neither it nor a second model could refuse reliably when the control was missing, so neither is part of the application.
 \ifstudyrun A study with \studyval{n_participants} users on speed and correctness ended with the verdict ``\studyval{H5}''.
 \else A study with users is designed but has not been run; nothing is claimed about how much the application helps.\fi\par
 \end{minipage}\end{center}
@@ -81,7 +83,7 @@
 %=====================================================================
 \section{Introduction}\label{sec:intro}
 
-Text in an interface is short and stands alone. ``Bake'' in a 3D program means computing light in advance, not baking food; ``Branch'' belongs to version control in a code editor and to a company in a word processor. A general translator that is given only the label cannot know. A screen translator also sees the running program, at no cost to the user. This report describes such a tool and asks three questions:
+Text in an interface is short and stands alone. ``Bake'' in a 3D program means computing light in advance, not baking food; ``Branch'' belongs to version control in a code editor and to a company in a word processor. A general translator that is given only the label cannot know. A screen translator also sees the running program, at no cost to the user. This paper describes such a tool and asks three questions:
 
 \begin{itemize}
 \item[\textbf{A}] Does the kind of program predict the translation that human translators chose?
@@ -93,7 +95,7 @@ Text in an interface is short and stands alone. ``Bake'' in a 3D program means c
 
 \point{Related work.} That isolated strings are ambiguous is known in software localization~\cite{muntes2012}. Adding file context to neural translation helped on programs seen in training and hurt on unseen ones~\cite{koneru2023}. In word-sense disambiguation the most frequent sense is a strong baseline~\cite{mccarthy2004}; study A finds the same for interface terms. UGIF matches English instructions to phone interfaces in eight languages~\cite{venkatesh2022}, and SafeGround calibrates when a model that points at controls should abstain~\cite{wang2026}. Study B looks at desktop labels and calibrates on \emph{other} programs than it tests.
 
-This is the short edition of a longer paper, \code{docs/research/paper/paper.tex}, which holds all tables, parameters and threats to validity.
+The repository holds what does not fit here: every criterion, correction and table in \code{docs/research/QUESTIONS.md}, and the values of each language and training seed in \code{results/}.
 
 %=====================================================================
 \section{System}\label{sec:system}
@@ -123,7 +125,7 @@ This is the short edition of a longer paper, \code{docs/research/paper/paper.tex
 \caption{From a screen region to a translation. Each line of text stops at the first numbered stage that knows it. The dashed arrow from \emph{Context} is the signal that study A tests. Text may leave the computer only in stage 4; pictures never do.}\label{fig:system}
 \end{figure*}
 
-The application (version 4.3.1, Python and PyQt5) runs in the Windows tray. The user presses a key and drags over a region; \cref{fig:system} shows what follows. All decisions about a translation are made in \code{core/}, which does not depend on the user interface. A test enforces this, so the logic can be tested without a screen.
+The application (Python and PyQt5) runs in the Windows tray. This section describes version 4.3.2, which study C uses, and two parts added after it: offline translation and film subtitles. The user presses a key and drags over a region; \cref{fig:system} shows what follows. All decisions about a translation are made in \code{core/}, which does not depend on the user interface. A test enforces this, so the logic can be tested without a screen.
 
 \subsection{Reading the region}\label{sec:ocr}
 
@@ -156,13 +158,17 @@ template, kinds of the values, plural class of the numbers in the target languag
 
 \subsection{Engines, watch mode and guide}\label{sec:engines}
 
-An engine that fails three times in a row is paused, for 30 seconds at first and up to five minutes, while the next one is asked. \emph{Watch mode} translates a region again when its text changes; three cheap checks (picture changed, picture still, text different) come before the expensive reading. The \emph{guide} is a prototype that frames the control named in a pasted instruction. It uses machine translation and string similarity; the models of study B are not built in.
+Only Google is on by default, through an unofficial address that may refuse requests; on the author's computer it did so on several days. An engine that fails three times in a row is paused, for 30 seconds at first and up to five minutes, while the next one is asked. Two alternatives need no account. MyMemory is a second online service. The offline engine, added after 4.3.2, runs OPUS-MT models~\cite{tiedemann2020} for English and Chinese into Vietnamese on the user's computer, so that no text leaves it. Both have translated on the author's Windows computer; how good their translations are was not measured.
+
+\emph{Watch mode} translates a region again when its text changes; three cheap checks (picture changed, picture still, text different) come before the expensive reading. Over a film these checks fail, because the picture never rests. The switch \emph{Film subtitles}, also added after 4.3.2, therefore keeps only light, thin shapes that stand still while the picture behind them moves, and reads those.
+
+The \emph{guide} is a prototype that frames the control named in a pasted instruction. It uses machine translation and string similarity; the models of study B are not built in.
 
 \subsection{Privacy and verification}\label{sec:privacy}
 
 A program that reads the screen sees everything, so pictures stay in memory and never leave the computer. When a password manager is in front, nothing is stored and no online engine is asked. Keys are kept in the Windows credential store, and usage statistics are off by default and hold numbers and fixed words only. Text on the screen is marked as data for a language model, whose answer must have the expected form, so that a sentence on the screen cannot act as an instruction. History and memory are not encrypted, and nobody has carried out a penetration test.
 
-About 1\,700 automated tests run on Windows and Linux for each published change, with style, type and security checks and, on Windows, picture comparisons of the interface. They show that the code does what its author expected, not that translations are right. Hotkeys, several monitors and the installer need a real desktop; that checklist is not complete.
+About 1\,750 automated tests run on Windows and Linux for each published change, with style, type and security checks and, on Windows, picture comparisons of the interface. They show that the code does what its author expected, not that translations are right. Hotkeys, several monitors and the installer need a real desktop; that checklist is not complete.
 
 %=====================================================================
 \section{Method}\label{sec:method}
@@ -193,7 +199,20 @@ Six others & 48.7 & 49.1 & 0.4 [$-0.5$, 1.2] & [0.1, 0.7]\\\bottomrule %= soft.r
 
 To \emph{refuse}, a limit on a confidence score is calibrated on three other programs so that the Clopper--Pearson bound~\cite{clopper1934} of wrong answers stays at or below 5\%. Usable refusing requires, for every seed, at most 5\% wrong among the answers given \emph{and} a right answer on at least 60\% of the present screens. After this failed, a second model, the \emph{verifier}, which reads both labels together~\cite{nogueira2019}, was tested on six programs that no experiment had used.
 
-\point{Study C\ifstudyrun\else{} (not run)\fi.} 24 adults explain 12 labels of VS Code, LibreOffice and Krita, six with the application and six in their usual way, in balanced order. An answer that is not fully correct counts as the full 180 seconds, so fast and wrong cannot win. The estimated saving of time must reach 20\% with an interval that excludes no saving, and a loss of 15 points in correct answers must be excluded. Two people score without knowing the condition.
+\point{Study C\ifstudyrun\else{} (not run)\fi.} Each participant explains 12 labels of VS Code, LibreOffice and Krita, six with the application and six in their usual way, in balanced order. An answer that is not fully correct counts as 180 seconds, the longest time allowed, so fast and wrong cannot win. Two people score without knowing participant or condition. The participant is the unit; times are compared as a ratio, application / usual way, of geometric means, with 95\% $t$ intervals. \Cref{tab:criteria-c} gives the criteria. Every other result is ``not shown''. Below 12 participants with at least four tasks in each condition no verdict is given. Usability is asked with the System Usability Scale (SUS)~\cite{brooke1996}; 68 is the mean score of 500 products~\cite{sauro2013}, and H5c cannot rescue H5.
+
+The target is 24 adults, relatives of the author and friends of these relatives, at most four from one household or circle of friends. Recruiting stops at 24 or on a date set beforehand. In a simulation with assumed effects, 24 participants show a saving of 40\% at unchanged correctness in 83\% of the studies and one of 30\% in 64\%; a smaller gain would often be missed. The sessions ask Google first and MyMemory when Google does not answer.
+
+\begin{table}[t]\centering\tabfont
+\caption{Criteria of study C, fixed before the first participant.}\label{tab:criteria-c}
+\begin{tabularx}{\linewidth}{@{}l>{\hsize=1.25\hsize}L>{\hsize=0.75\hsize}L@{}}\toprule
+Part & Supported if & Refuted if\\\midrule
+Time (H5a) & the interval of the ratio lies below 1 and the estimate is at most 0.80 & the interval lies above 0.80\\
+Correct (H5b) & the interval of the difference lies above $-15$ points & the interval lies below 0\\
+Both (H5) & both parts are supported & one part is refuted\\
+Usability (H5c) & the interval of the mean lies above 68 & the interval lies below 68\\\bottomrule
+\end{tabularx}
+\end{table}
 
 %=====================================================================
 \section{Results}\label{sec:results}
@@ -266,11 +285,75 @@ Terms with several meanings were the best case for context, and it did not help 
 \subsection{Study C: \ifstudyrun verdict\else not run\fi}\label{sec:results-c}
 
 \ifstudyrun
-Of \studyval{n_participants} participants, \studyval{n_included} count for the verdict.
-\unlessstudy{H5}{insufficient data}{%
-The time to a correct answer, application / usual way, was \studyval{time_ratio} (\studyval{time}). The share of correct answers differed by \studyval{success_difference} points (\studyval{success}).
+\point{Sessions.} Sessions ran from \studyval{first_session} to \studyval{last_session} with version \studyval{app_version} of the application. Recruiting stopped because of this reason fixed in advance: \studyval{stopped_because} (closing date \studyval{closing_date}). The data hold \studyval{n_participants} participants from \studyval{groups} households or circles of friends, the largest with \studyval{largest_group} people. \studyval{n_included} of them count for the verdict; \studyval{n_excluded} had too few finished tasks. Not among them: \studyval{n_pilot} pilot participants, \studyval{n_knew_labels} who had been told the labels, and \studyval{n_withdrawn} who withdrew. Single tasks left out because of an interruption from outside: \studyval{n_tasks_left_out}. Age: \studyval{age_band}. Computer use: \studyval{computer_use}. Participants who began with the application / with their usual way: \studyval{order}.
+
+Agreement of the two scorers before discussion: kappa \studyval{scorer_kappa}~\cite{cohen1960} on \studyval{n_double_scored} answers. Deviations from the protocol: \studyval{deviations}
+
+\whenstudy{answer_key_checked}{no}{%
+\textbf{No native speaker who knows the programs had confirmed the answer key}, so the scores rest on a key drafted by an AI assistant.
 }%
-Verdict on both together: \textbf{\studyval{H5}}. The full paper gives the checks, the sample and its limits: the participants are acquaintances of the author.
+
+\point{Time and correctness.}
+\unlessstudy{H5}{insufficient data}{%
+\begin{table}[t]\centering\tabfont
+\caption{RQ5: time and correctness.}\label{tab:h5}
+\begin{tabularx}{\linewidth}{@{}Lrl@{}}\toprule
+ & Result [95\% interval] & Verdict\\\midrule
+Time to a correct answer, application / usual way & \studyval{time_ratio} & \studyval{time}\\
+Share of correct answers, application minus usual way, points & \studyval{success_difference} & \studyval{success}\\
+\textbf{Both (H5)} &  & \textbf{\studyval{H5}}\\\bottomrule
+\end{tabularx}
+\end{table}
+}%
+\whenstudy{H5}{supported}{%
+H5 is supported. The estimated saving of time reaches the 20\% that was required, the interval excludes that there was no saving, and a loss of 15 points or more in correct answers is excluded. How large the saving is remains as uncertain as the interval is wide.
+}%
+\whenstudy{H5}{not shown}{%
+H5 is not shown. The study can say neither that the application helps nor that it does not. This is not a trend and not partial support.
+}%
+\whenstudy{H5}{refuted}{%
+H5 is refuted: the application did not help in the way that was fixed in advance.
+}%
+\whenstudy{H5}{insufficient data}{%
+No verdict is given, because fewer than 12 participants finished enough tasks. The numbers below only describe this group.
+}%
+\whenstudy{time}{refuted}{%
+The interval of the time lies above 0.80, so a saving of 20\% or more is excluded for this sample.
+}%
+\whenstudy{success}{refuted}{%
+Fewer answers were correct with the application, and the interval of this loss does not include 0.
+}%
+\cref{tab:h5-checks} lists the checks fixed in advance, which do not decide the verdict.
+
+\begin{table}[t]\centering\tabfont
+\caption{RQ5: checks fixed in advance, which do not decide the verdict.}\label{tab:h5-checks}
+\begin{tabularx}{\linewidth}{@{}Lr@{}}\toprule
+ & Result [95\% interval]\\\midrule
+Time ratio, labels instead of participants as the unit & \studyval{time_ratio_over_tasks}\\
+Time ratio, groups of acquaintances as the unit & \studyval{time_ratio_over_groups}\\
+Correct answers, groups as the unit, points & \studyval{success_over_groups}\\
+Time ratio without the penalty for wrong answers & \studyval{time_ratio_wrong_answers_not_penalised}\\
+Time ratio, only labels that the participant did not know & \studyval{time_ratio_without_known_labels}\\
+Correct answers if partly right counts, points & \studyval{partly_right}\\\bottomrule
+\end{tabularx}
+\end{table}
+
+\whenstudy{tasks_include_1}{yes}{%
+The interval over labels includes 1, so nothing is claimed for labels other than these 12.
+}%
+\whenstudy{groups_include_1}{yes}{%
+The interval over groups includes 1, so any difference in time rests on a few groups of acquaintances.
+}%
+As a description of everybody who took part: the median time was \studyval{median_time_tool} with the application and \studyval{median_time_manual} without it (Wilcoxon $p$ \studyval{wilcoxon_p}); the mean share of correct answers was \studyval{success_tool} and \studyval{success_manual} (Wilcoxon $p$ \studyval{success_wilcoxon_p}).
+
+\point{Usability.}
+\unlessstudy{sus}{insufficient data}{%
+The mean SUS score was \studyval{sus_mean}. Verdict against 68: \studyval{sus}.
+}%
+\whenstudy{sus}{insufficient data}{%
+Too few participants filled in the SUS for a verdict.
+}%
+This is weak evidence in either case: the Vietnamese wording is not a validated translation, and people who know the author may be kind. In interviews in Bangalore, people were about 2.5 times more likely to prefer the one of two identical versions that they took for the interviewer's own~\cite{dell2012}.
 \else
 No session has been held. The criteria and the sentences that report every possible outcome are already public, so the result cannot colour them. Until then nothing here says that the application helps its users.
 \fi
@@ -287,11 +370,15 @@ Reading, mean of 7 kinds of drawn pictures & CER / WER in \%: Tesseract alone 11
 Memory, lines that repeat with other values & saves 97.2\% of the requests left by the cache; wrong reuse 0 of 1904: 0.0\% [0.0, 0.2]\\ %= synthetic.tm.templated.vi.saved synthetic.tm.templated.vi.wrong
 \emph{Failure:} hostile lines & 292 of 1989 answers wrong: 14.7\% [13.2, 16.3], all from error codes\\ %= synthetic.tm.adversarial.vi.wrong
 Watch mode, still background & saves 81.3\% [80.4, 82.3] of the readings; captions read correctly stay at 89.2 / 89.2\%\\ %= synthetic.watch.plain.saved synthetic.watch.plain.read
-\emph{Failure:} moving background & saves 75.0\% [75.0, 75.0]; captions read correctly fall from 8.5 to 1.9\%\\\bottomrule %= synthetic.watch.video.saved synthetic.watch.video.read
+\emph{Failure:} moving background & saves 75.0\% [75.0, 75.0]; captions read correctly fall from 8.5 to 1.9\%\\ %= synthetic.watch.video.saved synthetic.watch.video.read
+Film subtitles, lowest and highest of 5 backgrounds, after a repair & captions read exactly: 93.5 to 100.0\%, without the switch 0.0 to 7.2\%\\ %= synthetic.subtitles.second.read synthetic.subtitles.second.gate
+\emph{Failure:} first run, before the repair & 81.7 to 97.0\%: missed its criterion, because thin letters were lost\\\bottomrule %= synthetic.subtitles.first.read
 \end{tabularx}
 \end{table}
 
-Three mechanisms were checked only on drawn pictures, generated lines (here into Vietnamese) and a fake engine (\cref{tab:synthetic}). The pictures are clean, English, and the ones the limits were tuned on. These numbers show whether a mechanism does what it was built for; they are \emph{not} evidence about real screens, engines or users. Reading real screenshots has not been tested.
+Four mechanisms were checked only on drawn pictures, generated lines (here into Vietnamese) and a fake engine (\cref{tab:synthetic}). The pictures are clean, English, and the ones the limits were tuned on. These numbers show whether a mechanism does what it was built for; they are \emph{not} evidence about real screens, engines or users.
+
+\point{Film subtitles.} The criterion, at least 80\% of the captions read exactly on every background with the whole interval above that limit, was fixed before the first run and missed. That run showed the fault; the second used new streams and met the criterion. The author of the method also wrote the streams, and no real film was measured.
 
 \point{Speed.} Loading ten language packs took most of the time of a capture. Keeping two loaded Tesseract processes ready cut the median from the end of the selection to the translation from 3\,881 to 428 milliseconds on the author's computer, with drawn screens and an engine that answers at once. The text was the same; the price is about 750 MB of memory. The raw output was not kept.
 
@@ -304,12 +391,16 @@ Three mechanisms were checked only on drawn pictures, generated lines (here into
 
 \point{Limits of study B.} The screens are lists of strings without icons, positions or reading errors. Four and six test programs are few. Public models may have seen these translations in training. Google, the application's default engine, was not a baseline. A limit calibrated on some programs promises nothing for another one; overconfidence outside the training domain is known from question answering~\cite{kamath2020}.
 
+\point{Limits of study C.} The author leads the sessions, and the labels were drafted within the same project. The participants know the author or each other; they may want to please, and the interval may be too narrow. Twelve labels of three programs do not stand for all labels. The usual way may include the same online translator that the application calls.
+
+\point{Not tested.} There is no set of real screenshots. This paper therefore draws no conclusion about how well the application reads real screens. The translations of the offline models and of MyMemory were not scored, and a glossary that a user wrote was not tested.
+
 \point{Next steps,} in order of need: \ifstudyrun\else the user study; \fi real screenshots, split by program, with a frozen test part; signals finer than the program; calibration on a few labels of the new program itself.
 
 %=====================================================================
 \section{Ethics and tools}\label{sec:ethics}
 
-Studies A and B use no personal data. Study C \ifstudyrun was done\else will be done\fi{} with adults who give informed consent and can withdraw. The author conceived and directed the project. Claude and Claude Code (Anthropic) generated most of the source code, tests and experiment scripts and drafted this report under the author's direction; Gemini (Google) was used to explain terms and review phrasing. The author takes full responsibility for the content.
+Studies A and B use no personal data. Study C \ifstudyrun was done\else will be done\fi{} with adults who give informed consent and can withdraw; no screen is recorded, and only totals are published. \ifstudyrun\studyval{ethics} \fi The author conceived and directed the project. Claude and Claude Code (Anthropic) generated most of the source code, tests and experiment scripts and drafted this paper under the author's direction; Gemini (Google) was used to explain terms and review phrasing. The author takes full responsibility for the content.
 
 %=====================================================================
 \section{Conclusion}\label{sec:conclusion}
@@ -317,7 +408,7 @@ Studies A and B use no personal data. Study C \ifstudyrun was done\else will be 
 In these tests, knowing the kind of program did not help to choose a term better than following the majority of human translations. A small trained model finds a named control across languages, but does not know reliably when to stay silent. The application is built accordingly: the domain reorders matching terms but never creates one, and the guide contains neither trained model.
 \ifstudyrun On the question whether the application helps people, the verdict is ``\studyval{H5}''.\else Whether the application helps people is still open.\fi
 
-\point{Availability.} Code, results, criteria and the full paper are public; each result file records its commit, seed and input hashes:\\{\footnotesize\url{https://github.com/lenghiemgiaphu/desktop-screen-translator}}
+\point{Availability.} Code, results and criteria are public; each result file records its commit, seed and input hashes:\\{\footnotesize\url{https://github.com/lenghiemgiaphu/desktop-screen-translator}}
 
 %=====================================================================
 \begin{thebibliography}{99}\scriptsize\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}\raggedright
@@ -366,6 +457,20 @@ Tiedemann, J., and Thottingal, S. (2020). OPUS-MT - Building open translation se
 
 \bibitem{nllb2022}
 NLLB Team, Costa-jussà, M. R., Cross, J., Çelebi, O., et al. (2022). No language left behind: Scaling human-centered machine translation. arXiv:2207.04672. \url{https://arxiv.org/abs/2207.04672}
+
+\bibitem{brooke1996}
+Brooke, J. (1996). SUS: A ``quick and dirty'' usability scale. In P. W. Jordan, B. Thomas, B. A. Weerdmeester, and A. L. McClelland (Eds.), \emph{Usability Evaluation in Industry}. London: Taylor and Francis.
+
+\bibitem{sauro2013}
+Sauro, J. (2013). 10 things to know about the System Usability Scale (SUS). MeasuringU, 18 June 2013. \url{https://measuringu.com/?p=170}
+
+\ifstudyrun
+\bibitem{cohen1960}
+Cohen, J. (1960). A coefficient of agreement for nominal scales. \emph{Educational and Psychological Measurement} 20(1), 37--46. \url{https://doi.org/10.1177/001316446002000104}
+
+\bibitem{dell2012}
+Dell, N., Vaidyanathan, V., Medhi, I., Cutrell, E., and Thies, W. (2012). ``Yours is better!'': Participant response bias in HCI. \emph{Proc. CHI 2012}, 1321--1330. \url{https://doi.org/10.1145/2207676.2208589}
+\fi
 
 \end{thebibliography}
 \end{document}

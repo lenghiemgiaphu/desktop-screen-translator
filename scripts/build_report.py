@@ -1,12 +1,11 @@
-"""Compare docs/research/paper/paper.tex with results/, and fill the texts that quote results.
+"""Compare docs/research/paper/technical-report.tex with results/, and fill the texts that quote results.
 
     python scripts/build_report.py                  # does the paper still say what results/ says?
-    python scripts/build_report.py --paper docs/research/paper/technical-report.tex     # the same for the short, two-column edition
     python scripts/build_report.py --final          # and is anything still open for a final paper?
     python scripts/build_report.py --study          # after the user study: write docs/research/paper/study-values.tex
     python scripts/build_report.py --template docs/portfolio/ONE_PAGER_EN.template.md --out <file>
 
-``paper.tex`` is the source of the paper and compiles without this script. A table row or a paragraph that quotes results names them in
+``technical-report.tex`` is the source of the paper and compiles without this script. A table row or a paragraph that quotes results names them in
 a comment: ``%= natural.vi.rate_a natural.zh_CN.rate_a`` at the end of the row, or on the line below the paragraph. The check FAILS
 (exit 1) when:
   * a named value is not in that line, or not in the order of the names;
@@ -16,7 +15,7 @@ a comment: ``%= natural.vi.rate_a natural.zh_CN.rate_a`` at the end of the row, 
 
 ``code.ocr_engine.FAST_PATH_CONF`` is a constant of the application, read from its source file, so the paper describes the code as it is.
 
-The sentences for every outcome of the user study stand in ``paper.tex`` as ``\\whenstudy{H5}{refuted}{...}``. They were written before the
+The sentences for every outcome of the user study stand in the paper as ``\\whenstudy{H5}{refuted}{...}``. They were written before the
 study, so that the result cannot colour them; ``--study`` only supplies the values that choose between them.
 ``--final`` also refuses notes to the author, draft mode, results whose code was not committed when they ran, and a missing or outdated
 user study (RQ5). The real-screen test of text recognition (RQ3) is NOT required; the paper states it as a limit.
@@ -42,8 +41,8 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence
 
 ROOT = Path(__file__).resolve().parent.parent
-PAPER = ROOT / "docs" / "research" / "paper" / "paper.tex"
-STUDY_VALUES = "study-values.tex"                       # next to paper.tex, which reads it after \studyruntrue
+PAPER = ROOT / "docs" / "research" / "paper" / "technical-report.tex"
+STUDY_VALUES = "study-values.tex"                       # next to the paper, which reads it after \studyruntrue
 
 
 class ReportError(RuntimeError):
@@ -141,7 +140,7 @@ def load_synthetic(path: Path) -> List[dict]:
 
 
 def synthetic_registry(results: Path) -> Registry:
-    """Checks of a mechanism on synthetic data (X2, X4 and the older benchmark of text recognition). None of them is evidence about real use."""
+    """Checks of a mechanism on synthetic data (X2, X4, X10 and the older benchmark of text recognition). None of them is evidence about real use."""
     @lru_cache(maxsize=None)
     def rows(name: str) -> List[dict]:
         return load_synthetic(results / f"{name}.csv")
@@ -183,6 +182,13 @@ def synthetic_registry(results: Path) -> Registry:
         reg[f"{name}.saved"] = lambda share=share: "{} [{}, {}]".format(*(share(k) for k in ("saved", "saved_ci95_lo", "saved_ci95_hi")))
         reg[f"{name}.recall"] = lambda share=share: "{} [{}, {}]".format(*(share(k) for k in ("recall_diff", "recall_diff_ci95_lo", "recall_diff_ci95_hi")))
         reg[f"{name}.read"] = lambda share=share: f"{share('read_correctly_naive')} / {share('read_correctly')}"
+    for run, table in (("first", "x10_subtitles_summary"), ("second", "x10_subtitles_second_summary")):
+        for name, key in (("read", "read"), ("gate", "read_gate")):
+            def ends(table: str = table, key: str = key) -> str:
+                """The lowest and the highest share among the five backgrounds, in percent."""
+                found = [float(row[key]) for row in rows(table)]
+                return f"{pct(min(found))} / {pct(max(found))}"
+            reg[f"{SYNTHETIC}subtitles.{run}.{name}"] = ends
     return reg
 
 
@@ -511,7 +517,7 @@ def tex_value(value: str) -> str:
 
 
 def study_values(tex: str, registry: Registry, rehearsal: bool) -> str:
-    """The file that ``paper.tex`` reads after the study: one ``\\setstudy`` for every name that the paper uses."""
+    """The file that the paper reads after the study: one ``\\setstudy`` for every name that the paper uses."""
     lines = ["% Written by `python scripts/build_report.py --study`. Do not edit: run it again."]
     if rehearsal:
         lines += ["% SYNTHETIC - NEVER CITE", r"\synthetictrue"]
@@ -534,7 +540,7 @@ def open_items(tex: str, results: Path) -> List[str]:
     body = tex[tex.index(r"\begin{document}"):]
     items = [f"author: {note}" for note in NOTE.findall(body)]
     if re.search(r"^\\newif\\ifdraft\s+\\drafttrue", tex, re.MULTILINE):
-        items.append(r"paper.tex is in draft mode (\drafttrue)")
+        items.append(r"the paper is in draft mode (\drafttrue)")
     for name in REPORTED:
         commit = str(load_result(results / f"{name}.json").get("meta", {}).get("commit", ""))
         if not commit or "+dirty" in commit:
@@ -546,7 +552,7 @@ def open_study(tex: str, folder: Path, registry: Registry) -> List[str]:
     """RQ5: run, switched on in the paper, and with the values of the present analysis."""
     if registry["study"]() == "not run":
         return ["RQ5: the user study has not been run"]
-    items = [] if re.search(r"^\\newif\\ifstudyrun\s+\\studyruntrue", tex, re.MULTILINE) else [r"RQ5: paper.tex does not show the study (\studyrunfalse)"]
+    items = [] if re.search(r"^\\newif\\ifstudyrun\s+\\studyruntrue", tex, re.MULTILINE) else [r"RQ5: the paper does not show the study (\studyrunfalse)"]
     written = folder / STUDY_VALUES
     if not written.exists() or written.read_text(encoding="utf-8") != study_values(tex, registry, False):
         items.append(f"RQ5: {STUDY_VALUES} is missing or outdated; run --study again")

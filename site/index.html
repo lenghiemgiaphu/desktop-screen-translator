@@ -96,7 +96,8 @@
     <dl>
       <div><dt>Whether the app helps people</dt><dd>Not tested. No study with users has been run.</dd></div>
       <div><dt>Whether text recognition works well on real screens</dt><dd>Not tested. The app's settings were tuned on generated images only.</dd></div>
-      <div><dt>Whether the learned memory and Watch mode save work</dt><dd>Checked on synthetic data only, as a test of the mechanism. Text over moving video was almost never read correctly.</dd></div>
+      <div><dt>Whether the learned memory and Watch mode save work</dt><dd>Checked on synthetic data only, as a test of the mechanism. Watch mode almost never read text over moving video. A new switch for film subtitles reads it on synthetic streams; no real film was tested.</dd></div>
+      <div><dt>How good the offline translations are</dt><dd>Not measured. Only a few dozen lines were looked at.</dd></div>
       <div><dt>Whether the bundled terms are right</dt><dd>Not checked. They are drafts that no native speaker has reviewed.</dd></div>
     </dl>
   </div>
@@ -124,7 +125,7 @@
   <ol>
     <li><b>Word lists</b><span>The best match among your own glossary, the domain packs that you switched on and the small bundled database. Terms of the program in front are preferred, and your glossary wins a tie.</span></li>
     <li><b>Memory and cache</b><span>After “3 files changed” it can fill in “9 files changed” by itself.</span></li>
-    <li><b>Translation engines</b><span>Google by default, or others in the order you choose, one of them offline.</span></li>
+    <li><b>Translation engines</b><span>Google by default. You can add others, such as MyMemory, in the order you choose. The source code also has an offline engine with models to download; it is newer than the version below.</span></li>
   </ol>
   <div class="facts">
     <div><h3>Built to be tested</h3><p>Recognition, lookup and engines never import the interface library, and a test enforces it. Every push runs the tests on Windows and Linux.</p></div>
