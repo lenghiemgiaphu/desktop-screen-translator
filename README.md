@@ -152,7 +152,7 @@ A guide that points at the wrong button is worse than none, so **neither model i
 
 | Question | State |
 | :-- | :-- |
-| Do the learned memory (RQ2) and Watch mode (RQ4) save work? | Only checked on **synthetic** streams, as a test of the mechanism. In Watch mode, text over moving video was almost never read correctly. |
+| Do the learned memory (RQ2) and Watch mode (RQ4) save work? | Only checked on **synthetic** streams, as a test of the mechanism. In Watch mode, text over moving video was almost never read correctly; the new *Film subtitles* (RQ9) reads it in synthetic streams, not yet tested on a real film. |
 | Is the tuned text recognition better on real screens (RQ3)? | **Not run.** No real screenshot has been annotated. |
 | Does the app help people (RQ5)? | **Not run.** [`study/`](./study) holds the protocol and scripts only. |
 | Are the bundled terms right? | The dataset [`data/uict/`](./data/uict/DATASHEET.md) is a draft that **no person has reviewed**, so no accuracy number is taken from it. The starter packs are not reviewed either. |
@@ -220,7 +220,7 @@ Outputs `dist/ContextualUITranslator.exe` and `dist/SHA256SUMS.txt`. `build.spec
 | `Ctrl+Shift+F8` | Re-translate last captured region |
 | `Ctrl+Shift+F9` | Translate clipboard text |
 | `Ctrl+Shift+F10` | Translate currently selected text (no OCR) |
-| `Ctrl+Shift+F11` | Watch an area: translate it again whenever its text changes; press again to stop |
+| `Ctrl+Shift+F11` | Watch an area: translate it again whenever its text changes; press again to stop. *Film subtitles* on its card reads subtitles over a moving picture |
 | `Ctrl+Shift+L` | Toggle in-place Lens overlay |
 | `Ctrl+K` | Open Command Palette (in popup / manager) |
 

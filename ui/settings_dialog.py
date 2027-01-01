@@ -250,6 +250,7 @@ class SettingsDialog(QDialog):
         self.hover_mod = Combo([(m, m.upper()) for m in ("alt", "ctrl", "shift")], c.get("hover_modifier"))
         self.hover_llm_cb = Switch(c.get("hover_allow_llm"))
         self.hover_llm_spin = Spin(1, 60, int(c.get("hover_llm_per_minute")))
+        self.watch_keys_cb = Switch(c.get("watch_allow_keys"))
         self.sel_uia_cb = Switch(c.get("selection_uia_only"))
         self.backend_combo = Combo([(value, tr(f"fk.backend_{value}")) for value in ("auto", "native", "keyboard")], c.get("hotkey_backend"))
 
@@ -267,6 +268,8 @@ class SettingsDialog(QDialog):
                 SettingRow(tr("st.hover_key"), self.hover_mod),
                 SettingRow(tr("fk.hover_llm"), self.hover_llm_cb, tr("fk.hover_llm_hint")),
                 SettingRow(tr("set.hover_llm_cap"), self.hover_llm_spin))),
+            Group(tr("tray.watch"), (
+                SettingRow(tr("fk.watch_keys"), self.watch_keys_cb, tr("fk.watch_keys_hint")),)),
             Group(tr("tray.selection"), (
                 SettingRow(tr("fk.uia_only"), self.sel_uia_cb, tr("sel.note")),)),
             Group(tr("set.advanced"), (
@@ -282,6 +285,7 @@ class SettingsDialog(QDialog):
             self.hover_mod.setCurrentIndex(0)
             self.hover_llm_cb.setChecked(False)
             self.hover_llm_spin.setValue(6)
+            self.watch_keys_cb.setChecked(False)
             self.sel_uia_cb.setChecked(False)
         self._reset_fns[1] = reset
         return page
@@ -837,6 +841,7 @@ class SettingsDialog(QDialog):
             "hotkey_backend": self.backend_combo.currentData(),
             "hover_translate": self.hover_cb.isChecked(),
             "hover_modifier": self.hover_mod.currentData(),
+            "watch_allow_keys": self.watch_keys_cb.isChecked(),
             "hover_allow_llm": self.hover_llm_cb.isChecked(),
             "hover_llm_per_minute": self.hover_llm_spin.value(),
             "tesseract_path": self.tess_edit.text().strip(),

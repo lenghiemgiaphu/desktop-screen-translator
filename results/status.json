@@ -24,6 +24,11 @@
     "n_terms": 168
   },
   "experiments": {
+    "x10_subtitles": {
+      "file": "x10_subtitles.json",
+      "how": "python -m experiments.x10_subtitles: synthetic streams, needs Tesseract and three fonts, several minutes",
+      "status": "ran separately"
+    },
     "x1_context": {
       "reason": "no reviewed items: draft_ai items cannot be used for headline results (pass --allow-draft to run for debugging; the output will say NOT FOR REPORTING)",
       "status": "NOT RUN"

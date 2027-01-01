@@ -3,6 +3,7 @@ Most files are git-ignored build outputs of `python -m experiments.run_all`; the
 that add the SYNTHETIC label and the status of the separate runs. The same command on `2f6fec7` itself gave the same numbers, apart from the timings. The files of 4.0.0 that stood here before had no commit and lacked the `adversarial` stream.
 `x1_natural*`, `x1_soft*` and `x1_senses*` are tracked too: X1 v2, v3 and v4 on human translations of open-source programs, no gain shown (`docs/research/QUESTIONS.md`, RQ1b to RQ1d). They were run again from the clean commit
 `654555f` on 2026-12-24, on files downloaded afresh and checked against the pinned hashes: every number equals that of the first runs.
+`x10_subtitles*` is tracked: reading film subtitles on SYNTHETIC streams (RQ9). The first run did not support the hypothesis; `x10_subtitles_second*` is the run on new seeds after one repair. Both stand.
 `x4_watch*` is tracked as well: watch mode gates on SYNTHETIC streams with real Tesseract, a mechanism check (`docs/research/QUESTIONS.md`, RQ4).
 It comes from the clean commit `2f6fec7`; the first run had used uncommitted code and gave the same values.
 `x7_guide*` is tracked: the one test run of RQ6, from the clean commit `7aae326`. `x7_errors*` is an exploratory look at its wrong answers, made after the result was known; quote it only as such. It was run from

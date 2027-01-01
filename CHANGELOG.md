@@ -3,6 +3,12 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+### Added
+- **Film subtitles in Watch mode** (`core/subtitles.py`, a button on the watch card): light subtitles are taken out of the moving picture before they are read, and the film behind them no longer triggers
+  readings. Not yet tried on a real film. X10 (`experiments/x10_subtitles.py`, RQ9) tests it on synthetic streams: the first run missed
+  its criterion and showed a fault with thin letters; after the repair, a run on new streams met it.
+- **Watch mode may use engines with your own key** (Settings > Hotkeys), off by default. After a service refuses a request, Watch mode leaves it alone for 30 seconds.
+
 ## [4.3.2] - "A second translation service for the user study" (2027-01-01)
 Only fixes. This is the version for the user study (RQ5); it replaces 4.3.1 before any participant took part.
 

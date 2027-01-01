@@ -88,6 +88,8 @@ DEFAULTS: Dict[str, object] = {
     "backup_interval_hours": 24,     # 0 = no scheduled backups
     "backup_keep": 14,
     "hotkey_backend": "auto",        # "auto" (RegisterHotKey, falls back) | "native" | "keyboard" (old hook)
+    "watch_subtitles": False,        # watch mode reads film subtitles (light text over a moving picture); the button on its card
+    "watch_allow_keys": False,       # watch mode may use engines with the user's own key, which can cost money: OFF by default
     "watch_hotkey": "ctrl+shift+f11",  # watch an area: choose it, again to stop; empty = disabled
     "guide_suggestions": False,      # on-screen guide: mark up to 3 similar places when the control is not found (experimental)
     "lens_hotkey": "ctrl+shift+l",   # toggle the in-place Lens overlay; empty = disabled
@@ -247,7 +249,7 @@ def _sanitize_v3(raw: dict, out: dict) -> None:
         if raw.get(key) in allowed:
             out[key] = raw[key]
     for key in ("use_accent_colour", "compact_mode", "hover_actions", "autostart", "update_check",
-                "hover_translate", "hover_allow_llm", "keep_examples", "snap_to_edge", "onboarding_done", "engine_hint_shown",
+                "hover_translate", "hover_allow_llm", "watch_subtitles", "watch_allow_keys", "keep_examples", "snap_to_edge", "onboarding_done", "engine_hint_shown",
                 "guide_suggestions"):
         if isinstance(raw.get(key), bool):
             out[key] = raw[key]

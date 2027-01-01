@@ -1,0 +1,7 @@
+# SYNTHETIC STREAMS - mechanism check, not evidence about real films - NOT FOR REPORTING
+kind,n_streams,captions,read_gate,read,read_ci95_lo,read_ci95_hi,gain,gain_ci95_lo,gain_ci95_hi,texts_per_caption_gate,texts_per_caption,readings_gate,readings,sent_without_caption,median_delay_s
+still,12,112,0.0,0.968,0.9175,1.0,0.968,0.9175,1.0,1.4772,1.0,13.8333,9.3333,0.0,0.5
+pan,12,101,0.0,0.9612,0.9148,1.0,0.9612,0.9148,1.0,2.4275,1.0,20.0,8.4167,0.0,0.5
+action,12,101,0.0,0.9907,0.9722,1.0,0.9907,0.9722,1.0,2.4279,1.0,20.0,8.4167,0.0,0.5
+bright,12,104,0.0,0.9352,0.8611,1.0,0.9352,0.8611,1.0,2.2793,1.0,20.0,8.6667,0.0,0.5
+noise,12,101,0.0723,1.0,1.0,1.0,0.9277,0.8674,0.9777,2.3628,1.0,20.0,8.4167,0.0,0.5

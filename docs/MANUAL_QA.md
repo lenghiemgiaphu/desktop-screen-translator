@@ -227,6 +227,13 @@ v3.0 was written in a sandbox without a Windows desktop and without PyQt5. Run `
 - [ ] Lens (`Ctrl+Shift+L` or the palette): the translated text sits over the original within a pixel or two at 100 / 125 / 150 %, on a light and a dark page; clicks pass through; `Esc` dismisses. **Re-scan while the Lens is open never reads the Lens.** (Needs *Keep the last capture in memory* for accurate colours.)
 - [ ] Hover translate (off by default): enable, hold Alt, rest the cursor on a word: a small card appears; CPU stays low (Task Manager) while idle and while holding Alt.
 
+### Film subtitles in watch mode (new, never run on a real desktop or a real film)
+- [ ] Play a film with English subtitles in a window, `Ctrl+Shift+F11`, select only the strip of the subtitles, press *Film subtitles* on the card: each subtitle is translated once, about a second after it appears.
+- [ ] Count 20 subtitles in a row: how many are read rightly? Note the film, the player, the size of the picture and the scaling. This is a check, not a measurement.
+- [ ] Full screen in Chrome and in VLC: the card stays visible and is not in the picture. A protected film (Netflix and others) is black for every screen capture: nothing is read.
+- [ ] *Film subtitles* off again: a text window is followed as before. Restart: the choice is remembered.
+- [ ] *Settings > Hotkeys > Let watch mode use engines with your key* off: no request reaches your provider. On: it does.
+
 ### Watch mode (new, never run on a real desktop)
 - [ ] `Ctrl+Shift+F11`, select the subtitle area of a video or a game dialogue: the card appears next to the area, not over it. Each new line is translated once; the keyboard focus stays in the watched application.
 - [ ] A still page: Task Manager shows almost no CPU use after the first translation.

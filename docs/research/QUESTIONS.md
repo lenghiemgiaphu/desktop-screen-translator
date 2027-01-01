@@ -535,6 +535,51 @@ Written on 2026-12-25 after the results of RQ6 and RQ7. **Status: ran once on 20
   * The verifier adds 0.02 s per instruction on 4 CPU cores (median).
 * **Consequence.** By the decision rule nothing is built into the guide. The six programs are used up for this question in all eight languages.
 
+## RQ9 - Can film subtitles be read on a moving background?
+
+X4 (RQ4) showed that Watch mode almost never reads text over a moving picture: 1.9 % of the captions. Its primary measure counted captions that were *looked at*. This question makes correct reading the primary measure.
+
+* **Idea under test (`core/subtitles.py`).** A subtitle stands still while the film behind it moves. The darkest value of each pixel over the last grabs keeps light text and lets the moving background fall away; what stays light and
+  thin is text. The same picture of the letters tells when the subtitle changes, so the film itself no longer triggers readings.
+* **Hypothesis H9.** On every kind of stream below, `subtitles` reads at least 80 % of the captions exactly, reads at least 20 points more than `gate` (the Watch mode of 4.3.1), and sends at most 1.5 texts for each caption.
+* **Design (X10, `experiments/x10_subtitles.py`).** SYNTHETIC streams of 30 s, 900 x 130 px, 4 grabs per second, JPEG-compressed. Captions of one or two lines last 1.25 to 5 s, with gaps of 0 to 1 s. Size (24 to 40 px), font, colour (white, yellow) and
+  edge (outline, shadow, half-transparent box) are drawn at random for each stream. Backgrounds: `still` (a scene that does not move), `pan` (slow camera), `action` (fast movement and cuts), `bright` (a light scene with a slow camera), `noise` (the generator of
+  X4's `video`). Scenes are coloured 1/f noise with light spots, a common stand-in for natural pictures.
+* **Time.** Unlike X4, each reading blocks the next two grabs (0.5 s), for both policies.
+* **Measures.** Primary: share of captions whose text was read exactly (`core.watch.text_key`) in at least one grab. Secondary: texts sent per caption, readings per minute, delay until the right text, texts sent while no caption is shown.
+* **Seeds.** 1-4 are for development. 201-212 are the test streams (12 per kind), run once after the constants are fixed. They use other sentences and one font that development did not use.
+* **Verdict.** *Supported* only if, for **every** kind, the lower end of the 95 % bootstrap CI (over streams) is at least 80 % for the share read and at least +20 points for the difference to `gate`, and the mean number of texts per caption is at most 1.5.
+  Otherwise *not supported*, and the kinds and limits that failed are named.
+* **Limits.** As in RQ4, the author of the method also wrote the streams. Light text with a dark edge is assumed; dark or coloured subtitles, karaoke effects and hand-drawn signs are outside the method. Translation is not tested. Nothing here is a real film.
+* **About the commits.** `b863ab3` and `35f315e`, named here and in the result files, are commits of a working branch. Its steps entered this repository as one commit, so the history here does not prove that the
+  hypothesis came before the runs; only the dated entries in the Amendments table say so.
+* **Result (test seeds, one run, 2027-01-01, commit `b863ab3`): H9 is not supported.** The gain and the texts per caption pass for every kind; the share read exactly passes only for `pan`.
+
+  | Kind | Read, Watch mode of 4.3.1 | Read, `subtitles` [95 % CI] (limit: lower end >= 80 %) | Gain, lower end (>= 20) | Texts per caption (<= 1.5) |
+  | :-- | --: | --: | --: | --: |
+  | `still` | 0 % | 91.0 % [**75.5**, 100] | 75.5 | 1.0 |
+  | `pan` | 0 % | 97.0 % [90.9, 100] | 90.9 | 1.0 |
+  | `action` | 0 % | 91.7 % [**75.9**, 100] | 75.9 | 1.0 |
+  | `bright` | 0 % | 81.7 % [**65.6**, 94.0] | 65.6 | 1.0 |
+  | `noise` | 3.8 % | 90.7 % [**73.2**, 100] | 69.5 | 1.0 |
+
+  * **Cause, looked at after the run.** In four of the 60 streams almost nothing was read (0 to 12 %), all with letters of 24 to 27 px: "They w never be eve us". A rule in `core/subtitles.py` dropped every letter that is one pixel wide after
+    thresholding, which an *i*, *l* or *I* is at that size. The development streams did not show it. The other errors are single letters where a light scene touches the dark edge.
+* **Second run, fixed before it is made.** The rule is removed; nothing else in the method changes. The seeds 201-212 suggested this, so they are development data now. Seeds 301-312 are new; streams, limits and verdict are those above.
+  The result stands beside the first one and does not replace it.
+* **Result of the second run (new seeds, one run, 2027-01-01, commit `35f315e`): every limit is met for every kind.**
+
+  | Kind | Read, Watch mode of 4.3.1 | Read, `subtitles` [95 % CI] | Gain, lower end | Texts per caption |
+  | :-- | --: | --: | --: | --: |
+  | `still` | 0 % | 96.8 % [91.8, 100] | 91.8 | 1.0 |
+  | `pan` | 0 % | 96.1 % [91.5, 100] | 91.5 | 1.0 |
+  | `action` | 0 % | 99.1 % [97.2, 100] | 97.2 | 1.0 |
+  | `bright` | 0 % | 93.5 % [86.1, 100] | 86.1 | 1.0 |
+  | `noise` | 7.2 % | 100 % | 86.7 | 1.0 |
+
+* **What this does and does not show.** The method works on pictures that fit its assumptions, after one repair that the first run suggested. The median delay until the right text is 0.5 s, without the time of reading and translating. Nothing was measured on
+  a real film. That check, with subtitles counted by hand, is in `docs/MANUAL_QA.md` and NOT RUN.
+
 ## Amendments
 
 | Date | Change | Reason |
@@ -563,6 +608,10 @@ Written on 2026-12-25 after the results of RQ6 and RQ7. **Status: ran once on 20
 | 2026-12-29, twentieth entry (before any participant) | The paper moved from a Markdown template to `paper/paper.tex`, with the sentences for every verdict of RQ5 word for word. No hypothesis, margin or criterion is changed. | The owner edits and compiles the paper in LaTeX. |
 | 2026-12-29, twenty-first entry (before any participant) | The paper has the title "Context-Aware Screen Translation of User-Interface Text" and a section with the numbers of the synthetic checks (RQ2, RQ4, drawn pictures), marked SYNTHETIC. No hypothesis, margin, criterion or verdict is changed, and the sentences for RQ5 are untouched. | The owner wants the system and its checks described as fully as in version 2.0. X2 and the drawn-picture benchmark were run again with 4.3.1 (commit `2855522`): every count and error rate is identical, only times differ. |
 | 2027-01-01, entry for version 4.3.2 (before any participant, pilot included) | RQ5: the sessions use version 4.3.2 instead of 4.3.1, and the profile of the sessions switches MyMemory on behind Google. The consent form names both services. No hypothesis, margin or criterion is changed. | Google refused requests from the owner's computer on several days. With Google alone, that would have measured an outage and not the tool. Two services may translate the same label differently; the session notes say when MyMemory answered. |
+| 2027-01-01, twenty-second entry (before X10 was coded or run) | RQ9 / H9 added: reading subtitles on a moving background, with correct reading as the primary measure. | The owner wants to follow film subtitles. X4 showed that the present Watch mode cannot, and that its primary measure hid this. The paper is not changed. |
+| 2027-01-01, twenty-third entry (after the X10 development seeds, before any test seed was run) | RQ9: the constants of `core/subtitles.py` are fixed. Hypothesis, streams, measures and limits are unchanged. | On the development streams (4 per kind) the share read is at least 94 % for every kind; the Watch mode of 4.3.1 read none, and 11 % on `noise`. Ten settings of six constants were compared; most work went into the rules themselves, with the same streams in view, so these numbers are optimistic. |
+| 2027-01-01, twenty-fourth entry (**after** the RQ9 result, before the second run) | RQ9: result added, H9 is not supported. A second run on new seeds is announced, after the removal of one rule. Limits and verdict are unchanged. | The first run showed that the rule deletes thin letters in small type. A repair that the test data suggested needs new data. |
+| 2027-01-01, twenty-fifth entry (**after** the second run of RQ9) | RQ9: result of the second run added beside the first. No limit or verdict rule is changed. | The run of X10 from commit `35f315e`. Seeds 201-212 and 301-312 are used up. |
 
 ## What the paper needs (decided on 2026-12-25)
 

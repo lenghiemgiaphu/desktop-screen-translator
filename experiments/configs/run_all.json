@@ -16,7 +16,8 @@
     "x4_watch": "python -m experiments.x4_watch: synthetic streams, needs Tesseract, several minutes",
     "x7_guide": "python -m experiments.x7_guide: needs torch, 3.5 GB of pinned models and trained weights",
     "x8_shortlist": "python -m experiments.x8_shortlist: needs the models of x7_guide and about two hours",
-    "x9_verify": "python -m experiments.x9_verify: needs the encoders of x7_guide, three trained verifiers and the translation files of RQ8"
+    "x9_verify": "python -m experiments.x9_verify: needs the encoders of x7_guide, three trained verifiers and the translation files of RQ8",
+    "x10_subtitles": "python -m experiments.x10_subtitles: synthetic streams, needs Tesseract and three fonts, several minutes"
   },
   "not_run_reasons": {
     "x5_windows_profile": "requires a real Windows machine; the owner runs scripts/measure_core.py and docs/MANUAL_QA.md",

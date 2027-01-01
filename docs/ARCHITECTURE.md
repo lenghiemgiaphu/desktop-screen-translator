@@ -13,6 +13,7 @@ Layers: `core/` (Qt-free logic, unit-tested), `ui/` (PyQt5, thin), `main.py` (tr
 4. `core/translator.py` (`HybridTranslator`): glossary stores (the best match of all stores; for equal matches user Glossary -> packs -> Database; `Glossary.lookup`) -> translation memory (`core/tm.py`) -> LRU cache -> engine chain (`core/engines/chain.py`).
 5. `ui/overlay.py` shows the results as rows (`ui/result_card.py`); Save goes through `core/save_service.py`; Lens / hover use `core/lens_layout.py`.
    Watch mode (`ui/watch.py`) repeats steps 2 to 4 for one area; `core/watch.py` decides when, so most grabs never reach OCR.
+   For film subtitles `core/subtitles.py` decides instead, in the worker pool, and hands OCR a picture in which only the letters are left.
    The on-screen guide (`ui/guide.py`) runs step 3 for one area, translates only the label of the current instruction and lets `core/guide.py` choose the place.
 6. Metadata-only telemetry (opt-in) through `core/pipeline_events.py` and `core/telemetry.py`.
 

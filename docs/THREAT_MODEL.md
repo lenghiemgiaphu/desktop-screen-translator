@@ -49,7 +49,7 @@ TMX / TBX, packs, backup zip) | the network (update check, engines, telemetry) |
 | Telemetry payload | I: text / paths / titles leak | allow-list sanitiser, schema contract, scrubbed tracebacks | `tests/test_telemetry.py`, `tests/test_schema_contract.py` |
 | Sensitive apps | I: password-manager screen sent online | sensitive guard: no history / memory / online engine | `tests/test_v31_core.py` (sensitive tests) |
 | Selected text | I/E: password field, elevated window | refused before anything is sent | `tests/test_v31_core.py` |
-| Watch mode | I: a private window opens over the watched area and is sent online | windows checked before and after every grab; pauses on another, unknown or sensitive window; free engines only | `tests/test_watch.py`, `tests/ui/test_qt_watch.py` (window lookup unverified on Windows) |
+| Watch mode | I: a private window opens over the watched area and is sent online | windows checked before and after every grab; pauses on another, unknown or sensitive window; free engines only, unless the user allows engines with their own key | `tests/test_watch.py`, `tests/ui/test_qt_watch.py` (window lookup unverified on Windows) |
 | On-screen guide | I: a private window lies in the chosen area | windows checked before every grab, nothing is read if one is sensitive; screen text is matched locally, only the pasted label is translated; nothing is stored |
 | Backup zip | D: zip bomb | member / size / ratio caps, validate before write | `tests/test_restore_limits.py` |
 | Backup zip | T: path traversal | flat archives only | `tests/test_sync_backup.py` |

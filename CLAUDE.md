@@ -24,7 +24,7 @@ Reply to the owner in Vietnamese; code, comments, commits and repo docs stay in 
 - `docs/research/paper/paper.tex` is the paper and the owner edits it: change it in place, never regenerate it. `%= name` comments tie its numbers to `results/` and its
   parameters to the code. Synthetic numbers stand only in its section "Checks on synthetic data"; captions there begin with SYNTHETIC. Deliver `.tex`, no PDF.
   `technical-report.tex` beside it is the short two-column edition (4-5 pages); a change of a result or claim goes into both.
-- `experiments/` X1-X4 and X7-X9; `data/uict`, `data/screens`; `study/`; `scripts/`.
+- `experiments/` X1-X4 and X7-X10; `data/uict`, `data/screens`; `study/`; `scripts/`.
 - Lookup: best match among Glossary, enabled packs and Database (that order breaks ties) -> memory -> cache -> engines.
 
 ## Invariants

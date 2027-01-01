@@ -9,6 +9,7 @@ from PyQt5.QtCore import QRect, Qt
 from core import watch as rules
 from core.context_detector import AppContext
 from core.i18n import tr
+from tests.test_subtitles import film as film_frame
 from ui import watch as ui_watch
 
 PLAYER, VAULT, NOTES = AppContext("player.exe", "Film"), AppContext("vault.exe", "Vault", sensitive=True), AppContext("notes.exe", "Notes")
@@ -331,3 +332,70 @@ def test_the_window_that_fills_most_of_the_area_comes_first(qtbot, monkeypatch):
     points = iter([7] + [5] * 14)
     monkeypatch.setattr(ui_watch.context_detector, "get_window_at_point", lambda _x, _y: next(points))
     assert [w.process_name for w in ui_watch.windows_in(AREA, lambda hwnd: AppContext(f"app{hwnd}.exe"))] == ["app5.exe", "app7.exe"]
+
+
+# ------------------------------------------------------------------------------------------------ film subtitles
+@pytest.fixture
+def film(desk, monkeypatch):
+    """A film with outlined subtitles instead of the drawn blocks; text recognition knows what is on the screen."""
+    monkeypatch.setattr("ui.snipper.capture_rect", lambda _rect: film_frame(int(desk.clock.now / rules.POLL_S), desk.text))
+    return desk
+
+
+def test_subtitles_are_translated_once_each_and_leave_with_a_delay(film, backend, config):
+    film.controller.start(AREA)
+    film.controller.card.film_btn.click()
+    assert config.get("watch_subtitles") is True
+    for text in ("Nobody has seen him", "We need more days"):
+        film.text = text
+        film.tick(8)
+        assert shown(film) == "VI:" + text
+    assert len(backend.calls) == 2 == len(film.read)
+    film.text = ""
+    film.tick(5)
+    assert shown(film) == "VI:We need more days"
+    film.tick(8)
+    assert shown(film) == ""
+
+
+def test_the_choice_of_subtitles_is_remembered_and_can_be_undone(film, config):
+    config.update(watch_subtitles=True)
+    film.controller.start(AREA)
+    assert film.controller.card.film_btn.isChecked() and not isinstance(film.controller.session, rules.WatchSession)
+    film.controller.card.film_btn.click()
+    assert isinstance(film.controller.session, rules.WatchSession) and config.get("watch_subtitles") is False
+
+
+def test_a_reading_that_started_before_the_switch_is_dropped(film):
+    film.controller.start(AREA)
+    film.jobs = []
+    film.tick()
+    late, film.jobs = film.jobs, None
+    film.controller.card.film_btn.click()
+    late[0].run()
+    assert shown(film) == ""
+
+
+def test_a_service_that_refuses_requests_is_left_alone(desk, services, monkeypatch):
+    asked = []
+
+    def translate(lines, _target, _context, engines=None):
+        asked.append(lines)
+        return [SimpleNamespace(ok=False, translated="", source_text=line, error_message="429", error_kind="rate_limit") for line in lines]
+    monkeypatch.setattr(services.translator, "translate_texts", translate)
+    desk.controller.start(AREA)
+    for text in ("one", "two", "three"):
+        desk.text = text
+        desk.tick(3)
+    assert asked == [["one"]]
+    assert desk.controller.card.state.text() == tr("watch.limited")
+    desk.clock.now += ui_watch.LIMITED_PAUSE_S
+    desk.text = "four"
+    desk.tick(3)
+    assert asked == [["one"], ["four"]]
+
+
+def test_engines_with_a_key_need_permission(desk, config):
+    assert "google_cloud" not in desk.controller._translation_setup()[1]
+    config.update(watch_allow_keys=True)
+    assert desk.controller._translation_setup()[1] == ("offline", "google", "mymemory", "libretranslate", "deepl", "azure", "google_cloud", "llm")

@@ -663,6 +663,7 @@ QLabel#StateDot[kind="waiting"] { background-color: $text_warn; }
 QPushButton#CardBtn { background-color: transparent; color: $btn_text; border: 1px solid transparent; border-radius: ${r_control}px;
                       padding: 0 7px; font-size: ${fs_caption}pt; font-weight: 600; }
 QPushButton#CardBtn:hover { background-color: $btn_hover_bg; color: $btn_hover_text; }
+QPushButton#CardBtn:checked { color: $teal; border-color: $teal; }
 QPushButton#CardBtn:disabled { color: $text_meta; }
 QPushButton#GuideNext { background-color: $accent; color: $accent_text; border: none; border-radius: ${r_control}px;
                         padding: 0 16px; font-size: ${fs_caption}pt; font-weight: 600; }
