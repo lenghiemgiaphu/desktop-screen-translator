@@ -8,6 +8,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
   from `results/` when it is built, and a test keeps the labels of the user study off the page. `.github/workflows/pages.yml` publishes it on GitHub Pages. The application is unchanged.
 
 ### Research
+- **A short edition of the paper**, `docs/research/paper/technical-report.tex`: a technical report of four pages in two columns, with the system, the three studies and the limits. `build_report.py --paper <file>` and a test compare its
+  numbers with `results/`, and it reads the same file with the values of the user study.
 - **The paper is one LaTeX file**, `docs/research/paper/paper.tex`: figures, tables and references are inside, and it compiles with pdfLaTeX or on Overleaf without any script. It replaces the Markdown template, the
   separate passages of the author and the PDF made by a browser. `build_report.py` now compares every quoted number of the paper with `results/`; `--study` writes the values of the user study after it has been run.
 - **The paper describes the whole application again**, under the title "Context-Aware Screen Translation of User-Interface Text": text recognition, context, choice of terms, translation memory, privacy, tests and parameters, as they

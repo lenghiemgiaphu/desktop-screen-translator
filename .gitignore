@@ -53,9 +53,10 @@ Thumbs.db
 *.bak3
 study/data/
 docs/research/REPORT.*
-# LaTeX output; paper.tex is the source
+# LaTeX output; the .tex files are the sources
 docs/research/paper/*
 !docs/research/paper/paper.tex
+!docs/research/paper/technical-report.tex
 !docs/research/paper/study-values.tex
 study/results/*
 !study/results/.gitkeep

@@ -1,6 +1,7 @@
 """Compare docs/research/paper/paper.tex with results/, and fill the texts that quote results.
 
     python scripts/build_report.py                  # does the paper still say what results/ says?
+    python scripts/build_report.py --paper docs/research/paper/technical-report.tex     # the same for the short, two-column edition
     python scripts/build_report.py --final          # and is anything still open for a final paper?
     python scripts/build_report.py --study          # after the user study: write docs/research/paper/study-values.tex
     python scripts/build_report.py --template docs/portfolio/ONE_PAGER_EN.template.md --out <file>
@@ -473,7 +474,7 @@ def check_paper(tex: str, registry: Registry) -> List[str]:
     in_figure = in_synthetic = False
     for i in range(first, last):
         line, below = lines[i], lines[i + 1]
-        in_figure = (in_figure or line.startswith(r"\begin{figure}")) and not line.startswith(r"\end{figure}")
+        in_figure = (in_figure or line.startswith(r"\begin{figure")) and not line.startswith(r"\end{figure")
         if line.startswith(r"\section{"):
             in_synthetic = r"\label{sec:synthetic}" in line
         if line.startswith("%"):

@@ -1,0 +1,371 @@
+% The technical report: the short, two-column edition of paper.tex. It compiles as it is with pdfLaTeX (Overleaf: upload it and press Recompile).
+%
+% Switch: \studyruntrue shows the verdicts of study C (needs study-values.tex next to this file, the same file that paper.tex reads).
+% "%= name" at the end of a line, or below a paragraph, names the results that the line quotes.
+% `python scripts/build_report.py --paper docs/research/paper/technical-report.tex` compares them with results/. LaTeX ignores these comments.
+\documentclass[10pt,a4paper,twocolumn]{article}
+\usepackage[top=1.9cm,bottom=1.8cm,left=1.7cm,right=1.7cm,columnsep=6mm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,array,tabularx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=1.4em}
+\usepackage{caption}
+\captionsetup{font=footnotesize,labelfont=bf,skip=3pt}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{etoolbox}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+
+% ---------- Switches ----------
+\newif\ifstudyrun  \studyrunfalse    % \studyruntrue after the user study
+\newif\ifsynthetic \syntheticfalse   % set by study-values.tex when its data are invented
+
+% ---------- Spacing, header, footer ----------
+\titleformat{\section}{\normalfont\large\bfseries\color{blue!50!black}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{8pt plus 2pt minus 2pt}{3pt}
+\titlespacing*{\subsection}{0pt}{6pt plus 2pt minus 2pt}{2pt}
+\setlength{\textfloatsep}{9pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{9pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\renewcommand{\topfraction}{0.9}
+\renewcommand{\dbltopfraction}{0.9}
+\renewcommand{\textfraction}{0.07}
+\setlength{\headheight}{13pt}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\footnotesize Le Nghiem Gia Phu | Independent Research Project}
+\fancyhead[R]{\footnotesize \ifsynthetic\textbf{SYNTHETIC -- NEVER CITE}\else Technical Report\fi}
+\fancyfoot[C]{\footnotesize\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+
+% ---------- Study C: values come from study-values.tex, which `python scripts/build_report.py --study` writes for paper.tex ----------
+\newcommand{\setstudy}[2]{\csdef{study@#1}{#2}}
+\newcommand{\studyval}[1]{\ifcsdef{study@#1}{\csuse{study@#1}}{\textcolor{red}{\textbf{??}}}}
+\newcommand{\unlessstudy}[3]{\ifcsstring{study@#1}{#2}{}{#3}}
+\ifstudyrun \input{study-values}\fi
+
+% ---------- Short forms ----------
+\crefname{table}{Table}{Tables}\crefname{figure}{Fig.}{Figs.}\crefname{section}{Section}{Sections}
+\newcommand{\tabfont}{\footnotesize\renewcommand{\arraystretch}{1.1}\setlength{\tabcolsep}{3.5pt}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\DeclareUrlCommand\code{\urlstyle{tt}}                 % file names and code; breaks at / _ and .
+\newcommand{\point}[1]{\smallskip\noindent\textbf{#1}}
+\colorlet{chartmain}{blue!55!black}
+
+\begin{document}
+\twocolumn[{%
+\begin{center}
+{\LARGE\bfseries Contextual UI Screen Translator\par}\vspace{4pt}
+{\large Context, Control Finding and Refusal in the Translation of Interface Text: A Technical Report\par}\vspace{7pt}
+{\normalsize\textbf{Le Nghiem Gia Phu}\par}\vspace{1pt}
+{\small VNU-HCM High School for the Gifted \,|\, Independent Research Project \,|\, January 2027\par}
+\end{center}
+\vspace{2pt}
+\begin{center}\begin{minipage}{\dimexpr\textwidth-14mm}\small
+\textbf{Abstract.} Labels such as ``Branch'' or ``Layer'' mean different things in different programs, so a screen translator might choose better terms if it knew which program is running. This report describes an open-source translator for Windows that uses this signal, and tests the idea on human translations of 17 open-source programs. The main result is negative: in eight languages, following the program's domain never beat the most common translation by the required margin. The same translations serve a second task, finding the control that an English instruction names in a program shown in another language. A small trained encoder found the control more often than every baseline in all eight languages, but neither it nor a second model could refuse reliably when the control was missing, so neither is part of the application.
+\ifstudyrun A study with \studyval{n_participants} users on speed and correctness ended with the verdict ``\studyval{H5}''.
+\else A study with users is designed but has not been run; nothing is claimed about how much the application helps.\fi\par
+\end{minipage}\end{center}
+\vspace{8pt}
+}]
+\thispagestyle{fancy}
+
+%=====================================================================
+\section{Introduction}\label{sec:intro}
+
+Text in an interface is short and stands alone. ``Bake'' in a 3D program means computing light in advance, not baking food; ``Branch'' belongs to version control in a code editor and to a company in a word processor. A general translator that is given only the label cannot know. A screen translator also sees the running program, at no cost to the user. This report describes such a tool and asks three questions:
+
+\begin{itemize}
+\item[\textbf{A}] Does the kind of program predict the translation that human translators chose?
+\item[\textbf{B}] Can a small local model find the control that an English tutorial names in a program shown in another language, and stay silent when it is not there?
+\item[\textbf{C}] Do people understand labels sooner with the application?
+\end{itemize}
+
+\point{Contributions.} (1)~A working translator whose stored terms, memory and privacy rules are designed to fail safely. (2)~A test of context on translations made by people, with one program held out at a time; its three answers are negative. (3)~A test of finding and refusing across languages, split by program. (4)~Criteria written down before every test run, negative results included. No claim of novelty or of superiority over general translation engines is made.
+
+\point{Related work.} That isolated strings are ambiguous is known in software localization~\cite{muntes2012}. Adding file context to neural translation helped on programs seen in training and hurt on unseen ones~\cite{koneru2023}. In word-sense disambiguation the most frequent sense is a strong baseline~\cite{mccarthy2004}; study A finds the same for interface terms. UGIF matches English instructions to phone interfaces in eight languages~\cite{venkatesh2022}, and SafeGround calibrates when a model that points at controls should abstain~\cite{wang2026}. Study B looks at desktop labels and calibrates on \emph{other} programs than it tests.
+
+This is the short edition of a longer paper, \code{docs/research/paper/paper.tex}, which holds all tables, parameters and threats to validity.
+
+%=====================================================================
+\section{System}\label{sec:system}
+
+\begin{figure*}[t]\centering
+\begin{tikzpicture}[font=\scriptsize,>=Stealth,node distance=5.5mm,
+ box/.style={draw,rounded corners=2pt,minimum height=14mm,align=center,fill=blue!6,text width=22.5mm,inner sep=2pt}]
+\node[box,fill=black!4] (key) {\textbf{Capture}\\hotkey, then drag\\over a region};
+\node[box,right=of key] (ocr) {\textbf{Read}\\prepare picture,\\recognise,\\rebuild rows};
+\node[box,right=of ocr] (terms) {\textbf{1\quad Terms}\\best match in\\glossary, packs\\and database};
+\node[box,right=of terms] (memory) {\textbf{2\quad Memory}\\known sentence, other numbers};
+\node[box,right=of memory] (cache) {\textbf{3\quad Cache}\\the same line\\as before};
+\node[box,right=of cache,fill=red!6] (engines) {\textbf{4\quad Engines}\\default: Google;\\seven others};
+\node[box,minimum height=8mm,text width=58mm,fill=orange!12] (context) at ($(key)!0.5!(ocr)+(0.4,1.6)$) {\textbf{Context}\\process, window title, website $\rightarrow$ domain};
+\node[box,minimum height=7mm,text width=106mm,fill=green!8] (result) at ($(terms)!0.5!(engines)+(0,-1.65)$) {\textbf{Result} in a window, on the picture (Lens) or in a watch card};
+\draw[->] (key)--(ocr); \draw[->] (ocr)--(terms);
+\draw[->] (terms)--(memory); \draw[->] (memory)--(cache); \draw[->] (cache)--(engines);
+\draw[->] (key.north) -- (key.north |- context.south);
+\draw[->,dashed] (context.east) -| (terms.north);
+\foreach \n in {terms,memory,cache,engines} {\draw[->] (\n.south) -- (\n.south |- result.north);}
+\draw[->,dashed] (engines.north) -- ++(0,0.42) -| node[pos=0.25,above] {answers are stored} (memory.north);
+\draw[->,dashed] ($(cache.north)+(0,0.42)$) -- (cache.north);
+\draw[densely dotted,line width=0.8pt] ($(cache.east)!0.5!(engines.west)+(0,1.75)$) -- ($(cache.east)!0.5!(engines.west)+(0,-1.1)$);
+\node[anchor=north east,align=right,text=black!65] at ($(cache.east)!0.5!(engines.west)+(-0.05,1.95)$) {on this computer};
+\node[anchor=north west,text=black!65] at ($(cache.east)!0.5!(engines.west)+(0.05,1.95)$) {may use the internet};
+\end{tikzpicture}
+\caption{From a screen region to a translation. Each line of text stops at the first numbered stage that knows it. The dashed arrow from \emph{Context} is the signal that study A tests. Text may leave the computer only in stage 4; pictures never do.}\label{fig:system}
+\end{figure*}
+
+The application (version 4.3.1, Python and PyQt5) runs in the Windows tray. The user presses a key and drags over a region; \cref{fig:system} shows what follows. All decisions about a translation are made in \code{core/}, which does not depend on the user interface. A test enforces this, so the logic can be tested without a screen.
+
+\subsection{Reading the region}\label{sec:ocr}
+
+The recogniser is not new: Tesseract~\cite{smith2007} by default, RapidOCR or Windows OCR as alternatives. The work lies around it. Dark pictures are inverted, small ones enlarged, and faint ones turned into black and white with Otsu's threshold~\cite{otsu1979}. If the mean confidence of the first reading is below 88, a second layout mode $m$ is tried and the two are compared by %= code.ocr_engine.FAST_PATH_CONF
+\begin{equation}
+S(m)=\textstyle\sum_{w} |w|\,\max(0,\;q_w-35)\,/\,65,
+\label{eq:ocr}
+\end{equation}
+where $|w|$ is the length of word $w$ and $q_w$ its confidence. Plain mean confidence would prefer one certain word to six slightly less certain ones; $S$ rewards text that is long \emph{and} confident. Words are then joined to rows, menu entries and paragraphs; lines of code are never joined.
+
+\subsection{Choosing a term}\label{sec:terms}
+
+Rules for processes, websites and window titles give a domain $d$ such as \code{ide} or \code{office}. An entry $g$ with text similarity $s\ge 80$ to the line $x$ is ranked by %= code.glossary.DEFAULT_THRESHOLD
+\begin{equation}
+R(g\mid x,d)=\min(100,\,s+\delta),\quad \delta\in\{10,0,-10\},
+\label{eq:rank}
+\end{equation}
+where $\delta$ is $10$ if the entry has the domain $d$, $-10$ if it has only other domains, and 0 if either has none. Entries with $R<80$ are dropped.
+%= code.glossary.CONTEXT_BOOST
+So context can reorder matches but never create one, and an exact entry from another domain is still used if nothing better exists. Numbers must agree: ``Step 1'' never answers ``Step 2''.
+
+\subsection{Reusing a translation safely}\label{sec:memory}
+
+``3 files changed'' and ``12 files changed'' need one translation. The memory stores the template \texttt{\{0\} files changed} under the key
+\begin{equation}
+K=\bigl(T_x,\;k,\;\pi_L(v),\;L,\;d\bigr):
+\label{eq:key}
+\end{equation}
+template, kinds of the values, plural class of the numbers in the target language $L$, language, and domain. A wrong template would repeat an error silently, so a missed reuse is preferred to a wrong one. The engine always translates the real line, never a placeholder. A template is learned only if each value returns exactly once and unchanged, no two values are equal, and no new number appears. 0 and 1 have classes of their own; Russian has three. One gap is known: after ``HTTP 404 (not found)'' has been learned, the answer for 403 is wrong, because the wording depends on the number.
+
+\subsection{Engines, watch mode and guide}\label{sec:engines}
+
+An engine that fails three times in a row is paused, for 30 seconds at first and up to five minutes, while the next one is asked. \emph{Watch mode} translates a region again when its text changes; three cheap checks (picture changed, picture still, text different) come before the expensive reading. The \emph{guide} is a prototype that frames the control named in a pasted instruction. It uses machine translation and string similarity; the models of study B are not built in.
+
+\subsection{Privacy and verification}\label{sec:privacy}
+
+A program that reads the screen sees everything, so pictures stay in memory and never leave the computer. When a password manager is in front, nothing is stored and no online engine is asked. Keys are kept in the Windows credential store, and usage statistics are off by default and hold numbers and fixed words only. Text on the screen is marked as data for a language model, whose answer must have the expected form, so that a sentence on the screen cannot act as an instruction. History and memory are not encrypted, and nobody has carried out a penetration test.
+
+About 1\,700 automated tests run on Windows and Linux for each published change, with style, type and security checks and, on Windows, picture comparisons of the interface. They show that the code does what its author expected, not that translations are right. Hotkeys, several monitors and the installer need a real desktop; that checklist is not complete.
+
+%=====================================================================
+\section{Method}\label{sec:method}
+
+Hypotheses and criteria were written down before the run that they judge. A hypothesis of study A or B is \emph{refuted} when any part of its criterion is missed: the required effect was not shown, which does not prove that there is none. The unit is the English term. Intervals are 95\% bootstrap intervals~\cite{efron1979}, $p$-values come from sign-flip permutation tests with Holm correction~\cite{holm1979}. A second interval resamples whole programs and shows whether a result depends on a few of them.
+
+\point{Data.} Translation files of 17 open-source programs at pinned commits, in Vietnamese, Simplified Chinese, Japanese, Korean, French, German, Spanish and Russian. People made them for users, not for this test.
+
+\point{Study A.} One program is held out. From the other programs' translations of a term, a rule guesses the held-out program's own. \code{frequent} takes the most common translation; \code{context} the most common one within the same domain; \code{soft} adds 0.25 votes for each program of the same domain. Only terms on which programs disagree count. A gain must reach 5 points (\code{soft}: 1 point), be significant, and have an interval above 0. %= soft.weight
+
+\begin{table}[t]\centering\tabfont
+\caption{Study A: matches with the held-out program's own translation in \%, difference in points, and 95\% intervals over terms and over programs. No rule reaches the gain that was required.}\label{tab:a}
+\begin{tabular}{@{}lrrrr@{}}\toprule
+ & \shortstack[r]{most\\common} & \shortstack[r]{by\\domain} & \shortstack[r]{difference\\{}[over terms]} & \shortstack[r]{over\\programs}\\\midrule
+\multicolumn{5}{@{}l}{\textbf{Hard rule} (\texttt{context}), required: $+5$}\\
+Vietnamese & 43.1 & 42.1 & $-0.9$ [$-3.3$, 1.5] & [$-9.2$, 3.2]\\ %= natural.vi.rate_a natural.vi.rate_b natural.vi.effect natural.vi.programs
+Chinese & 49.2 & 47.6 & $-1.6$ [$-3.7$, 0.6] & [$-3.2$, $-0.6$]\\ %= natural.zh_CN.rate_a natural.zh_CN.rate_b natural.zh_CN.effect natural.zh_CN.programs
+Six others & 48.7 & 46.1 & $-2.6$ [$-3.8$, $-1.5$] & [$-4.3$, $-2.1$]\\ %= soft.hard.rate_a soft.hard.rate_b soft.hard.effect soft.hard.programs
+\multicolumn{5}{@{}l}{\textbf{Hard rule, terms with several meanings}, eight languages}\\
+\texttt{marked} & 48.5 & 47.1 & $-1.4$ [$-3.9$, 1.3] & [$-5.1$, $-1.3$]\\ %= senses.marked.rate_a senses.marked.rate_b senses.marked.effect senses.marked.programs
+\texttt{divergent} & 48.0 & 45.8 & $-2.2$ [$-4.8$, 0.5] & [$-5.9$, $-1.0$]\\ %= senses.divergent.rate_a senses.divergent.rate_b senses.divergent.effect senses.divergent.programs
+\multicolumn{5}{@{}l}{\textbf{Soft weight} (\texttt{soft}), required: $+1$}\\
+Six others & 48.7 & 49.1 & 0.4 [$-0.5$, 1.2] & [0.1, 0.7]\\\bottomrule %= soft.rate_a soft.rate_b soft.effect soft.programs
+\end{tabular}
+\end{table}
+
+\point{Study B.} A \emph{screen} is a list of 30 labels that are neighbours in one file. On half of the screens the named label is present; on the other half the next label of the file replaces it. The encoder, \code{multilingual-e5-small}~\cite{wang2024}, is trained on nine programs to place an English label near its translation and away from that translation's neighbours, with three random seeds. Baselines are the untrained encoder and offline translation (NLLB-200~\cite{nllb2022}; for Vietnamese and Chinese also Opus-MT~\cite{tiedemann2020}), followed by string or encoder comparison; the best baseline is chosen on the test data, which favours the baselines. Results are for English terms that no training program contains.
+
+To \emph{refuse}, a limit on a confidence score is calibrated on three other programs so that the Clopper--Pearson bound~\cite{clopper1934} of wrong answers stays at or below 5\%. Usable refusing requires, for every seed, at most 5\% wrong among the answers given \emph{and} a right answer on at least 60\% of the present screens. After this failed, a second model, the \emph{verifier}, which reads both labels together~\cite{nogueira2019}, was tested on six programs that no experiment had used.
+
+\point{Study C\ifstudyrun\else{} (not run)\fi.} 24 adults explain 12 labels of VS Code, LibreOffice and Krita, six with the application and six in their usual way, in balanced order. An answer that is not fully correct counts as the full 180 seconds, so fast and wrong cannot win. The estimated saving of time must reach 20\% with an interval that excludes no saving, and a loss of 15 points in correct answers must be excluded. Two people score without knowing the condition.
+
+%=====================================================================
+\section{Results}\label{sec:results}
+
+\begin{table*}[t]\centering\tabfont
+\caption{Study B. \emph{Finding}: present screens on which the named label is the first choice (Vietnamese, Chinese) or among the first three (others), on four test programs. \emph{Refusing}: present screens answered right when each arm uses its own calibrated limit, and (last column) at the limit that gives exactly 5\% wrong answers on the test data, on six new programs. Bold: above the allowed 5\%. Trained models: mean of three seeds. Gains in points with 95\% intervals over terms; every Holm $p<0.001$, and every interval over programs lies above 0.}\label{tab:b} %= guide.vi.p_holm
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrr@{}}\toprule
+ & \multicolumn{3}{c}{\textbf{Finding}, \%} & \multicolumn{3}{c}{\textbf{Refusing}: right answers, \%} & \multicolumn{2}{c}{\textbf{Refusing}: error limit, \%}\\\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(l){8-9}
+ & best baseline & trained & gain & encoder & + verifier & gain & \shortstack[r]{wrong answers,\\worst seed} & \shortstack[r]{right at 5\% wrong:\\without / with}\\\midrule
+Vietnamese & 70.7 & 79.4 & 8.7 [7.4, 10.0] & 3.3 & 13.6 & 10.4 [9.7, 11.0] & 2.3\% & 31.5 / 40.8\\ %= guide.vi.rate_a guide.vi.rate_b guide.vi.effect refusing.vi.rate_a refusing.vi.rate_b refusing.vi.effect refusing.vi.worst_wrong refusing.vi.reach
+Chinese & 80.1 & 88.1 & 8.0 [6.9, 9.1] & 36.4 & 47.8 & 11.4 [10.6, 12.3] & \textbf{5.3\%} & 37.6 / 49.4\\ %= guide.zh_CN.rate_a guide.zh_CN.rate_b guide.zh_CN.effect refusing.zh_CN.rate_a refusing.zh_CN.rate_b refusing.zh_CN.effect refusing.zh_CN.worst_wrong refusing.zh_CN.reach
+\midrule
+Japanese & 90.9 & 97.2 & 6.3 [5.5, 7.0] & 39.7 & 54.7 & 15.0 [14.0, 16.0] & 4.8\% & 44.1 / 55.7\\ %= shortlist.ja.rate_a shortlist.ja.rate_b shortlist.ja.effect refusing.ja.rate_a refusing.ja.rate_b refusing.ja.effect refusing.ja.worst_wrong refusing.ja.reach
+Korean & 85.9 & 95.4 & 9.5 [8.6, 10.5] & 28.2 & 48.4 & 20.3 [19.2, 21.3] & 4.2\% & 41.2 / 51.9\\ %= shortlist.ko.rate_a shortlist.ko.rate_b shortlist.ko.effect refusing.ko.rate_a refusing.ko.rate_b refusing.ko.effect refusing.ko.worst_wrong refusing.ko.reach
+French & 92.6 & 96.7 & 4.1 [3.4, 4.7] & 49.9 & 59.4 & 9.5 [8.6, 10.4] & 4.8\% & 55.0 / 60.7\\ %= shortlist.fr.rate_a shortlist.fr.rate_b shortlist.fr.effect refusing.fr.rate_a refusing.fr.rate_b refusing.fr.effect refusing.fr.worst_wrong refusing.fr.reach
+German & 88.6 & 95.0 & 6.4 [5.5, 7.3] & 43.5 & 53.7 & 10.2 [9.4, 11.0] & \textbf{5.9\%} & 45.9 / 52.0\\ %= shortlist.de.rate_a shortlist.de.rate_b shortlist.de.effect refusing.de.rate_a refusing.de.rate_b refusing.de.effect refusing.de.worst_wrong refusing.de.reach
+Spanish & 94.0 & 98.0 & 3.9 [3.3, 4.5] & 57.5 & 65.3 & 7.8 [7.0, 8.6] & \textbf{6.0\%} & 54.3 / 62.2\\ %= shortlist.es.rate_a shortlist.es.rate_b shortlist.es.effect refusing.es.rate_a refusing.es.rate_b refusing.es.effect refusing.es.worst_wrong refusing.es.reach
+Russian & 89.1 & 95.6 & 6.5 [5.7, 7.3] & 30.6 & 40.0 & 9.4 [8.6, 10.2] & 3.0\% & 42.7 / 51.6\\\bottomrule %= shortlist.ru.rate_a shortlist.ru.rate_b shortlist.ru.effect refusing.ru.rate_a refusing.ru.rate_b refusing.ru.effect refusing.ru.worst_wrong refusing.ru.reach
+\end{tabular*}
+\end{table*}
+
+\subsection{Study A: no gain from the domain}\label{sec:results-a}
+
+\Cref{tab:a} shows no useful gain anywhere. The domain is not noise: the right domain beats a wrong one by 6.0 [2.2, 9.8] points in Vietnamese and 5.2 [1.4, 9.2] in Chinese. But following it means ignoring what all other programs agree on, and on balance no gain is shown. The small gain of the soft weight also appears when the answers are shuffled among programs ($p=0.17$).
+%= natural.vi.wrong.effect natural.zh_CN.wrong.effect soft.shuffle_p
+
+Terms with several meanings were the best case for context, and it did not help there either. One program often uses several translations for the same short string: a perfect rule that knows only the program would reach 89.5\% and 93.2\% on the two sets, not 100\%. The role of a control or the labels around it are more promising signals than the program alone.
+%= senses.marked.ceiling senses.divergent.ceiling
+
+\subsection{Study B: finding works, refusing does not}\label{sec:results-b}
+
+\point{Finding.} The trained encoder beats the best baseline in every language (\cref{tab:b}, left), by 3.9 to 9.5 points. %= shortlist.es.gain shortlist.ko.gain
+
+\point{Refusing with one model} failed in both languages tested. In Vietnamese two of three seeds found no limit that kept wrong answers low enough. In Chinese the limit held, but the right answer was given on only 36.4 / 39.8 / 37.9\% of the present screens. An exploratory look at the errors suggests why: the encoder measures how \emph{related} two labels are, so ``Uninstall'' looks like a confident match for a missing ``Install''. %= guide.zh_CN.present_right
+
+\point{Marking up to three places} instead of one was tested in the other six languages. It met the criteria fixed in advance (label marked on at least 85\% of present screens, at most 2.0 marks, at least 40\% of absent screens left empty) in Japanese, French, Spanish and Russian, and narrowly missed them in Korean and German.
+
+\begin{figure}[t]\centering
+% \seeds{label}{wrong among answers, three seeds}{right on present screens, three seeds}{anchor of the label}{seed that carries the label}
+\newcommand{\seeds}[5]{%
+  \foreach \w [count=\i] in {#2} {\expandafter\xdef\csname wrong\i\endcsname{\w}}%
+  \foreach \r [count=\i] in {#3} {\expandafter\xdef\csname right\i\endcsname{\r}}%
+  \foreach \i/\j in {1/2,2/3} {\ifcsstring{wrong\i}{no limit}{}{\draw[chartmain!35,line width=0.9pt] (\csuse{wrong\i},\csuse{right\i}) -- (\csuse{wrong\j},\csuse{right\j});}}%
+  \foreach \i in {1,2,3} {\ifcsstring{wrong\i}{no limit}{}{\node[circle,fill=chartmain,inner sep=0pt,minimum size=3.6pt] at (\csuse{wrong\i},\csuse{right\i}) {};}}%
+  \node[anchor=#4,inner sep=3.5pt] at (\csuse{wrong#5},\csuse{right#5}) {#1};}
+\begin{tikzpicture}[font=\scriptsize,x=9.6mm,y=0.7mm]
+\fill[green!12] (0,60) rectangle (5,80);
+\draw[black!12] (0,20) -- (7,20) (0,40) -- (7,40);
+\draw[densely dotted,line width=0.8pt] (5,0) -- (5,80) (0,60) -- (7,60);
+\draw[black!60] (0,80) -- (0,0) -- (7,0);
+\foreach \t in {0,1,...,7} {\node[below] at (\t,0) {\t};}
+\foreach \t in {0,20,...,80} {\node[left] at (0,\t) {\t};}
+\node[below] at (3.5,-7) {wrong among the answers given, \% (at most 5)};
+\node[rotate=90] at (-0.85,40) {right on present screens, \% (at least 60)};
+\node[text=green!35!black] at (2.1,72) {\textbf{usable: all three seeds here}};
+\seeds{Vietnamese}{no limit,2.3,1.4}{no limit,23.9,17.3}{west}{2} %= refusing.vi.wrong_share refusing.vi.present_right
+\seeds{Chinese}{5.3,5.0,4.0}{49.8,49.7,44.7}{north west}{1} %= refusing.zh_CN.wrong_share refusing.zh_CN.present_right
+\seeds{Japanese}{4.7,4.8,4.7}{54.8,57.1,52.7}{east}{1} %= refusing.ja.wrong_share refusing.ja.present_right
+\seeds{Korean}{4.0,4.0,4.2}{48.4,49.8,47.6}{east}{1} %= refusing.ko.wrong_share refusing.ko.present_right
+\seeds{French}{4.4,4.5,4.8}{59.5,59.7,59.5}{south}{2} %= refusing.fr.wrong_share refusing.fr.present_right
+\seeds{German}{5.9,5.1,5.9}{54.5,52.8,54.4}{west}{1} %= refusing.de.wrong_share refusing.de.present_right
+\seeds{Spanish}{6.0,5.6,5.6}{65.8,65.4,65.3}{west}{1} %= refusing.es.wrong_share refusing.es.present_right
+\seeds{Russian}{3.0,3.0,2.7}{40.4,40.7,39.6}{east}{3} %= refusing.ru.wrong_share refusing.ru.present_right
+\end{tikzpicture}
+\caption{Refusing with the verifier on six new programs, one dot per training seed. No language has all three seeds in the green area. One Vietnamese seed found no limit and is not drawn.}\label{fig:refusing}
+\end{figure}
+
+\point{Refusing with the verifier.} The second model raises the share of right answers in every language (\cref{tab:b}, right). By the criteria this gain is supported in five languages and refuted in Chinese, German and Spanish, where wrong answers exceeded 5\%. At equal shares of wrong answers the advantage remains. Still, no language meets both bounds (\cref{fig:refusing}): French misses by half a point, Spanish gives enough right answers but too many wrong ones. Of the 23 limits found, 7 let through more than 5\% wrong answers on the new programs, although each had kept the bound on the calibration programs. In Vietnamese the seed without a limit counts as giving no answers, so the supported gain says little there.
+
+\subsection{Study C: \ifstudyrun verdict\else not run\fi}\label{sec:results-c}
+
+\ifstudyrun
+Of \studyval{n_participants} participants, \studyval{n_included} count for the verdict.
+\unlessstudy{H5}{insufficient data}{%
+The time to a correct answer, application / usual way, was \studyval{time_ratio} (\studyval{time}). The share of correct answers differed by \studyval{success_difference} points (\studyval{success}).
+}%
+Verdict on both together: \textbf{\studyval{H5}}. The full paper gives the checks, the sample and its limits: the participants are acquaintances of the author.
+\else
+No session has been held. The criteria and the sentences that report every possible outcome are already public, so the result cannot colour them. Until then nothing here says that the application helps its users.
+\fi
+
+%=====================================================================
+\section{Checks on synthetic data}\label{sec:synthetic}
+
+\begin{table}[t]\centering\tabfont
+\caption{SYNTHETIC: what the checks show on invented data. CER / WER: wrong characters / words.}\label{tab:synthetic}
+\begin{tabularx}{\linewidth}{@{}>{\hsize=0.72\hsize}L>{\hsize=1.28\hsize}L@{}}\toprule
+Mechanism & Result\\\midrule
+Reading, mean of 7 kinds of drawn pictures & CER / WER in \%: Tesseract alone 11.1 / 22.4, first prototype 2.0 / 10.1, present method 1.7 / 6.7\\ %= synthetic.ocr.mean
+\emph{Failure:} formulas & 18.7 / 66.1, 10.9 / 43.0, 11.3 / 44.6: worse than the prototype\\ %= synthetic.ocr.stem_expr
+Memory, lines that repeat with other values & saves 97.2\% of the requests left by the cache; wrong reuse 0 of 1904: 0.0\% [0.0, 0.2]\\ %= synthetic.tm.templated.vi.saved synthetic.tm.templated.vi.wrong
+\emph{Failure:} hostile lines & 292 of 1989 answers wrong: 14.7\% [13.2, 16.3], all from error codes\\ %= synthetic.tm.adversarial.vi.wrong
+Watch mode, still background & saves 81.3\% [80.4, 82.3] of the readings; captions read correctly stay at 89.2 / 89.2\%\\ %= synthetic.watch.plain.saved synthetic.watch.plain.read
+\emph{Failure:} moving background & saves 75.0\% [75.0, 75.0]; captions read correctly fall from 8.5 to 1.9\%\\\bottomrule %= synthetic.watch.video.saved synthetic.watch.video.read
+\end{tabularx}
+\end{table}
+
+Three mechanisms were checked only on drawn pictures, generated lines (here into Vietnamese) and a fake engine (\cref{tab:synthetic}). The pictures are clean, English, and the ones the limits were tuned on. These numbers show whether a mechanism does what it was built for; they are \emph{not} evidence about real screens, engines or users. Reading real screenshots has not been tested.
+
+\point{Speed.} Loading ten language packs took most of the time of a capture. Keeping two loaded Tesseract processes ready cut the median from the end of the selection to the translation from 3\,881 to 428 milliseconds on the author's computer, with drawn screens and an engine that answers at once. The text was the same; the price is about 750 MB of memory. The raw output was not kept.
+
+%=====================================================================
+\section{Discussion and limits}\label{sec:discussion}
+
+\point{For tool builders.} Term packs collected from other programs should follow the majority, not the domain. The application keeps its domain rule, which only orders stored entries that already match; whether it helps with a glossary that a user built for their own programs was not tested. Second, finding well is not refusing well. A wrong frame makes a person click the wrong thing, so a guide should not point at a single control in an unknown program until limits carry over; marking a few candidates is the safer fallback.
+
+\point{Limits of study A.} An exact match counts synonyms as wrong, in every arm. An AI assistant assigned the domains, and no person checked the automatic choice of terms with several meanings. A pilot on the same files had shown the direction in advance. The first analysis of Vietnamese and Chinese was biased against \code{context}; it was withdrawn, corrected and run again. The criteria were written before each run but published together with the results, so a reader cannot check the order; those of study B were published first.
+
+\point{Limits of study B.} The screens are lists of strings without icons, positions or reading errors. Four and six test programs are few. Public models may have seen these translations in training. Google, the application's default engine, was not a baseline. A limit calibrated on some programs promises nothing for another one; overconfidence outside the training domain is known from question answering~\cite{kamath2020}.
+
+\point{Next steps,} in order of need: \ifstudyrun\else the user study; \fi real screenshots, split by program, with a frozen test part; signals finer than the program; calibration on a few labels of the new program itself.
+
+%=====================================================================
+\section{Ethics and tools}\label{sec:ethics}
+
+Studies A and B use no personal data. Study C \ifstudyrun was done\else will be done\fi{} with adults who give informed consent and can withdraw. The author conceived and directed the project. Claude and Claude Code (Anthropic) generated most of the source code, tests and experiment scripts and drafted this report under the author's direction; Gemini (Google) was used to explain terms and review phrasing. The author takes full responsibility for the content.
+
+%=====================================================================
+\section{Conclusion}\label{sec:conclusion}
+
+In these tests, knowing the kind of program did not help to choose a term better than following the majority of human translations. A small trained model finds a named control across languages, but does not know reliably when to stay silent. The application is built accordingly: the domain reorders matching terms but never creates one, and the guide contains neither trained model.
+\ifstudyrun On the question whether the application helps people, the verdict is ``\studyval{H5}''.\else Whether the application helps people is still open.\fi
+
+\point{Availability.} Code, results, criteria and the full paper are public; each result file records its commit, seed and input hashes:\\{\footnotesize\url{https://github.com/lenghiemgiaphu/desktop-screen-translator}}
+
+%=====================================================================
+\begin{thebibliography}{99}\scriptsize\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}\raggedright
+
+\bibitem{muntes2012}
+Muntés-Mulero, V., Paladini Adell, P., España-Bonet, C., and Màrquez, L. (2012). Context-aware machine translation for software localization. \emph{Proc. EAMT 2012}, 77--80. \url{https://aclanthology.org/2012.eamt-1.15/}
+
+\bibitem{koneru2023}
+Koneru, S., Huck, M., Exel, M., and Niehues, J. (2023). Analyzing challenges in neural machine translation for software localization. \emph{Proc. EACL 2023}, 2442--2454. \url{https://doi.org/10.18653/v1/2023.eacl-main.179}
+
+\bibitem{mccarthy2004}
+McCarthy, D., Koeling, R., Weeds, J., and Carroll, J. (2004). Finding predominant word senses in untagged text. \emph{Proc. ACL 2004}, 279--286. \url{https://doi.org/10.3115/1218955.1218991}
+
+\bibitem{venkatesh2022}
+Venkatesh, S. G., Talukdar, P., and Narayanan, S. (2022). UGIF: UI grounded instruction following. arXiv:2211.07615. \url{https://arxiv.org/abs/2211.07615}
+
+\bibitem{wang2024}
+Wang, L., Yang, N., Huang, X., Yang, L., Majumder, R., and Wei, F. (2024). Multilingual E5 text embeddings: A technical report. arXiv:2402.05672. \url{https://arxiv.org/abs/2402.05672}
+
+\bibitem{nogueira2019}
+Nogueira, R., and Cho, K. (2019). Passage re-ranking with BERT. arXiv:1901.04085. \url{https://arxiv.org/abs/1901.04085}
+
+\bibitem{kamath2020}
+Kamath, A., Jia, R., and Liang, P. (2020). Selective question answering under domain shift. \emph{Proc. ACL 2020}, 5684--5696. \url{https://doi.org/10.18653/v1/2020.acl-main.503}
+
+\bibitem{clopper1934}
+Clopper, C. J., and Pearson, E. S. (1934). The use of confidence or fiducial limits illustrated in the case of the binomial. \emph{Biometrika} 26(4), 404--413. \url{https://doi.org/10.2307/2331986}
+
+\bibitem{wang2026}
+Wang, Q., Fan, Y., and Wang, X. E. (2026). SafeGround: Know when to trust GUI grounding models via uncertainty calibration. arXiv:2602.02419. \url{https://arxiv.org/abs/2602.02419}
+
+\bibitem{smith2007}
+Smith, R. (2007). An overview of the Tesseract OCR engine. \emph{Proc. ICDAR 2007}, 629--633. \url{https://doi.org/10.1109/ICDAR.2007.4376991}
+
+\bibitem{otsu1979}
+Otsu, N. (1979). A threshold selection method from gray-level histograms. \emph{IEEE Transactions on Systems, Man, and Cybernetics} 9(1), 62--66. \url{https://doi.org/10.1109/TSMC.1979.4310076}
+
+\bibitem{efron1979}
+Efron, B. (1979). Bootstrap methods: Another look at the jackknife. \emph{The Annals of Statistics} 7(1), 1--26. \url{https://doi.org/10.1214/aos/1176344552}
+
+\bibitem{holm1979}
+Holm, S. (1979). A simple sequentially rejective multiple test procedure. \emph{Scandinavian Journal of Statistics} 6(2), 65--70. \url{https://www.jstor.org/stable/4615733}
+
+\bibitem{tiedemann2020}
+Tiedemann, J., and Thottingal, S. (2020). OPUS-MT - Building open translation services for the World. \emph{Proc. EAMT 2020}, 479--480. \url{https://aclanthology.org/2020.eamt-1.61}
+
+\bibitem{nllb2022}
+NLLB Team, Costa-jussà, M. R., Cross, J., Çelebi, O., et al. (2022). No language left behind: Scaling human-centered machine translation. arXiv:2207.04672. \url{https://arxiv.org/abs/2207.04672}
+
+\end{thebibliography}
+\end{document}

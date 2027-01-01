@@ -22,6 +22,7 @@ import plan  # noqa: E402
 
 RESEARCH = ROOT / "docs" / "research"
 PAPER = br.PAPER.read_text(encoding="utf-8")
+SHORT = (br.PAPER.parent / "technical-report.tex").read_text(encoding="utf-8")          # the two-column edition
 REFERENCES = json.loads((RESEARCH / "references.json").read_text(encoding="utf-8"))
 RECORD = {"app_version": "4.3.1", "closing_date": "2027-02-21", "first_session": "2027-02-01", "last_session": "2027-02-14",
           "stopped_because": "target reached", "n_pilot": 3, "n_withdrawn": 0, "n_knew_labels": 1, "n_tasks_left_out": 2, "n_double_scored": 288,
@@ -98,6 +99,20 @@ class BuildReportTests(unittest.TestCase):
         for name in ("natural.vi.effect", "soft.effect", "senses.marked.effect", "guide.zh_CN.effect", "shortlist.ko.verdict_b", "refusing.ru.verdict_b"):
             self.assertIn(name, named)                  # the names were not simply deleted
         self.assertGreater(len(named), 200)
+
+    def test_the_short_edition_agrees_with_the_results_and_the_paper(self):
+        reg = br.build_registry(ROOT / "results", self.dir, br.default_input_roots())
+        self.assertEqual(br.check_paper(SHORT, reg), [])
+        self.assertTrue(br.check_paper(SHORT.replace("{59.5,59.7,59.5}", "{60.5,59.7,59.5}", 1), reg))                  # a dot of the chart
+        for prefix in ("guide.vi", "guide.zh_CN", *(f"shortlist.{lang}" for lang in br.SHORTLIST_LANGS),
+                       *(f"refusing.{lang}" for lang in ("vi", "zh_CN", *br.SHORTLIST_LANGS))):
+            self.assertEqual(reg[f"{prefix}.p_holm"](), "< 0.001", prefix)          # the caption says it once for all of them
+        # One file with the values of the user study serves both editions, and both say what the other says about the sources.
+        self.assertLessEqual(set(br.NAMED.findall(SHORT)), set(br.NAMED.findall(PAPER)))
+        entries, full = (dict(re.findall(r"\\bibitem\{(\w+)\}\n(.+)", tex)) for tex in (SHORT, PAPER))
+        self.assertEqual({key for group in re.findall(r"\\cite\{([^}]+)\}", SHORT) for key in group.split(",")}, set(entries))
+        self.assertLessEqual(entries.items(), full.items())
+        self.assertIn("\\caption{SYNTHETIC", SHORT)
 
     def test_a_changed_number_in_the_paper_is_noticed(self):
         reg = br.build_registry(ROOT / "results", self.dir, br.default_input_roots())
