@@ -474,7 +474,7 @@ QLabel#ErrorHint { color: $text_warn; font-family: $font_ui; font-size: 9pt; pad
 QComboBox { background-color: $input_bg; color: $input_text; border: 1px solid $input_border; border-radius: 5px;
             padding: 3px 8px; font-family: $font_ui; font-size: 9pt; min-width: 160px; }
 QComboBox:hover, QComboBox:focus { border-color: $input_focus; }
-QComboBox#LangCombo { background-color: transparent; border: 1px solid transparent; font-weight: 600; min-width: 130px;
+QComboBox#LangCombo { background-color: transparent; border: 1px solid transparent; font-weight: 600; min-width: 0;
                       padding: 3px 4px; }
 QComboBox#LangCombo::drop-down { width: 0; }
 QComboBox#LangCombo:hover, QComboBox#LangCombo:focus { background-color: $input_bg; border-color: $input_border; }
@@ -514,7 +514,6 @@ QPushButton#SaveAllBtn:hover { background-color: $btn_hover_bg; color: $btn_hove
 QPushButton#SaveAllBtn:disabled { background-color: transparent; color: $text_hint; border: 1px solid $btn_border; }
 QLabel#StatusLine { color: $text_hint; font-family: $font_ui; font-size: 8pt; padding: 0 2px; }
 QLabel#StatusLine[kind="error"] { color: $text_warn; }
-QLabel#GripGlyph { color: $text_hint; font-family: $font_ui; font-size: 9pt; }
 QMenu { background-color: $popup_bg; color: $popup_text; border: 1px solid $popup_border; padding: 3px; }
 QMenu::item { padding: 4px 18px; border-radius: 4px; }
 QMenu::item:selected { background-color: $popup_select_bg; color: $popup_text; }
@@ -658,6 +657,7 @@ QFrame#WatchCard, QFrame#GuideCard { background-color: $popup_bg; border: 1px so
 QLabel#WatchText, QLabel#GuideText { background-color: transparent; color: $popup_text; font-family: $font_ui; }
 QLabel#WatchState, QLabel#GuideState { background-color: transparent; color: $text_meta; font-family: $font_ui; font-size: ${fs_caption}pt; }
 QLabel#WatchText { font-weight: 600; }
+QFrame#WatchLine { background-color: $divider; border: none; }
 QLabel#StateDot { background-color: $teal; border-radius: 4px; }
 QLabel#StateDot[kind="waiting"] { background-color: $text_warn; }
 QPushButton#CardBtn { background-color: transparent; color: $btn_text; border: 1px solid transparent; border-radius: ${r_control}px;
@@ -690,7 +690,7 @@ QLabel#StudyAnswer { color: $text_pinyin; font-family: $font_ui; font-size: ${fs
 QLabel#StudyHint { color: $text_hint; font-family: $font_ui; font-size: ${fs_body}pt; }
 QPushButton#GradeAgain { background-color: $grade_again_bg; color: $grade_again_text; border: 1px solid $danger_border;
                          border-radius: ${r_control}px; padding: 8px 16px; font-weight: 600; }
-QPushButton#GradeHard { background-color: $btn_bg; color: $btn_text; border: 1px solid $btn_border;
+QPushButton#GradeHard { background-color: $banner_bg; color: $banner_text; border: 1px solid $banner_border;
                         border-radius: ${r_control}px; padding: 8px 16px; font-weight: 600; }
 QPushButton#GradeGood { background-color: $grade_good_bg; color: $grade_good_text; border: 1px solid $grade_good_bg;
                         border-radius: ${r_control}px; padding: 8px 16px; font-weight: 600; }
@@ -698,6 +698,7 @@ QPushButton#GradeEasy { background-color: $chip_bg; color: $chip_text; border: 1
                         border-radius: ${r_control}px; padding: 8px 16px; font-weight: 600; }
 QLineEdit#KeyCapture { background-color: $input_bg; color: $input_text; border: 1px solid $input_border;
                        border-radius: ${r_control}px; padding: 5px 8px; font-family: $font_ui; }
+QLineEdit#KeyCapture[filled="true"] { border-bottom-width: 3px; padding-bottom: 3px; font-weight: 600; }
 QLineEdit#KeyCapture[conflict="true"] { border-color: $danger_text; }
 QLabel#ConflictText { color: $danger_text; font-family: $font_ui; font-size: ${fs_caption}pt; }
 QListWidget#NavList { background-color: transparent; color: $text_source; border: none; outline: none;
@@ -719,7 +720,7 @@ def components_qss(theme: str = DEFAULT_THEME) -> str:
 
 _CAPTURE_BAR = """
 QFrame#CaptureBar { background-color: $popup_bg; border: 1px solid $popup_border; border-radius: ${r_window}px; }
-QFrame#BarLine { background-color: $divider; border: none; }
+QFrame#BarLine { background-color: $input_border; border: none; }
 QToolButton#ModeBtn { background-color: transparent; color: $popup_text; border: 1px solid transparent; border-radius: 8px;
                       padding: 5px 10px; font-family: $font_ui; font-size: 8.5pt; font-weight: 600; }
 QToolButton#ModeBtn:hover { background-color: $popup_select_bg; }
@@ -728,8 +729,10 @@ QPushButton#BarBtn { background-color: transparent; color: $popup_text; border: 
                      padding: 0 10px; font-family: $font_ui; font-size: 9pt; font-weight: 600; }
 QPushButton#BarBtn[iconOnly="true"] { padding: 0; }
 QPushButton#BarBtn:hover { background-color: $popup_select_bg; }
-QLabel#CaptureHint { background-color: $toast_bg; color: $toast_text; border-radius: 8px; padding: 7px 14px;
-                     font-family: $font_ui; font-size: 9pt; }
+QFrame#CaptureHint { background-color: $toast_bg; border-radius: 8px; }
+QFrame#CaptureHint QLabel { background-color: transparent; color: $toast_text; font-family: $font_ui; font-size: 9pt; }
+QFrame#CaptureHint QLabel#KeyCap { border: 1px solid $toast_text; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px;
+                                   font-size: 8pt; font-weight: 600; }
 QMenu { background-color: $popup_bg; color: $popup_text; border: 1px solid $popup_border; padding: 3px; }
 QMenu::item { padding: 5px 22px; border-radius: 4px; }
 QMenu::item:selected { background-color: $popup_select_bg; color: $popup_text; }
@@ -776,6 +779,7 @@ QPushButton#Primary { background-color: $accent; border-color: $accent; color: $
 QPushButton#Primary:hover { background-color: $accent_hover; border-color: $accent_hover; }
 QPushButton#Primary:disabled { background-color: $divider; border-color: $divider; color: $text_meta; }
 QPushButton#Flat { background-color: transparent; border: 1px solid transparent; padding: 5px 9px; font-weight: 600; }
+QPushButton#Flat[quiet="true"] { color: $text_meta; font-weight: 400; }
 QPushButton#Flat[iconOnly="true"], QPushButton#PinBtn[iconOnly="true"] { padding: 0; }
 QPushButton#Flat:hover { background-color: $btn_hover_bg; color: $btn_hover_text; }
 QPushButton#Flat:disabled { color: $text_meta; border-color: transparent; }

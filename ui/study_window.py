@@ -25,7 +25,7 @@ from core.srs import StudySession, build_queue, preview_intervals
 from core.study import (MODE_LABELS, ReviewLog, StudyCard, cards_from_entries, compute_stats, face_for, make_quiz,
                         studied_today)
 from ui.controls import icon_button
-from ui.form_kit import Combo, dress
+from ui.form_kit import Combo, domain_label, dress
 from ui.icons import icon
 from ui.pinnable import PinnableWindow
 from ui.styles import palette
@@ -146,6 +146,7 @@ class StudyWindow(PinnableWindow, QWidget):
         page = QWidget()
         page.setObjectName("Plain")
         lay = QVBoxLayout(page)
+        lay.setSpacing(10)
         self.counts = QLabel("")
         self.counts.setObjectName("Status")
         lay.addWidget(self.counts)
@@ -153,6 +154,9 @@ class StudyWindow(PinnableWindow, QWidget):
         self.card.setObjectName("StudyCard")
         cl = QVBoxLayout(self.card)
         cl.setContentsMargins(24, 24, 24, 24)
+        self.domain = QLabel("")                         # "Branch" has another meaning in another program
+        self.domain.setObjectName("LangChip")
+        cl.addWidget(self.domain, alignment=Qt.AlignHCenter)
         self.prompt = QLabel("")
         self.prompt.setObjectName("StudyPrompt")
         self.prompt.setAlignment(Qt.AlignCenter)
@@ -170,6 +174,7 @@ class StudyWindow(PinnableWindow, QWidget):
         self.speak_btn.setAutoDefault(False)
         self.speak_btn.clicked.connect(lambda: self._speak())
         self.rate_combo = Combo()
+        self.rate_combo.setMaximumWidth(84)
         self.rate_combo.setAccessibleName(tr("study.rate"))
         self.rate_combo.setToolTip(tr("study.rate"))
         current = self.config.get("tts_rate")
@@ -211,6 +216,11 @@ class StudyWindow(PinnableWindow, QWidget):
             self.grade_btns[grade] = b
             row.addWidget(b)
         lay.addLayout(row)
+        self.pace = QLabel(tr("study.same_pace"))
+        self.pace.setObjectName("Status")
+        self.pace.setAlignment(Qt.AlignCenter)
+        self.pace.setWordWrap(True)
+        lay.addWidget(self.pace)
         return page
 
     def _build_quiz(self) -> QWidget:
@@ -296,7 +306,7 @@ class StudyWindow(PinnableWindow, QWidget):
         self.card.setVisible(not done)
         self.empty.setVisible(done)
         self.show_btn.setVisible(not done)
-        for b in self.grade_btns.values():
+        for b in (*self.grade_btns.values(), self.pace):
             b.setVisible(False)
         if done:
             self._show_finished()
@@ -304,13 +314,21 @@ class StudyWindow(PinnableWindow, QWidget):
         info = self.infos[card.entry_id]
         mode = self.mode_combo.currentData()
         face = face_for(info, mode)
+        self.domain.setText(domain_label(card.context) if card.context else "")
+        self.domain.setVisible(bool(card.context))
         self.prompt.setText(face.prompt or tr("study.listen_prompt"))
         self.answer.setText("")
         self.hint.setText("")
-        self.speak_btn.setVisible(bool(face.speak_text))
-        self.rate_combo.setVisible(bool(face.speak_text))
+        self._show_speech(bool(face.speak_text) or (self._can_speak() and face.prompt == info["term"]))
         if face.speak_text and mode == "listening":
             self._speak()
+
+    def _can_speak(self) -> bool:
+        return self.speech is not None and bool(getattr(self.speech, "available", True))
+
+    def _show_speech(self, visible: bool) -> None:
+        self.speak_btn.setVisible(visible)
+        self.rate_combo.setVisible(visible)
 
     def _show_finished(self) -> None:
         s = self.session.summary if self.session else None
@@ -328,11 +346,15 @@ class StudyWindow(PinnableWindow, QWidget):
         info = self.infos[self._current.entry_id]
         face = face_for(info, self.mode_combo.currentData())
         self.answer.setText(face.answer)
-        self.hint.setText(face.hint)
+        self.hint.setText("\n".join(t for t in (face.hint, info["example"]) if t))
+        self._show_speech(bool(face.speak_text) or self._can_speak())     # before this, the sound could give the answer away
         self.show_btn.setVisible(False)
         preview = preview_intervals(self._current.state, self.clock())
+        self.pace.setVisible(preview["hard"] == preview["good"] == preview["easy"])
         for i, (grade, b) in enumerate(self.grade_btns.items(), 1):
-            b.setText(f"{tr(f'study.{grade}')} ({i})\n{preview[grade]} d")
+            days = preview[grade]
+            when = tr("study.in_session") if grade == "again" else tr("study.in_day") if days == 1 else tr("study.in_days", n=days)
+            b.setText(f"{tr(f'study.{grade}')} ({i})\n{when}")
             b.setVisible(True)
 
     def grade(self, grade: str) -> None:

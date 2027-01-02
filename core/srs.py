@@ -60,24 +60,27 @@ def state_from_entry(entry: dict) -> SrsState:
 
 
 def schedule(state: SrsState, grade: str, today: date) -> SrsState:
-    """The SM-2 step. ``grade`` is again / hard / good / easy (quality 1 / 3 / 4 / 5)."""
+    """The SM-2 step. ``grade`` is again / hard / good / easy (quality 1 / 3 / 4 / 5).
+
+    The grade changes the ease first and the interval uses the new ease, so hard / good / easy differ from the third
+    review on. The published steps leave this order open; the first two intervals are 1 and 6 days for every passing grade."""
     if grade not in GRADES:
         raise ValueError(f"unknown grade {grade!r}")
     q = GRADES[grade]
     if q < 3:                                                   # lapse: restart, ease untouched (as SuperMemo)
         return SrsState(today + timedelta(days=1), 1, state.ease, 0, state.lapses + (0 if state.is_new else 1))
+    ease = max(MIN_EASE, state.ease + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)))
     if state.reps == 0:
         interval = 1
     elif state.reps == 1:
         interval = 6
     else:
-        interval = int(state.interval * state.ease + 0.5)
-    ease = max(MIN_EASE, state.ease + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)))
+        interval = int(state.interval * ease + 0.5)
     return SrsState(today + timedelta(days=max(1, interval)), max(1, interval), ease, state.reps + 1, state.lapses)
 
 
 def preview_intervals(state: SrsState, today: date) -> Dict[str, int]:
-    """Days until the next review for each grade (shown on the answer buttons)."""
+    """Days until the next review for each grade. A failed card is also asked again in the running session."""
     return {g: (schedule(state, g, today).due - today).days for g in GRADES}      # type: ignore[operator]
 
 

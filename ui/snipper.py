@@ -115,6 +115,7 @@ class SnippingWidget(QWidget):
         get = self._config.get if self._config is not None else {}.get
         theme = get("theme") or DEFAULT_THEME
         self.hint = CaptureHint(theme, self)
+        self.hint.set_keys(([("Tab", tr("bar.key_tab"))] if with_bar else []) + [("Esc", tr("bar.key_esc"))])
         if with_bar:
             self.bar = CaptureBar(theme, target_lang or get("last_target_lang") or DEFAULT_TARGET_LANG, mode, self)
             self.bar.mode_picked.connect(lambda m: self.pick_mode(m, start=True))
@@ -139,11 +140,8 @@ class SnippingWidget(QWidget):
         return screen.geometry().translated(-self._virtual.topLeft())
 
     def _say_hint(self) -> None:
-        if self.bar is None:
-            text = f"{tr('bar.area_hint')}     {tr('bar.keys_short')}"
-        else:
-            text = f"{tr(f'bar.{self.bar.mode}_hint')}     {tr('bar.keys')}"
-        self.hint.say(text, self._active_screen())
+        mode = self.bar.mode if self.bar is not None else AREA
+        self.hint.say(tr(f"bar.{mode}_hint"), self._active_screen())
 
     def pick_mode(self, mode: str, start: bool = False) -> None:
         """Choose a mode. ``start``: a click or Enter, which also starts a mode that needs no area."""

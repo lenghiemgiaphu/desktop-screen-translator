@@ -34,7 +34,7 @@ SCENES: List[Dict[str, object]] = [
      "note": "'9 files changed' is answered by the translation memory (the demo seeds it with '3 files changed'); "
              "'Quokka sync' is in no offline source, so the demo says so instead of calling an online engine."},
 ]
-MEMORY_SEED = {"source": "3 files changed", "target": "đổi 3 tệp", "lang": "vi", "domain": "ide"}
+MEMORY_SEED = {"source": "3 files changed", "target": "Đã thay đổi 3 tệp", "lang": "vi", "domain": "ide"}
 
 
 def load_font(size: int):

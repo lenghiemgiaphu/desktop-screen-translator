@@ -2,6 +2,7 @@
 manager tools. Offscreen (QT_QPA_PLATFORM=offscreen); skipped when PyQt5 / pytest-qt are missing."""
 import json
 from datetime import date, timedelta
+from types import SimpleNamespace
 
 import pytest
 
@@ -126,6 +127,28 @@ def test_study_window_is_usable_with_the_keyboard_only(qtbot, config, glossary, 
     assert entry["due"] == (today + timedelta(days=1)).isoformat() and entry["reps"] == 1
     assert win.session.remaining == 4
     assert win.log.rows and win.log.rows[0]["n"] == 1
+
+
+def test_study_buttons_say_when_the_card_returns(qtbot, config, glossary, tmp_path):
+    from ui.study_window import StudyWindow
+    glossary.save_translation("Branch", "en", "vi", "Nhánh", context="ide")
+    (entry_id, _entry), = glossary.entries()
+    today = date(2026, 3, 1)
+
+    def shown():
+        win = StudyWindow(glossary, config, speech=SimpleNamespace(available=True), data_dir=tmp_path, clock=lambda: today)
+        qtbot.addWidget(win)
+        win.show()
+        assert win.domain.isVisible() and win.speak_btn.isVisible()
+        win.mode_combo.setCurrentIndex(win.mode_combo.findData("translation_to_term"))
+        assert not win.speak_btn.isVisible()                 # the sound of the term is the answer here
+        win.reveal()
+        assert win.speak_btn.isVisible()
+        return [b.text().split("\n")[1] for b in win.grade_btns.values()], win.pace.isVisible()
+
+    assert shown() == (["again today", "1 day", "1 day", "1 day"], True)
+    glossary.update_entry(entry_id, due=today.isoformat(), interval=6, ease=2.5, reps=2, example="Delete the branch")
+    assert shown() == (["again today", "14 days", "15 days", "16 days"], False)
 
 
 def test_study_failed_card_comes_back_and_session_finishes(qtbot, config, glossary, tmp_path):

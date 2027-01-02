@@ -211,7 +211,7 @@ def test_the_card_stays_beside_the_area_takes_no_focus_and_shows_plain_text(desk
     card = desk.controller.card
     assert not card.geometry().intersects(AREA)
     assert card.windowFlags() & Qt.WindowDoesNotAcceptFocus
-    assert card.text.textFormat() == Qt.PlainText and "<b>" in shown(desk)
+    assert all(label.textFormat() == Qt.PlainText for label in card.text.labels) and "<b>" in shown(desk)
     qtbot.mouseClick(card.stop_btn, Qt.LeftButton)
     assert not desk.controller.active
 
@@ -226,6 +226,31 @@ def test_a_card_above_the_area_grows_upwards(qtbot):
     assert card.height() > 60
 
 
+def test_two_translations_are_divided_and_the_lines_of_a_subtitle_are_not(qtbot):
+    card = ui_watch.WatchCard("academic_light")
+    qtbot.addWidget(card)
+    card.place("below", QRect(0, 0, 260, 400))
+    card.show()
+    card.set_text("one\ntwo")
+    one_line_each = card.height()
+    lines = [w for w in card.text.children() if w.objectName() == "WatchLine"]
+    assert [label.text() for label in card.text.labels] == ["one", "two"] and len(lines) == 1 and lines[0].isVisible()
+    assert all(label.isVisible() for label in card.text.labels)
+    card.set_text("one\ntwo words that need more than one line of this narrow card")
+    assert card.height() > one_line_each
+    card.film_btn.setChecked(True)
+    card.set_text("first line\nsecond line")
+    assert [label.text() for label in card.text.labels] == ["first line\nsecond line"] and card.text.text() == "first line\nsecond line"
+
+
+def test_the_icons_of_the_card_explain_themselves_although_the_card_is_never_active(qtbot):
+    card = ui_watch.WatchCard("academic_light")
+    qtbot.addWidget(card)
+    card.place("below", QRect(0, 0, 260, 400))                 # too narrow for words
+    assert card.testAttribute(Qt.WA_AlwaysShowToolTips)
+    assert all(not btn.text() and btn.toolTip() and btn.accessibleName() for btn in (card.film_btn, card.area_btn))
+
+
 def test_long_text_gets_a_smaller_font_and_short_text_the_large_one_again(qtbot):
     card = ui_watch.WatchCard("academic_light")
     qtbot.addWidget(card)
@@ -233,8 +258,8 @@ def test_long_text_gets_a_smaller_font_and_short_text_the_large_one_again(qtbot)
     sizes = []
     for text in ("short", "a much longer text " * 12, "short"):
         card.set_text(text)
-        card.text.ensurePolished()
-        sizes.append(card.text.font().pointSize())
+        card.text.labels[0].ensurePolished()
+        sizes.append(card.text.labels[0].font().pointSize())
         assert card.height() <= 150
     assert sizes[0] == sizes[2] == ui_watch.TEXT_SIZES_PT[0] > sizes[1]
 

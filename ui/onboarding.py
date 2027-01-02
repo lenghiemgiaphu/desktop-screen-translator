@@ -14,12 +14,13 @@ from PyQt5.QtWidgets import (QDialog, QFileDialog, QFrame, QHBoxLayout, QLabel, 
 from config import HOTKEY_KEYS, normalize_hotkey
 from core.i18n import tr
 from core.languages import LANG_MAP, display_name
-from ui.capture_bar import AREA, MODES
+from ui.capture_bar import AREA, MODES, CaptureBar
 from ui.form_kit import Combo, Group, SettingRow, Switch, ThemePicker, button, dress, theme_of
 from ui.icons import icon
 from ui.key_capture import KeyCapture, hotkey_label
 from ui.styles import palette
 
+MARGIN = 28
 TESSERACT_PAGE = "https://github.com/UB-Mannheim/tesseract/wiki"
 Probe = Callable[[str], Tuple[Optional[str], str, List[str]]]
 
@@ -69,7 +70,7 @@ class OnboardingWizard(QDialog):
         self.setWindowTitle(f"{tr('wiz.title')} – Contextual UI Screen Translator")
         self.setMinimumSize(680, 470)
         root = QVBoxLayout(self)
-        root.setContentsMargins(28, 24, 28, 18)
+        root.setContentsMargins(MARGIN, 24, MARGIN, 18)
         root.setSpacing(16)
         self.stack = QStackedWidget()
         root.addWidget(self.stack, stretch=1)
@@ -78,19 +79,23 @@ class OnboardingWizard(QDialog):
 
         self.dots = StepDots(self.stack.count())
         self.skip_btn = button(tr("wz.skip"), self.reject, "Flat")
+        self.skip_btn.setProperty("quiet", True)
         self.back_btn = button(tr("wiz.back"), lambda: self._go(-1))
         self.next_btn = button(tr("wiz.next"), lambda: self._go(1), "Primary")
         self.next_btn.setDefault(True)
         nav = QHBoxLayout()
         nav.addWidget(self.dots)
+        nav.addSpacing(12)
+        nav.addWidget(self.skip_btn)                              # far from Back and Next: it ends the guide
         nav.addStretch()
-        for btn in (self.skip_btn, self.back_btn, self.next_btn):
+        for btn in (self.back_btn, self.next_btn):
             nav.addWidget(btn)
         root.addLayout(nav)
 
         self._show_tesseract(tesseract_path, tesseract_version, installed_langs)
         self._apply_theme(self.theme_picker.current())
         self.theme_picker.changed.connect(self._apply_theme)
+        self.target_combo.currentIndexChanged.connect(lambda _i: self._show_bar(self.theme_picker.current()))
         self._show_step(0)
 
     # ------------------------------------------------------------------- pages
@@ -126,6 +131,9 @@ class OnboardingWizard(QDialog):
         self.conflict = _label("", "ConflictText")
         lay.addWidget(self.conflict)
         lay.addWidget(_label(tr("wz.modes"), "GroupTitle"))
+        self.bar: Optional[CaptureBar] = None                     # the real bar, only to look at; _apply_theme() makes it
+        self._bar_place = QHBoxLayout()
+        lay.addLayout(self._bar_place)
         for mode, picture in MODES:
             if mode != AREA:
                 lay.addLayout(self._line(picture, f"<b>{tr(f'bar.{mode}')}</b>: {tr(f'wz.mode_{mode}')}"))
@@ -174,8 +182,20 @@ class OnboardingWizard(QDialog):
         row.addWidget(_label(text, "RowTitle"), stretch=1)
         return row
 
+    def _show_bar(self, theme: str) -> None:
+        if self.bar is not None:
+            self._bar_place.removeWidget(self.bar)
+            self.bar.hide()
+            self.bar.deleteLater()
+        self.bar = CaptureBar(theme, self.target_combo.currentData())
+        self.bar.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        if self.bar.sizeHint().width() > self.minimumWidth() - 2 * MARGIN:
+            self.bar.drop_labels()                                # a long language name
+        self._bar_place.addWidget(self.bar, alignment=Qt.AlignLeft)
+
     def _apply_theme(self, theme: str) -> None:
         dress(self, theme)
+        self._show_bar(theme)
         for image, name in self._pictures:
             image.setPixmap(icon(name, theme, 18).pixmap(18, 18))
 

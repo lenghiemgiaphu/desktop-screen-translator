@@ -8,6 +8,8 @@ The buttons take no keyboard focus. ``SnippingWidget`` keeps it and handles Tab,
 """
 from __future__ import annotations
 
+from typing import Sequence, Tuple
+
 from PyQt5.QtCore import QPoint, QRect, QSize, Qt, pyqtSignal
 from PyQt5.QtWidgets import QActionGroup, QFrame, QHBoxLayout, QLabel, QMenu, QPushButton, QToolButton, QWidget
 
@@ -62,7 +64,7 @@ class CaptureBar(QFrame):
         row.addSpacing(4)
         row.addWidget(line)
         row.addSpacing(4)
-        self.language_btn = QPushButton(menu_label(display_name(target_lang)))
+        self.language_btn = QPushButton(self._target_label(target_lang))
         self.language_btn.setObjectName("BarBtn")
         self.language_btn.setFixedHeight(32)
         self.language_btn.setToolTip(tr("ov.translate_to"))
@@ -88,11 +90,16 @@ class CaptureBar(QFrame):
         self.set_mode(mode)
 
     @staticmethod
+    def _target_label(name: str) -> str:
+        """The arrow says that this is the language of the result. The source is not shown: it is recognised line by line."""
+        return "\u2192 " + menu_label(display_name(name))
+
+    @staticmethod
     def _open(menu: QMenu, button: QPushButton) -> None:
         menu.popup(button.mapToGlobal(QPoint(0, button.height() + 8)))
 
     def _pick_language(self, name: str) -> None:
-        self.language_btn.setText(menu_label(display_name(name)))
+        self.language_btn.setText(self._target_label(name))
         self.language_btn.setAccessibleName(f"{tr('ov.translate_to')} {display_name(name)}")
         self.adjustSize()
         self.language_picked.emit(name)
@@ -106,6 +113,11 @@ class CaptureBar(QFrame):
         """The mode ``step`` places to the right, round the end."""
         order = [key for key, _icon in MODES]
         return order[(order.index(self.mode) + step) % len(order)]
+
+    def drop_labels(self) -> None:
+        for btn in self.buttons.values():
+            btn.setToolButtonStyle(Qt.ToolButtonIconOnly)
+        self.layout().invalidate()
 
     def place(self, screen: QRect) -> None:
         """Top centre of ``screen`` (parent coordinates). Labels are dropped where the bar would not fit."""
@@ -122,16 +134,35 @@ class CaptureBar(QFrame):
         event.accept()                                   # a press between two buttons must not start a selection
 
 
-class CaptureHint(QLabel):
-    """One line at the bottom of the screen that says what to do in the chosen mode."""
+class CaptureHint(QFrame):
+    """One line at the bottom of the screen: what to do in the chosen mode, and the keys that work."""
 
     def __init__(self, theme: str, parent: QWidget = None):
         super().__init__(parent)
         self.setObjectName("CaptureHint")
+        self.setAttribute(Qt.WA_StyledBackground, True)
         self.setStyleSheet(capture_bar_qss(theme))
         self.setAttribute(Qt.WA_TransparentForMouseEvents, True)
+        self._text = QLabel()
+        self._row = QHBoxLayout(self)
+        self._row.setContentsMargins(14, 7, 14, 7)
+        self._row.setSpacing(6)
+        self._row.addWidget(self._text)
+
+    def text(self) -> str:
+        return self._text.text()
+
+    def set_keys(self, keys: Sequence[Tuple[str, str]]) -> None:
+        """``(key, what it does)`` pairs, shown after the sentence. Called once, before the first :meth:`say`."""
+        for key, action in keys:
+            cap = QLabel(key)
+            cap.setObjectName("KeyCap")
+            self._row.addSpacing(12)
+            self._row.addWidget(cap)
+            self._row.addWidget(QLabel(action))
 
     def say(self, text: str, screen: QRect) -> None:
-        self.setText(text)
+        self._text.setText(text)
+        self._row.invalidate()
         self.adjustSize()
         self.move(screen.center().x() - self.width() // 2, screen.bottom() - self.height() - 2 * EDGE_GAP)

@@ -142,7 +142,7 @@ def test_save_twice_does_not_duplicate_and_reports_already_saved(qtbot, services
 
 def test_save_label_shows_the_pending_count_and_resets(qtbot, services):
     overlay = make(qtbot, services, texts=["Settings", "hello world"])
-    assert overlay.save_all_btn.text() == "Save (2)"
+    assert overlay.save_all_btn.text() == "Save all (2)"
     overlay.save_all()
     overlay.update_save_state()                                          # what the 1.6 s timer does
     assert overlay.save_all_btn.text() == "Save"
@@ -485,5 +485,15 @@ def test_the_language_box_shows_the_whole_name(qtbot, services, name):
     edit = overlay.lang_combo.lineEdit()
     assert edit.text() == name and edit.cursorPosition() == 0        # a name that is too long loses its end, not its start
     needed = edit.fontMetrics().horizontalAdvance(name) + LanguageBox.ARROW_AND_MARGINS
-    assert overlay.lang_combo.width() >= needed
+    assert overlay.lang_combo.width() == needed                      # no gap between the name and the arrow
+    assert overlay.lang_combo.view().minimumWidth() > edit.fontMetrics().horizontalAdvance("Chinese (Simplified)")
     assert overlay.lang_combo.geometry().right() < overlay.pin_btn.geometry().left()
+
+
+def test_an_icon_has_a_picture_for_the_scale_of_every_monitor(qtbot, monkeypatch):
+    from types import SimpleNamespace
+    from ui import icons
+    screens = [SimpleNamespace(devicePixelRatio=lambda r=ratio: r) for ratio in (1.0, 2.0)]
+    monkeypatch.setattr(icons, "QApplication", SimpleNamespace(instance=lambda: SimpleNamespace(screens=lambda: screens)))
+    sizes = {size.width() for size in icons.icon("pin", "academic_light", 16).availableSizes()}
+    assert sizes == {16, 32}

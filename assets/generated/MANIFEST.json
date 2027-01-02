@@ -1,11 +1,11 @@
 {
   "rendered_by": "scripts/make_screenshots.py",
-  "date": "2026-12-25",
+  "date": "2027-01-02",
   "qt": "5.15.14",
   "qpa_platform": "offscreen",
-  "os": "Linux-6.18.44-fc-v5705-x86_64-with-glibc2.39",
+  "os": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
   "python": "3.13.18",
-  "note": "offscreen renders of the real widgets with demo input; NOT Windows desktop captures; a picture with its own date was rendered again with --only",
+  "note": "offscreen renders of the real widgets with demo input; NOT Windows desktop captures",
   "kinds": {
     "window": "one real window of the application",
     "scene": "real windows of the application on a drawn, invented desktop"
@@ -30,24 +30,21 @@
       "kind": "scene",
       "widget": "MultiLineOverlay",
       "width": 1240,
-      "height": 800,
-      "date": "2026-12-28"
+      "height": 800
     },
     {
       "file": "context-spreadsheet.png",
       "kind": "scene",
       "widget": "MultiLineOverlay",
       "width": 1240,
-      "height": 800,
-      "date": "2026-12-28"
+      "height": 800
     },
     {
       "file": "watch-mode.png",
       "kind": "scene",
       "widget": "WatchCorners",
       "width": 1880,
-      "height": 1240,
-      "date": "2027-01-01"
+      "height": 1240
     },
     {
       "file": "guide.png",
@@ -103,8 +100,7 @@
       "kind": "window",
       "widget": "SettingsDialog",
       "width": 1800,
-      "height": 1200,
-      "date": "2027-01-01"
+      "height": 1200
     },
     {
       "file": "settings-vietnamese.png",
@@ -118,8 +114,7 @@
       "kind": "window",
       "widget": "HistoryWindow",
       "width": 1800,
-      "height": 1120,
-      "date": "2026-12-28"
+      "height": 1120
     },
     {
       "file": "glossary-manager.png",

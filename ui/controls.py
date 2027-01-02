@@ -38,6 +38,7 @@ class RoundCard(QFrame):
     def __init__(self):
         super().__init__()
         self.setAttribute(Qt.WA_TranslucentBackground, True)
+        self.setAttribute(Qt.WA_AlwaysShowToolTips, True)       # these cards are never the active window, where Qt shows none
 
     def paintEvent(self, _event) -> None:
         option = QStyleOption()

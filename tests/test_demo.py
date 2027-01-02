@@ -46,7 +46,7 @@ class DemoTests(unittest.TestCase):
 
     def test_memory_answers_a_templated_line_and_an_unknown_line_gets_no_invented_answer(self):
         text = self.run_it(use_ocr=False)
-        self.assertRegex(text, r"9 files changed\s+=> đổi 9 tệp\s+\[translation memory\]")
+        self.assertRegex(text, r"9 files changed\s+=> Đã thay đổi 9 tệp\s+\[translation memory\]")
         self.assertRegex(text, r"Quokka sync\s+=> -\s+\[no offline answer\]")
 
     def test_the_online_backend_is_refused_and_nothing_is_cached_as_an_answer(self):

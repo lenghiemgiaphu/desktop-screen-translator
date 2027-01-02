@@ -212,12 +212,13 @@ def shoot_packs(app) -> Shot:
 
 
 def shoot_study(app) -> Shot:
-    """A Chinese card with its Pinyin, answer shown. One entry, because the window shuffles its cards."""
+    """A Chinese card with its Pinyin at its third review, answer shown. One entry, because the window shuffles its cards."""
     from core.glossary import KIND_DATABASE, Glossary
     from ui.study_window import StudyWindow
     ws = Workspace(target="Chinese (Simplified)")
-    card = next(e for e in json.loads((ROOT / "database.json").read_text(encoding="utf-8")).values() if e.get("en") == "Downloads")
-    win = StudyWindow(Glossary(data={"UI_001": card}, kind=KIND_DATABASE), ws.config, speech=None, data_dir=ws.data_dir)
+    card = next(e for e in json.loads((ROOT / "database.json").read_text(encoding="utf-8")).values() if e.get("en") == "Bookmarks and lists")
+    card = {**card, "due": date.today().isoformat(), "interval": 6, "ease": 2.5, "reps": 2}          # two earlier reviews, invented
+    win = StudyWindow(Glossary(data={"UI_001": card}, kind=KIND_DATABASE), ws.config, speech=SimpleNamespace(available=True), data_dir=ws.data_dir)
     win.reveal()
     return window(app, ws, win, 640, 520)
 
@@ -305,7 +306,7 @@ def shoot_watch(app) -> Shot:
     from ui.watch import WatchController
     program = Program("Code editor", "Source control", ("Pull Request", "9 files changed"), ("Explorer", "Source Control", "Extensions"),
                       current=1, dark=True)
-    with Stage(program, "Code.exe", "main.py - Visual Studio Code") as stage:
+    with Stage(program, "Code.exe", "main.py - Visual Studio Code", theme="studio_dark") as stage:
         watch = WatchController(stage.controller_owner)
         watch.start(stage.area)
         watch._context = stage.context                           # what the application learns from the windows in the area, on Windows only
@@ -415,9 +416,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         print("PyQt5 is not installed: no screenshot was rendered (install it with: pip install PyQt5)", file=sys.stderr)
         return 2
     provide_windows_fonts()
-    from PyQt5.QtCore import QT_VERSION_STR
+    from PyQt5.QtCore import QT_VERSION_STR, Qt
     from PyQt5.QtGui import QFont
     from PyQt5.QtWidgets import QApplication
+    QApplication.setAttribute(Qt.AA_UseHighDpiPixmaps, True)    # as in main.py; without it every icon is drawn at half the size and stretched
     app = QApplication.instance() or QApplication([])
     usual_font = app.font()
     app.setFont(QFont("Segoe UI", 9))                            # the default of Windows; offscreen Qt starts with a larger one

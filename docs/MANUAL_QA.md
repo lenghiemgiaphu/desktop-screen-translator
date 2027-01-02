@@ -65,6 +65,13 @@ Use a build with a file `portable.flag` next to the exe, so that your own data i
 - [ ] Make 50 captures in a row: the memory of the process (Task Manager) does not keep growing.
 - [ ] Quit from the tray and start again: settings are kept and no crash message appears.
 
+## Display fixes after v4.3.2 (never run on a real desktop)
+- [ ] Watch card on a narrow area: resting the mouse on each icon shows its tooltip, and the watched program keeps the focus. The same for the card of the on-screen guide.
+- [ ] Two monitors with different scales: the icons of the result window are sharp on both.
+- [ ] Result window: the mouse pointer changes at every edge and corner, and dragging there resizes it. Both lists of the language box show whole names.
+- [ ] Study: a new card shows *again today* and three times *1 day* with the line that explains it; *Speak* is audible and is hidden until the answer when the term is the answer.
+- [ ] First-run guide, step 2, at 100 and 150 %, Vietnamese and English: the bar and the four lines fit.
+
 ## Setup
 - [ ] `pip install -r requirements-dev.txt` finishes without errors
 - [ ] `pytest -v` -> every test `PASSED` (GUI-free, runs anywhere)
@@ -157,7 +164,7 @@ Use a build with a file `portable.flag` next to the exe, so that your own data i
 - [ ] Click the save icon again on the same card text in a later scan -> the green check is there at once, no duplicate row in the Glossary Manager
 - [ ] Capture a menu item with a shortcut and ellipsis (`Open…  Ctrl+O`) and Save it -> the stored entry has neither `…` nor `(Ctrl+O)`
 - [ ] Domain-lock *IDE*, save `Branch`; lock *Office*, save `Branch` -> two entries with different contexts
-- [ ] Scan the saved word again -> badge `Glossary • 100%`; a word only in the bundled data -> `Local DB • 100%`
+- [ ] Scan the saved word again -> badge `Glossary`; a word only in the bundled data -> `Local DB` (the tooltip adds `100%`)
 - [ ] Glossary Manager -> *Import from Database…* -> pick a few entries -> they appear; `database.json` is unchanged
 - [ ] Edit a Glossary row, clear the Pinyin box, OK -> reopen: Pinyin stays empty
 - [ ] Make `glossary.json` read-only or lock it with another program, press the save icon -> the card says `Not saved`, nothing is lost; after a few saves `glossary.json.bak1..3` exist

@@ -42,6 +42,7 @@ class KeyCapture(QLineEdit):
         super().__init__(parent)
         self.setObjectName("KeyCapture")
         self.setReadOnly(True)
+        self.setAlignment(Qt.AlignCenter)
         self.setPlaceholderText(tr("set.press_keys"))
         self.setAccessibleName(tr("wiz.step3"))
         self._combo = ""
@@ -53,6 +54,9 @@ class KeyCapture(QLineEdit):
     def set_combo(self, combo: str) -> None:
         self._combo = (combo or "").strip().lower()
         self.setText(self._combo.upper() if self._combo else "")
+        self.setProperty("filled", bool(self._combo))            # drawn like a key of the keyboard
+        self.style().unpolish(self)
+        self.style().polish(self)
         self.combo_changed.emit(self._combo)
 
     def set_conflict(self, message: str = "") -> None:

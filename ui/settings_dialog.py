@@ -94,7 +94,7 @@ class SettingsDialog(QDialog):
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
         body = QHBoxLayout()
-        body.setContentsMargins(12, 12, 4, 0)
+        body.setContentsMargins(12, 12, 8, 0)            # the scroll bar keeps clear of the edge of the window
         body.setSpacing(12)
         side = QVBoxLayout()
         side.setSpacing(8)

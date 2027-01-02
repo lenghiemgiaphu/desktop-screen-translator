@@ -30,6 +30,11 @@ class Sm2Tests(unittest.TestCase):
         h = schedule(SrsState(), "hard", D0)
         self.assertAlmostEqual(h.ease, 2.36)
 
+    def test_the_grade_changes_the_interval_from_the_third_review_on(self):
+        for reps, interval, expected in ((0, 0, (1, 1, 1)), (1, 1, (6, 6, 6)), (2, 6, (14, 15, 16))):
+            preview = preview_intervals(SrsState(D0, interval, 2.5, reps, 0), D0)
+            self.assertEqual((preview["hard"], preview["good"], preview["easy"]), expected)
+
     def test_ease_never_drops_below_the_floor(self):
         state = SrsState(D0, 10, 1.31, 5, 0)
         for _ in range(10):

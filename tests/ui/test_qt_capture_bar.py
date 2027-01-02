@@ -8,6 +8,7 @@ pytest.importorskip("PyQt5.QtWidgets")
 
 from PyQt5.QtCore import QPoint, QRect, Qt  # noqa: E402
 from PyQt5.QtTest import QTest  # noqa: E402
+from PyQt5.QtWidgets import QLabel  # noqa: E402
 
 from core import i18n  # noqa: E402
 from ui import capture_bar  # noqa: E402
@@ -94,13 +95,17 @@ def test_without_the_bar_only_the_hint_is_shown(snipper):
     assert snipper.log[0][0] == "captured"
 
 
+def keys_of(snipper):
+    return [cap.text() for cap in snipper.hint.findChildren(QLabel, "KeyCap")]
+
+
 def test_the_hotkey_during_a_selection_without_the_bar_brings_the_bar(snipper):
     """The guide waits for its area and the user presses F8: the next drag translates, so the screen must say so."""
     snipper.start("ctx", with_bar=False)
-    first = snipper.hint.text()
+    assert keys_of(snipper) == ["Esc"]
     snipper.start("ctx", target_lang="Korean")
     assert snipper.bar.isVisible() and snipper.bar.mode == capture_bar.AREA and "Korean" in snipper.bar.language_btn.text()
-    assert snipper.hint.text() != first and snipper.log == [("changed", "area")]
+    assert keys_of(snipper) == ["Tab", "Esc"] and snipper.log == [("changed", "area")]
 
 
 def test_language_and_menu(snipper, qtbot):

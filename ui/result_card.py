@@ -22,7 +22,8 @@ from ui.icons import blank_icon, tinted
 from ui.styles import FONT_UI, TYPE_PT, card_qss, copied_qss, palette, saved_qss
 
 BADGE_KIND = {Source.GLOSSARY: "local", Source.GOOGLE: "google", Source.CACHE: "cache", Source.ERROR: "error"}
-# A row is one line of text beside its buttons. A wider text gets the full width and the buttons go below it.
+# A row is one line of text beside its buttons. A wider translation gets the full width and the buttons move down beside the
+# original text; a wider original gets the full width too and they move below it. They stay at the right edge in every row.
 BESIDE_BUTTONS_PX = 200
 BUTTON_HEIGHT = 26
 # First words of ``TranslationResult.badge``. The badge itself stays English because it is stored in the history and in exports.
@@ -40,8 +41,9 @@ def badge_kind_from_text(text: str) -> str:
 
 
 def badge_caption(text: str) -> str:
-    """The badge as shown in a row: where the answer comes from and how well it matched, in the UI language."""
-    short = " \u2022 ".join(text.split(" \u2022 ")[:2])                 # the third part (the domain) is in the tooltip
+    """The badge as shown in a row: where the answer comes from, and how well it matched when the match is not exact."""
+    parts = text.split(" \u2022 ")[:2]                                   # the third part (the domain) is in the tooltip
+    short = " \u2022 ".join(parts[:1] if parts[1:] == ["100%"] else parts)
     for prefix, key in BADGE_WORDS:
         if short.startswith(prefix):
             return tr(key) + short[len(prefix):]
@@ -347,11 +349,12 @@ class ResultCard(QWidget):
         else:
             self.trans_label = self._text_label("TransText", translated_text)
         self.raw_label = self._text_label("SourceText", self.raw_text)
-        column = QVBoxLayout()
-        column.setSpacing(1)
-        column.addWidget(self.trans_label)
+        upper, column = QVBoxLayout(), QVBoxLayout()
+        for part in (upper, column):
+            part.setSpacing(1)
+        upper.addWidget(self.trans_label)
         if pinyin and not pinyin_is_source:
-            column.addWidget(self._pinyin(pinyin))
+            upper.addWidget(self._pinyin(pinyin))
         column.addWidget(self.raw_label)
         if pinyin and pinyin_is_source:
             column.addWidget(self._pinyin(pinyin))
@@ -388,33 +391,33 @@ class ResultCard(QWidget):
         caption.setProperty("kind", badge_kind)
         caption.setToolTip(badge_text)
         caption.setVisible(bool(caption.text()))
-        if self._needs_full_width(error_text or translated_text, self.raw_text):
-            layout.addLayout(column)
-            strip = QHBoxLayout()
-            strip.addWidget(caption)
-            strip.addStretch()
-            strip.addLayout(buttons)
-            layout.addLayout(strip)
-            return
         side = QVBoxLayout()
         side.setSpacing(1)
         side.addLayout(buttons)
         side.addWidget(caption, alignment=Qt.AlignRight)
         row = QHBoxLayout()
         row.setSpacing(8)
-        row.addLayout(column, stretch=1)
+        if self._is_wide(self.raw_text, 9):
+            layout.addLayout(upper)
+            layout.addLayout(column)
+            row.addStretch()
+        elif self._is_wide(error_text or translated_text, TYPE_PT["translation"], QFont.DemiBold):
+            layout.addLayout(upper)
+            column.addStretch()                            # the original stays under its translation, not level with the buttons
+            row.addLayout(column, stretch=1)
+        else:
+            upper.addLayout(column)
+            row.addLayout(upper, stretch=1)
         row.addLayout(side)
         row.setAlignment(side, Qt.AlignTop)                 # not a stretch: the card would take the free height of the window
         layout.addLayout(row)
 
     @staticmethod
-    def _needs_full_width(shown: str, source: str) -> bool:
-        big = QFont(FONT_UI[-1])
-        big.setPointSizeF(TYPE_PT["translation"])
-        big.setWeight(QFont.DemiBold)
-        small = QFont(FONT_UI[-1])
-        small.setPointSizeF(9)
-        return max(QFontMetrics(big).horizontalAdvance(shown), QFontMetrics(small).horizontalAdvance(source)) > BESIDE_BUTTONS_PX
+    def _is_wide(text: str, points: float, weight: int = QFont.Normal) -> bool:
+        font = QFont(FONT_UI[-1])
+        font.setPointSizeF(points)
+        font.setWeight(weight)
+        return QFontMetrics(font).horizontalAdvance(text) > BESIDE_BUTTONS_PX
 
     # -------------------------------------------------------------- widgets
     def _pinyin(self, pinyin: str) -> QLabel:

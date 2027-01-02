@@ -15,7 +15,7 @@ from typing import Callable, List, Optional, Sequence, Tuple, Union
 
 from PyQt5.QtCore import QObject, QRect, Qt, QTimer, pyqtSignal
 from PyQt5.QtGui import QColor, QGuiApplication, QPainter, QPen, QRegion
-from PyQt5.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PyQt5.QtWidgets import QFrame, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from core import context_detector, subtitles
 from core import watch as rules
@@ -93,6 +93,47 @@ class WatchCorners(QWidget):
         painter.end()
 
 
+class WatchLines(QWidget):
+    """The translations on the card. A thin line between two of them shows where the next one starts when one wraps."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.labels: List[QLabel] = []
+        self._text = ""
+        box = QVBoxLayout(self)
+        box.setContentsMargins(0, 0, 0, 0)
+        box.setSpacing(5)
+        self.setText("")
+
+    def text(self) -> str:
+        return self._text
+
+    def setText(self, text: str, separate: bool = True) -> None:
+        self._text, self.labels = text, []
+        box = self.layout()
+        while box.count():
+            old = box.takeAt(0).widget()
+            if old is not None:
+                old.hide()
+                old.deleteLater()
+        for i, part in enumerate(text.split("\n") if separate else [text]):
+            if i:
+                line = QFrame(self)
+                line.setObjectName("WatchLine")
+                line.setFixedHeight(1)
+                box.addWidget(line)
+            label = QLabel(self)
+            label.setObjectName("WatchText")
+            label.setTextFormat(Qt.PlainText)               # text from the screen must never be read as HTML
+            label.setText(part)
+            label.setWordWrap(True)
+            box.addWidget(label)
+            self.labels.append(label)
+        for i in range(box.count()):
+            box.itemAt(i).widget().show()                   # a layout ignores a new child of a visible widget until it is shown
+        box.addStretch()
+
+
 class WatchCard(RoundCard):
     """The translation next to the watched area. It never takes the keyboard focus away from the watched application."""
 
@@ -117,17 +158,13 @@ class WatchCard(RoundCard):
         self.area_btn.clicked.connect(lambda _checked=False: self.area_clicked.emit())
         self.stop_btn = icon_button("stop", theme, tr("watch.stop"), "CardBtn", tr("watch.stop"), 26)
         self.stop_btn.clicked.connect(lambda _checked=False: self.stop_clicked.emit())
-        self.film_btn = icon_button("scan_text", theme, tr("watch.subtitles_tip"), "CardBtn", tr("watch.subtitles"), 26)
+        self.film_btn = icon_button("subtitles", theme, tr("watch.subtitles_tip"), "CardBtn", tr("watch.subtitles"), 26)
         self.film_btn.setCheckable(True)
         self.film_btn.setChecked(film)
         self.film_btn.toggled.connect(self._film_toggled)
         for btn in (self.film_btn, self.area_btn, self.stop_btn):
             btn.setFocusPolicy(Qt.NoFocus)
-        self.text = QLabel("")
-        self.text.setObjectName("WatchText")
-        self.text.setTextFormat(Qt.PlainText)               # text from the screen must never be read as HTML
-        self.text.setWordWrap(True)
-        self.text.setAlignment(Qt.AlignLeft | Qt.AlignTop)
+        self.text = WatchLines()
         self._foot = foot = QHBoxLayout()
         foot.setSpacing(6)
         foot.addWidget(self.dot)
@@ -163,7 +200,7 @@ class WatchCard(RoundCard):
 
     def set_text(self, text: str) -> None:
         if self.text.text() != text:
-            self.text.setText(text)
+            self.text.setText(text, separate=not self.film_btn.isChecked())      # the lines of a subtitle are one sentence
             self._fit()
 
     def _fit(self) -> None:
@@ -172,9 +209,9 @@ class WatchCard(RoundCard):
         if room.isEmpty():
             return
         self.setFixedWidth(room.width())
-        for widget in (self.text, self.state, self.film_btn, self.area_btn, self.stop_btn):
+        for widget in (*self.text.labels, self.state, self.film_btn, self.area_btn, self.stop_btn):
             widget.ensurePolished()                     # sizes before the first show() need the fonts of the style sheet
-        for layout in (self._foot, self.layout()):
+        for layout in (self.text.layout(), self._foot, self.layout()):
             layout.invalidate()                         # Qt does not do this for children that were never shown
         height = room.height()
         for size in SUBTITLE_SIZES_PT if self.film_btn.isChecked() else TEXT_SIZES_PT:

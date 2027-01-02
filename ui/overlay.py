@@ -67,7 +67,8 @@ def save_report_text(report: SaveReport) -> str:
 
 
 class LanguageBox(QComboBox):
-    """The language box in the header. It is wide enough for the chosen name and shows the name from its first letter.
+    """The language box in the header. It is as wide as the chosen name, so the arrow stands next to it, and shows the name
+    from its first letter. Its lists are wide enough for every name.
 
     Qt does not count the arrow, which is an action inside the line edit. So "Chinese (Simplified)" lost its first letters."""
 
@@ -84,9 +85,16 @@ class LanguageBox(QComboBox):
         self.updateGeometry()
 
     def sizeHint(self) -> QSize:
-        hint = super().sizeHint()
         text = self.lineEdit().fontMetrics().horizontalAdvance(self._name) if self.lineEdit() else 0
-        return QSize(max(hint.width(), text + self.ARROW_AND_MARGINS), hint.height())
+        return QSize(text + self.ARROW_AND_MARGINS, super().sizeHint().height())
+
+    minimumSizeHint = sizeHint
+
+    def widen_lists(self) -> None:
+        """Qt makes both lists as wide as the box, which is now too narrow for a longer name."""
+        width = self.view().sizeHintForColumn(0) + 30                # room for a scroll bar
+        for view in (self.view(), self.completer().popup()):
+            view.setMinimumWidth(width)
 
 
 class MultiLineOverlay(PinnableWindow, QWidget):
@@ -183,10 +191,7 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         self._retry_timer = QTimer(self)
         self._retry_timer.setSingleShot(True)
         self._retry_timer.timeout.connect(self._auto_retry)
-        self.grip_glyph = QLabel("\u25e2", self)             # visible hint in the bottom-right corner
-        self.grip_glyph.setObjectName("GripGlyph")
-        self.grip_glyph.setAttribute(Qt.WA_TransparentForMouseEvents, True)
-        self.grips = EdgeGrips(self)                          # 6 px resize zones on every edge and corner
+        self.grips = EdgeGrips(self)                          # 6 px resize zones on every edge and corner; the cursor shows them
         self.init_pinnable(services.config, "popup_geometry", self.pin_btn, popup=True)
         if self.restore_geometry(size_only=True):
             self._sized_to_content = True                     # the user's size wins over auto-fit
@@ -330,6 +335,7 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         completer.setFilterMode(Qt.MatchContains)
         completer.setCompletionMode(QCompleter.PopupCompletion)
         self.lang_combo.setCompleter(completer)
+        self.lang_combo.widen_lists()
         # NOTE: deliberately NOT connected to currentTextChanged. That signal fires on every
         # keystroke while filtering, which triggered translations (and history writes) for
         # half-typed text. Only a *confirmed* choice reaches _commit_language.
@@ -428,8 +434,6 @@ class MultiLineOverlay(PinnableWindow, QWidget):
         super().resizeEvent(event)
         if hasattr(self, "grips"):
             self.grips.layout()
-            self.grip_glyph.move(self.width() - 16, self.height() - 18)
-            self.grip_glyph.raise_()
 
     def mousePressEvent(self, event):
         if event.button() == Qt.LeftButton:
@@ -618,7 +622,7 @@ class MultiLineOverlay(PinnableWindow, QWidget):
             label = tr("popup.save_selected")
             text = f"{label} ({pending})" if pending else label
         else:
-            text = tr("popup.save_n", n=pending) if pending else tr("popup.save")
+            text = tr("popup.save_n", n=pending) if pending > 1 else tr("popup.save")       # "all" of one line is that line
         self.save_all_btn.setText(text)
         self.save_all_btn.setEnabled(usable)
         self.save_all_btn.setToolTip(tr("ov.save_all_tip") if usable else tr("ov.nothing_to_save"))

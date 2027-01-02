@@ -113,8 +113,29 @@ def test_glossary_hit_shows_the_glossary_badge_and_database_hit_the_db_badge(qtb
     glossary.save_translation("Settings", "en", "vi", "Thiết lập của tôi")
     overlay = _overlay(qtbot, services, ["Settings", "Open"])
     texts = [t for card in _cards(overlay) for t in _labels(card)]
-    assert "Glossary \u2022 100%" in texts
-    assert "Local DB \u2022 100%" in texts
+    assert "Glossary" in texts and "Local DB" in texts              # an exact match needs no number; the tooltip has it
+
+
+def test_only_a_match_that_is_not_exact_shows_its_number():
+    from ui.result_card import badge_caption
+    assert badge_caption("Pack \u2022 100% \u2022 IDE") == "Pack"
+    assert badge_caption("Pack \u2022 92% \u2022 IDE") == "Pack \u2022 92%"
+    assert badge_caption("Google") == "Google"
+
+
+def test_the_caption_stays_at_the_right_edge_however_long_the_row_is(qtbot):
+    from PyQt5.QtCore import QPoint
+    from PyQt5.QtWidgets import QLabel
+    from ui.result_card import ResultCard
+    edges = set()
+    for source, shown in (("Merge", "G\u1ed9p"), ("Pull Request", "Y\u00eau c\u1ea7u h\u1ee3p nh\u1ea5t (pull request)"), ("a long original text " * 4, "x")):
+        card = ResultCard(source, shown, badge_text="Pack \u2022 100%", badge_kind="local")
+        qtbot.addWidget(card)
+        card.resize(360, card.heightForWidth(360))
+        card.show()
+        tag = card.findChild(QLabel, "SourceTag")
+        edges.add(tag.mapTo(card, QPoint(tag.width(), 0)).x())
+    assert len(edges) == 1
 
 
 def test_quick_note_and_tags_are_saved_from_the_card(qtbot, services, glossary):

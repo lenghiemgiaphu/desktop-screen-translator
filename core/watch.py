@@ -151,7 +151,7 @@ def sample_points(area: Rect) -> Tuple[Tuple[int, int], ...]:
 
 
 # ---------------------------------------------------------------------------------------------- card place
-MIN_CARD_W, MIN_CARD_H, MAX_CARD_W, CARD_GAP = 260, 90, 760, 8
+MIN_CARD_W, MIN_CARD_H, MAX_CARD_W, CARD_GAP = 260, 90, 760, 12
 
 
 def card_room(area: Rect, screen: Rect) -> Optional[Tuple[str, Rect]]:
