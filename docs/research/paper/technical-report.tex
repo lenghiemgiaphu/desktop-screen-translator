@@ -72,7 +72,7 @@
 \end{center}
 \vspace{2pt}
 \begin{center}\begin{minipage}{\dimexpr\textwidth-14mm}\small
-\textbf{Abstract.} Labels such as ``Branch'' or ``Layer'' mean different things in different programs, so a screen translator might choose better terms if it knew which program is running. This paper describes an open-source translator for Windows that uses this signal, and tests the idea on human translations of 17 open-source programs. The main result is negative: in eight languages, following the program's domain never beat the most common translation by the required margin. The same translations serve a second task, finding the control that an English instruction names in a program shown in another language. A small trained encoder found the control more often than every baseline in all eight languages, but neither it nor a second model could refuse reliably when the control was missing. Marking up to three candidates met its criteria on new programs in seven languages, but not in Vietnamese. None of this is part of the application.
+\textbf{Abstract.} Labels such as ``Branch'' or ``Layer'' mean different things in different programs, so a screen translator might choose better terms if it knew which program is running. This paper describes an open-source translator for Windows that uses this signal, and tests the idea on human translations of 17 open-source programs. The main result is negative: in eight languages, following the program's domain never beat the most common translation by the required margin. Nor did a small language model gain measurably from the program's name or from a term saved earlier. The same translations serve a second task, finding the control that an English instruction names in a program shown in another language. A small trained encoder found the control more often than every baseline in all eight languages, but neither it nor a second model could refuse reliably when the control was missing. Marking up to three candidates met its criteria on new programs in seven languages, but not in Vietnamese. None of this is part of the application.
 \ifstudyrun A study with \studyval{n_participants} users on speed and correctness ended with the verdict ``\studyval{H5}''.
 \else A study with users is designed but has not been run; nothing is claimed about how much the application helps.\fi\par
 \end{minipage}\end{center}
@@ -91,7 +91,7 @@ Text in an interface is short and stands alone. ``Bake'' in a 3D program means c
 \item[\textbf{C}] Do people understand labels sooner with the application?
 \end{itemize}
 
-\point{Contributions.} (1)~A working translator whose stored terms, memory and privacy rules are designed to fail safely. (2)~A test of context on translations made by people, with one program held out at a time; its three answers are negative. (3)~A test of finding and refusing across languages, split by program. (4)~Criteria written down before every test run, negative results included. No claim of novelty or of superiority over general translation engines is made.
+\point{Contributions.} (1)~A working translator whose stored terms, memory and privacy rules are designed to fail safely. (2)~A test of context on translations made by people, with one program held out at a time, and of context given to a language model; every answer is negative. (3)~A test of finding and refusing across languages, split by program. (4)~Criteria written down before every test run, negative results included. No claim of novelty or of superiority over general translation engines is made.
 
 \point{Related work.} That isolated strings are ambiguous is known in software localization~\cite{muntes2012}. Adding file context to neural translation helped on programs seen in training and hurt on unseen ones~\cite{koneru2023}. In word-sense disambiguation the most frequent sense is a strong baseline~\cite{mccarthy2004}; study A finds the same for interface terms. UGIF matches English instructions to phone interfaces in eight languages~\cite{venkatesh2022}, and SafeGround calibrates when a model that points at controls should abstain~\cite{wang2026}. Study B looks at desktop labels and calibrates on \emph{other} programs than it tests.
 
@@ -179,6 +179,8 @@ Hypotheses and criteria were written down before the run that they judge. A hypo
 
 \point{Study A.} One program is held out. From the other programs' translations of a term, a rule guesses the held-out program's own. \code{frequent} takes the most common translation; \code{context} the most common one within the same domain; \code{soft} adds 0.25 votes for each program of the same domain. Only terms on which programs disagree count. A gain must reach 5 points (\code{soft}: 1 point), be significant, and have an interval above 0. %= soft.weight
 
+\point{Study A, language model.} Labels are sent to Gemma 4 E4B, a small open model run on a CPU, with the prompt of the application. \code{app} adds the program's name and domain to the bare label. \code{saved} also adds a term as this program translates it, and is tested only on \emph{other, longer} labels that contain the term (saved ``Layer'', tested ``New Layer''), so the answer is never given. Terms are ambiguous ones in Vietnamese and Chinese; a gain must again reach 5 points, and beat a wrong program or a wrong entry.
+
 \begin{table}[t]\centering\tabfont
 \caption{Study A: matches with the held-out program's own translation in \%, difference in points, and 95\% intervals over terms and over programs. No rule reaches the gain that was required.}\label{tab:a}
 \begin{tabular}{@{}lrrrr@{}}\toprule
@@ -241,6 +243,11 @@ Russian & 89.1 & 95.6 & 6.5 [5.7, 7.3] & 30.6 & 40.0 & 9.4 [8.6, 10.2] & 3.0\% &
 
 Terms with several meanings were the best case for context, and it did not help there either. One program often uses several translations for the same short string: a perfect rule that knows only the program would reach 89.5\% and 93.2\% on the two sets, not 100\%. The role of a control or the labels around it are more promising signals than the program alone.
 %= senses.marked.ceiling senses.divergent.ceiling
+
+\point{Language model.} The program's name changed the matches by 1.5 [$-0.1$, 3.2] points (332 terms), a saved term by $-0.3$ [$-3.6$, 3.1] (154 terms); a gain from the saved term had been expected.
+%= engine.name.effect engine.name.n_terms engine.saved.effect engine.saved.n_terms
+The prompt makes saved terms mandatory. Where the program's translators had used the same word, the entry gained 12.1 [7.4, 17.2] points; where they had chosen another, the matches changed by $-14.7$ [$-19.5$, $-10.3$].
+%= engine.saved.used.effect engine.saved.unused.effect
 
 \subsection{Study B: finding works, refusing does not}\label{sec:results-b}
 
@@ -390,9 +397,9 @@ Four mechanisms were checked only on drawn pictures, generated lines (here into 
 %=====================================================================
 \section{Discussion and limits}\label{sec:discussion}
 
-\point{For tool builders.} Term packs collected from other programs should follow the majority, not the domain. The application keeps its domain rule, which only orders stored entries that already match; whether it helps with a glossary that a user built for their own programs was not tested. Second, finding well is not refusing well. A wrong frame makes a person click the wrong thing, so a guide should not point at a single control in an unknown program until limits carry over; marking a few candidates is the safer fallback in seven of the eight languages, if people can tell that none of them fits.
+\point{For tool builders.} Term packs collected from other programs should follow the majority, not the domain. The application keeps its domain rule, which only orders stored entries that already match; whether it helps with a glossary that a user built for their own programs was not tested. A saved term should not be forced on every longer label that contains it. Second, finding well is not refusing well. A wrong frame makes a person click the wrong thing, so a guide should not point at a single control in an unknown program until limits carry over; marking a few candidates is the safer fallback in seven of the eight languages, if people can tell that none of them fits.
 
-\point{Limits of study A.} An exact match counts synonyms as wrong, in every arm. An AI assistant assigned the domains, and no person checked the automatic choice of terms with several meanings. A pilot on the same files had shown the direction in advance. The first analysis of Vietnamese and Chinese was biased against \code{context}; it was withdrawn, corrected and run again. The criteria were written before each run but published together with the results, so a reader cannot check the order; those of study B were published first.
+\point{Limits of study A.} An exact match counts synonyms as wrong, in every arm. An AI assistant assigned the domains, and no person checked the automatic choice of terms with several meanings. A pilot on the same files had shown the direction in advance. The first analysis of Vietnamese and Chinese was biased against \code{context}; it was withdrawn, corrected and run again. The criteria were written before each run but published together with the results, so a reader cannot check the order; those of study B and of the language model were published first. That test used one small model, which may have seen these translations in training, and only ambiguous terms; names and terms with one meaning may behave differently.
 
 \point{Limits of study B.} The screens are lists of strings without icons, positions or reading errors. Four and twice six test programs are few. Public models may have seen these translations in training. Google, the application's default engine, was not a baseline. A limit calibrated on some programs promises nothing for another one; overconfidence outside the training domain is known from question answering~\cite{kamath2020}.
 

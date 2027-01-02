@@ -101,7 +101,7 @@ def p_value(x) -> str:
     return "< 0.001" if float(x) < 0.001 else f"= {float(x):.{3 if float(x) < 0.1 else 2}f}"
 
 
-REPORTED = ("x1_natural", "x1_soft", "x1_senses", "x7_guide", "x8_shortlist", "x9_verify", "x12_offers")     # experiments on human translations; synthetic results have their own names below
+REPORTED = ("x1_natural", "x1_soft", "x1_senses", "x7_guide", "x8_shortlist", "x9_verify", "x12_offers", "x13_engine_context")     # experiments on human translations; synthetic results have their own names below
 SHORTLIST_LANGS = ("ja", "ko", "fr", "de", "es", "ru")
 Registry = Dict[str, Callable[[], str]]
 
@@ -391,6 +391,13 @@ def build_registry(results: Path, study_results: Path, input_roots: Dict[str, Di
         add(f"senses.{terms}.wrong", "x1_senses", set=terms, lang="pooled", a="wrong", b="context")
         reg[f"senses.{terms}.ceiling"] = lambda terms=terms: pct(doc("x1_senses")["summary"][terms]["ceiling"])
         reg[f"senses.{terms}.verdict"] = lambda terms=terms: str(doc("x1_senses")["summary"][terms]["verdict"])
+    for prefix, part, group, a, b in (("name", "label", "both languages", "plain", "app"), ("name.wrong", "label", "both languages", "wrong", "app"),
+                                      ("saved", "saved", "both languages", "app", "saved"), ("saved.other", "saved", "both languages", "other", "saved"),
+                                      ("saved.used", "saved", "entry used by the translators", "app", "saved"),
+                                      ("saved.unused", "saved", "entry not used by the translators", "app", "saved")):
+        add(f"engine.{prefix}", "x13_engine_context", part=part, group=group, measure="exact", a=a, b=b)
+    for h in "ab":
+        reg[f"engine.verdict_{h}"] = lambda h=h: str(doc("x13_engine_context")["verdicts"][f"H11{h}"])
     for lang in ("vi", "zh_CN", *SHORTLIST_LANGS):
         guide = lang in ("vi", "zh_CN")
         prefix, name, where = (f"guide.{lang}", "x7_guide", {"terms": "unseen"}) if guide else (f"shortlist.{lang}", "x8_shortlist", {})
@@ -453,7 +460,9 @@ def default_input_roots() -> Dict[str, Dict[str, Path]]:
             "x9_verify": {"sources": natural / "sources.json", "sources_heldout": natural / "sources_heldout.json", "encoder": encoder,
                           "config": ROOT / "experiments" / "configs" / "x9_verify.json", "sources_refusal": natural / "sources_refusal.json"},
             "x12_offers": {"sources": natural / "sources.json", "sources_heldout": natural / "sources_heldout.json", "encoder": encoder,
-                           "config": ROOT / "experiments" / "configs" / "x9_verify.json", "sources_offers": natural / "sources_offers.json"}}
+                           "config": ROOT / "experiments" / "configs" / "x9_verify.json", "sources_offers": natural / "sources_offers.json"},
+            "x13_engine_context": {"sources": natural / "sources.json", "sources_heldout": natural / "sources_heldout.json",
+                                   "config": ROOT / "experiments" / "configs" / "x13_engine_context.json"}}
 
 
 # ------------------------------------------------------------------------------------------ paper
