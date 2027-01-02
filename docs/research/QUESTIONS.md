@@ -1,7 +1,7 @@
 # Research questions, hypotheses and refutation criteria (E0)
 
-Status: H1 to H5 were written **before any reportable result existed**. Results on human translations exist for RQ1b, RQ1c and RQ1d (no gain shown), RQ6, RQ7 and RQ8 (finding supported, refusing refuted). RQ2 and RQ4 were
-run on synthetic data only and are mechanism checks. RQ1 has no reportable result, because its items are `draft_ai`. RQ3 (real screens), RQ5 (users), RQ10 (offers on new programs) and RQ11 (context for a language model) are NOT RUN. Edits after the first reportable run must be
+Status: H1 to H5 were written **before any reportable result existed**. Results on human translations exist for RQ1b, RQ1c and RQ1d (no gain shown), RQ6, RQ7 and RQ8 (finding supported, refusing refuted) and RQ10 (offers of up to three places supported in seven of eight languages, not in Vietnamese). RQ2 and RQ4 were
+run on synthetic data only and are mechanism checks. RQ1 has no reportable result, because its items are `draft_ai`. RQ3 (real screens), RQ5 (users) and RQ11 (context for a language model) are NOT RUN. Edits after the first reportable run must be
 listed in the "Amendments" table at the end - a hypothesis is never silently rewritten.
 
 ## Problem and contribution under test
@@ -597,7 +597,7 @@ suggest a hypothesis but confirm none. **The verdicts of RQ6 to RQ8 stay as they
 
 ## RQ10 - Are offers of up to three places usable on new programs, and does the verifier make them better?
 
-Written on 2027-01-02 after X11, before any file of the new programs was opened. **Status: NOT RUN.** The owner has agreed to the download; it happens only after this text is on GitHub.
+Written on 2027-01-02 after X11, before any file of the new programs was opened. **Status: ran once on 2027-01-02. H10a and H10b are supported in seven of eight languages and refuted in Vietnamese.** The criteria were published before the download and the run.
 
 * **Why.** X11 suggests that the verifier helps more in choosing what to offer than in giving one answer. X11 looked at used programs, so the idea needs data that did not suggest it.
 * **Models, screens, scores.** Those of X9 and X11, without further training: three seeds, 30 labels, half of the screens without the control, unseen terms, at most 50 screens per program and language.
@@ -613,6 +613,30 @@ Written on 2027-01-02 after X11, before any file of the new programs was opened.
 * **Decision rule.** Offers from the model are considered for the guide only in languages in which H10b holds, off by default, marked as suggestions with a visible "none of these", and only after people have tried them. The verifier is added only where H10a holds too.
 * **Secondary:** the same numbers for `plain` with the bounds of H10b.
 * **Threats.** Those of RQ6 and RQ8. Most candidates are GTK programs, and some share translators with the training programs. Whether people choose well among the marks is not tested.
+* **Result** (`results/x12_offers.json`, run once on 2027-01-02). The criteria and code were published in commit `552541f`; the run used that commit plus one local commit (`2f0fdaa`) that only adds the list of pinned files, so its hash is not on
+  GitHub. New programs, by the rule: **gramps, hexchat, thunar, caja, deluge, mousepad** (remmina and pcmanfm had too few labels in vi). Unseen terms; values per seed in %. ja is judged on five programs, because hexchat has no ja file at the listed path.
+
+  | | terms | control marked, `plain` -> `verified` | absent screens empty, `plain` -> `verified` | gain in empty screens [95 % CI] | marked (>= 85) | marks (<= 2.0) | empty (>= 40) | H10a | H10b |
+  | :-- | --: | --: | --: | --: | --: | --: | --: | :-- | :-- |
+  | vi | 2178 | 89.2 -> 88.6 % | 24.2 -> 23.6 % | -0.6 [-1.8, 0.5] | 88.6 / 88.1 / 88.7 | 1.43 / 1.43 / 1.40 | 25.4 / 22.7 / 22.8 | **no** | **no** |
+  | zh-CN | 2599 | 90.7 -> 89.6 % | 44.4 -> 58.2 % | +13.9 [12.3, 15.5] | 89.0 / 89.4 / 88.7 | 1.13 / 1.14 / 1.14 | 56.0 / 55.0 / 56.8 | yes | yes |
+  | ja | 2058 | 94.3 -> 94.3 % | 45.7 -> 63.8 % | +18.2 [16.4, 20.1] | 94.7 / 94.4 / 94.1 | 1.14 / 1.12 / 1.12 | 62.5 / 65.1 / 64.3 | yes | yes |
+  | ko | 1241 | 85.6 -> 85.1 % | 48.2 -> 55.0 % | +6.7 [4.6, 8.9] | 85.9 / 85.5 / 85.7 | 1.12 / 1.14 / 1.11 | 51.1 / 53.3 / 49.2 | yes | yes |
+  | fr | 2477 | 94.0 -> 94.1 % | 46.5 -> 53.6 % | +7.2 [5.8, 8.6] | 94.2 / 94.2 / 94.6 | 1.14 / 1.13 / 1.14 | 53.1 / 53.9 / 50.3 | yes | yes |
+  | de | 2466 | 93.8 -> 93.7 % | 44.1 -> 50.2 % | +6.0 [4.5, 7.6] | 93.6 / 94.1 / 93.9 | 1.13 / 1.14 / 1.12 | 50.2 / 48.7 / 50.0 | yes | yes |
+  | es | 2372 | 93.4 -> 92.5 % | 50.8 -> 62.1 % | +11.3 [9.7, 12.9] | 92.8 / 92.5 / 92.9 | 1.08 / 1.07 / 1.08 | 60.5 / 63.6 / 61.5 | yes | yes |
+  | ru | 2515 | 90.5 -> 90.6 % | 43.9 -> 49.6 % | +5.7 [4.3, 7.1] | 91.3 / 91.0 / 91.3 | 1.20 / 1.16 / 1.19 | 46.5 / 49.5 / 47.1 | yes | yes |
+
+  * **H10a is supported in seven of eight languages and refuted in vi**, where the verifier changed nothing that could be shown (p = 0.30). Every interval over programs lies above 0, except in vi. In ru, de and ko the gain is small (5.7 to 6.7 points), and its
+    95 % interval reaches below the 5 points asked of the estimate.
+  * **H10b is supported in the same seven languages and refuted in vi**: 23 to 25 % of the absent screens stay empty there, where 40 % are needed. ko holds by half a point for the marked controls, so another set of programs could turn it.
+  * **The expectation was wrong in three places, each time too low:** H10a holds in de and ru, where it was expected to fail, and in fr, where it was open. vi failed both, as expected.
+  * *Secondary:* `plain` meets the three bounds of H10b in the same seven languages, often narrowly for the empty screens (lowest seed 40.9 % in ru, 41.1 % in zh-CN, 41.3 % in de). The verifier is therefore an improvement of the offers, not what makes them usable.
+  * *Computed after the result, so a description only:* half of the screens here lack the control, and then a screen with marks holds the control among them in 60 to 71 % of the cases in the seven languages and in 51 % in vi. Most marked screens carry one mark (78 to 88 %; vi 66 %).
+  * **What it does not show.** 35 to 54 % of the screens without the control still get a mark in the seven languages. Whether people then see that none fits is not measured, and the screens are lists of strings. The bound of 40 % is a judgement from RQ7, not a proof of usefulness.
+  * The scores depend very slightly on how labels are batched: on the calibration programs, scored again here, 0.1 % of the proposed labels differ from those of X11.
+* **Consequence of the decision rule.** Offers with the verifier may be considered for the guide in zh-CN, ja, ko, fr, de, es and ru, off by default and with a visible "none of these", after people have tried them. In Vietnamese they are not considered. Nothing has been built.
+  The six programs are used up for confirmation in all eight languages.
 
 ## RQ11 - Do the application name and a saved term help a language model on ambiguous labels?
 
@@ -725,6 +749,7 @@ X4 (RQ4) showed that Watch mode almost never reads text over a moving picture: 1
 | 2027-01-02, entry for RQ3 (no screenshot annotated, no X3 result; two trial pictures of 2026-12-24 lie in the ignored folder, no engine was run on them for this change) | RQ3: the planned set is 60 images instead of 108: 20 from 10 applications (2 each) in each primary category instead of 24 from 8, and 4 each in five descriptive categories; `game_hud` and `cjk` are no longer planned. RQ3b (Windows OCR and ONNX against the adaptive pipeline) and RQ3c (time on real screens) are added with their rules. H3, its measure and its verdict are unchanged. | The owner runs the user study in the same weeks. Applications are the unit of the analysis, so more applications with fewer images each cost less and lose little: the chance that both categories reach 5 applications in the test split is 96 %, against 98 % before. The app has three OCR engines and no rule said how to compare them. |
 | 2027-01-02, entry for X11 (**after** the results of RQ6 to RQ8) | An exploratory look at the six programs of RQ8 added (`experiments/x11_unsure.py`), labelled as such. Its measures were fixed before its first report; the table `limits` was added after it, to choose the limit of RQ10. No hypothesis, limit or verdict of RQ6 to RQ8 is changed. | The owner asked what the guide should do when the model is not sure. |
 | 2027-01-02, entry for RQ10 (after X11, before any new program was opened) | RQ10 / H10a / H10b added: offers of up to three places with the verifier, on programs that no experiment has used. | Suggested by X11, so it needs data that did not suggest it. |
+| 2027-01-02, entry for the result of RQ10 (**after** the run) | RQ10: result added. Hypotheses, bounds and the decision rule are unchanged, although the written expectation was wrong in three languages. | The run of X12 from commit `2f0fdaa`. The six new programs are now used up in all eight languages. |
 | 2027-01-02, entry for RQ11 (before the model was downloaded or any answer was seen) | RQ11 / H11a / H11b added (X13, `experiments/x13_engine_context.py`): the application name and a saved term as input of a language model. RQ1 to RQ1d and their verdicts are unchanged. | RQ1b and RQ1d named the two open points: a term that the user saved for one program, and baselines with MT and a language model. |
 
 ## What the paper needs (decided on 2026-12-25)

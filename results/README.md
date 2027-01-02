@@ -12,5 +12,6 @@ uncommitted code (`05611e0b1701+dirty`, a local commit), so its provenance is we
 `x9_verify*` is tracked: the one test run of RQ8, from the published commit `0b4594c` plus a local commit that only adds `data/uict_natural/sources_refusal.json`.
 `x11_unsure*` is tracked: an exploratory look at the screens of RQ8 after the results were known; quote it only as such. It was made from a local commit that is not on GitHub. The scores of single labels are not kept here,
 because they contain translated texts.
+`x12_offers*` is tracked: the one test run of RQ10, from the published commit `552541f` plus a local commit that only adds `data/uict_natural/sources_offers.json`.
 A file whose JSON `banner` or first CSV line says NOT FOR REPORTING / SYNTHETIC must never be quoted as evidence. The one place for its numbers is the section
 "Checks on synthetic data" of the paper, where every table says SYNTHETIC; `build_report.py` refuses them anywhere else.

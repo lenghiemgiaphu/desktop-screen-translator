@@ -1,0 +1,334 @@
+{
+ "note": "New test programs of RQ10, chosen by the rule written there. Translations belong to their authors; none is copied into this repository.",
+ "log": [
+  {
+   "name": "gramps",
+   "kept": true,
+   "labels": {
+    "vi": 2071,
+    "zh_CN": 2480,
+    "ja": 2555,
+    "ko": 165,
+    "fr": 2539,
+    "de": 2634,
+    "es": 2640,
+    "ru": 2537
+   }
+  },
+  {
+   "name": "remmina",
+   "kept": false,
+   "labels": {
+    "vi": 5
+   }
+  },
+  {
+   "name": "hexchat",
+   "kept": true,
+   "labels": {
+    "vi": 543,
+    "zh_CN": 728,
+    "ko": 714,
+    "fr": 645,
+    "de": 616,
+    "es": 633,
+    "ru": 680
+   }
+  },
+  {
+   "name": "pcmanfm",
+   "kept": false,
+   "labels": {
+    "vi": 69
+   }
+  },
+  {
+   "name": "thunar",
+   "kept": true,
+   "labels": {
+    "vi": 414,
+    "zh_CN": 435,
+    "ja": 431,
+    "ko": 419,
+    "fr": 428,
+    "de": 426,
+    "es": 433,
+    "ru": 421
+   }
+  },
+  {
+   "name": "caja",
+   "kept": true,
+   "labels": {
+    "vi": 422,
+    "zh_CN": 502,
+    "ja": 492,
+    "ko": 465,
+    "fr": 474,
+    "de": 470,
+    "es": 496,
+    "ru": 490
+   }
+  },
+  {
+   "name": "deluge",
+   "kept": true,
+   "labels": {
+    "vi": 231,
+    "zh_CN": 713,
+    "ja": 457,
+    "ko": 447,
+    "fr": 619,
+    "de": 595,
+    "es": 421,
+    "ru": 746
+   }
+  },
+  {
+   "name": "mousepad",
+   "kept": true,
+   "labels": {
+    "vi": 226,
+    "zh_CN": 229,
+    "ja": 229,
+    "ko": 232,
+    "fr": 225,
+    "de": 229,
+    "es": 232,
+    "ru": 234
+   }
+  }
+ ],
+ "programs": [
+  {
+   "name": "gramps",
+   "repository": "https://github.com/gramps-project/gramps",
+   "commit": "0803a9c5258de8e184c3b3362af1e57d8dd6905b",
+   "files": {
+    "vi": {
+     "url": "https://raw.githubusercontent.com/gramps-project/gramps/0803a9c5258de8e184c3b3362af1e57d8dd6905b/po/vi.po",
+     "sha256": "924d65a8ff05a6f3ee8d0805b1b785323fe2eb359e519eae99040eef1f2fb6e6"
+    },
+    "zh_CN": {
+     "url": "https://raw.githubusercontent.com/gramps-project/gramps/0803a9c5258de8e184c3b3362af1e57d8dd6905b/po/zh_CN.po",
+     "sha256": "a60dab45e00cb9ced65d70da74ea32ee0b546b820cf4c83b2fa5e5cfe14fdbe1"
+    },
+    "ja": {
+     "url": "https://raw.githubusercontent.com/gramps-project/gramps/0803a9c5258de8e184c3b3362af1e57d8dd6905b/po/ja.po",
+     "sha256": "5ca70d482ff8e2cfd09e7b2a057f0f687645d4bdada6d6b3698f9f2910059df3"
+    },
+    "ko": {
+     "url": "https://raw.githubusercontent.com/gramps-project/gramps/0803a9c5258de8e184c3b3362af1e57d8dd6905b/po/ko.po",
+     "sha256": "b9166dca8b18b126169a8cf9339525d25e2d8cb1b0c15c46da98e2add51fb58d"
+    },
+    "fr": {
+     "url": "https://raw.githubusercontent.com/gramps-project/gramps/0803a9c5258de8e184c3b3362af1e57d8dd6905b/po/fr.po",
+     "sha256": "680b1d6b63939696a0bb6d35fdef034400ed1ad2c6c40a9ce363b9376fc26963"
+    },
+    "de": {
+     "url": "https://raw.githubusercontent.com/gramps-project/gramps/0803a9c5258de8e184c3b3362af1e57d8dd6905b/po/de.po",
+     "sha256": "d453dcb25765597c4156bc252229433f279696b6e5cb2cb65f3a0a2b8f25b1d1"
+    },
+    "es": {
+     "url": "https://raw.githubusercontent.com/gramps-project/gramps/0803a9c5258de8e184c3b3362af1e57d8dd6905b/po/es.po",
+     "sha256": "6971e093d22c06506aee695c93220c973aa7f5e10a25e88e7dba479bfc1e2abf"
+    },
+    "ru": {
+     "url": "https://raw.githubusercontent.com/gramps-project/gramps/0803a9c5258de8e184c3b3362af1e57d8dd6905b/po/ru.po",
+     "sha256": "1950864fc628aba5ea23ee7607645259b002139f29c9fe7f6bf65d5123f9edd9"
+    }
+   }
+  },
+  {
+   "name": "hexchat",
+   "repository": "https://github.com/hexchat/hexchat",
+   "commit": "b544ac3350e85d4cc41fe3414cbdb82d75ce5d7a",
+   "files": {
+    "vi": {
+     "url": "https://raw.githubusercontent.com/hexchat/hexchat/b544ac3350e85d4cc41fe3414cbdb82d75ce5d7a/po/vi.po",
+     "sha256": "953507604fae536bc13b6b2c7d4144c2b0914fe663810c7a322d168d7de84581"
+    },
+    "zh_CN": {
+     "url": "https://raw.githubusercontent.com/hexchat/hexchat/b544ac3350e85d4cc41fe3414cbdb82d75ce5d7a/po/zh_CN.po",
+     "sha256": "4206fcced786752079b95cd3f5699ffec861e5c1364b1e49c15ffada25b408d5"
+    },
+    "ko": {
+     "url": "https://raw.githubusercontent.com/hexchat/hexchat/b544ac3350e85d4cc41fe3414cbdb82d75ce5d7a/po/ko.po",
+     "sha256": "8e57da7c589775bac9ec9e6fcd80ccb1ed9aa3470cae6b9d66eb44f7be5982e0"
+    },
+    "fr": {
+     "url": "https://raw.githubusercontent.com/hexchat/hexchat/b544ac3350e85d4cc41fe3414cbdb82d75ce5d7a/po/fr.po",
+     "sha256": "2cdb838f45666283de5a5179d2e32d9d6595b6f7232775858e480f0d8fb8768a"
+    },
+    "de": {
+     "url": "https://raw.githubusercontent.com/hexchat/hexchat/b544ac3350e85d4cc41fe3414cbdb82d75ce5d7a/po/de.po",
+     "sha256": "1f7931c15fa332d789fdb51817699292ac6eadfb03530e6a4fc56d4d47991485"
+    },
+    "es": {
+     "url": "https://raw.githubusercontent.com/hexchat/hexchat/b544ac3350e85d4cc41fe3414cbdb82d75ce5d7a/po/es.po",
+     "sha256": "75dff8b153f6fed901b67bee863c8bc9e0afc61fc736e1dbf8494251b101e650"
+    },
+    "ru": {
+     "url": "https://raw.githubusercontent.com/hexchat/hexchat/b544ac3350e85d4cc41fe3414cbdb82d75ce5d7a/po/ru.po",
+     "sha256": "2aa2f5a3991e55c8a077de6327c263e1f40de5ecef37e1d9fd158603ec5c38dc"
+    }
+   }
+  },
+  {
+   "name": "thunar",
+   "repository": "https://github.com/xfce-mirror/thunar",
+   "commit": "c0a0a2001e435ab091b16bf0a19cf89e7d9fe2a3",
+   "files": {
+    "vi": {
+     "url": "https://raw.githubusercontent.com/xfce-mirror/thunar/c0a0a2001e435ab091b16bf0a19cf89e7d9fe2a3/po/vi.po",
+     "sha256": "e60583eaaf8ca26a89dcede28c5777526897f6d2a93b4399e9522ce22ef69530"
+    },
+    "zh_CN": {
+     "url": "https://raw.githubusercontent.com/xfce-mirror/thunar/c0a0a2001e435ab091b16bf0a19cf89e7d9fe2a3/po/zh_CN.po",
+     "sha256": "a3fea07c66e263c89761188c59978fe8c23bdd7f1e50748808c2e39e9948ce2a"
+    },
+    "ja": {
+     "url": "https://raw.githubusercontent.com/xfce-mirror/thunar/c0a0a2001e435ab091b16bf0a19cf89e7d9fe2a3/po/ja.po",
+     "sha256": "4ebb7ccc6f67ca53f1702922c365c0816d3386e410b902b9250ef693cc6001c5"
+    },
+    "ko": {
+     "url": "https://raw.githubusercontent.com/xfce-mirror/thunar/c0a0a2001e435ab091b16bf0a19cf89e7d9fe2a3/po/ko.po",
+     "sha256": "e2970366c93b01baecee79d4be863b7b915fe307de8864dc8d9c758d0da84e7c"
+    },
+    "fr": {
+     "url": "https://raw.githubusercontent.com/xfce-mirror/thunar/c0a0a2001e435ab091b16bf0a19cf89e7d9fe2a3/po/fr.po",
+     "sha256": "3710fb146e67f6291d21ccc5a1e2b6170698dbbb5eefeefeb850bdf36b56be5c"
+    },
+    "de": {
+     "url": "https://raw.githubusercontent.com/xfce-mirror/thunar/c0a0a2001e435ab091b16bf0a19cf89e7d9fe2a3/po/de.po",
+     "sha256": "6a37d5cd2cd118240b7b73ecde115a59d2667689806be9490888d06548b7591c"
+    },
+    "es": {
+     "url": "https://raw.githubusercontent.com/xfce-mirror/thunar/c0a0a2001e435ab091b16bf0a19cf89e7d9fe2a3/po/es.po",
+     "sha256": "049f60869b8ba0ff58599aabc949c88988f8a1d5947c1a60442cba4cb7298437"
+    },
+    "ru": {
+     "url": "https://raw.githubusercontent.com/xfce-mirror/thunar/c0a0a2001e435ab091b16bf0a19cf89e7d9fe2a3/po/ru.po",
+     "sha256": "1dd39f80cd5b2bdbea34ce7c878c3618a3f4a373d00951586000240adee89600"
+    }
+   }
+  },
+  {
+   "name": "caja",
+   "repository": "https://github.com/mate-desktop/caja",
+   "commit": "31412e9f9a309440772c18ceed7d120773cc7b21",
+   "files": {
+    "vi": {
+     "url": "https://raw.githubusercontent.com/mate-desktop/caja/31412e9f9a309440772c18ceed7d120773cc7b21/po/vi.po",
+     "sha256": "b1ab9793c79b3907867956d75508674e20a8fe558e19271f2c89ff5664008951"
+    },
+    "zh_CN": {
+     "url": "https://raw.githubusercontent.com/mate-desktop/caja/31412e9f9a309440772c18ceed7d120773cc7b21/po/zh_CN.po",
+     "sha256": "90a7f27dd75d982e422cb1b58d925b859507e5c726b8212289adc3d49017fdcd"
+    },
+    "ja": {
+     "url": "https://raw.githubusercontent.com/mate-desktop/caja/31412e9f9a309440772c18ceed7d120773cc7b21/po/ja.po",
+     "sha256": "fad0193c2b0af2f4682863ccfd68b2470ab45ffdbd81571e2282a2817b6d3dc0"
+    },
+    "ko": {
+     "url": "https://raw.githubusercontent.com/mate-desktop/caja/31412e9f9a309440772c18ceed7d120773cc7b21/po/ko.po",
+     "sha256": "6ec2a7a9cf80bb1e2bed18a393f10a2dad82fbec8d5c5ef647d69cf2cf7e37fb"
+    },
+    "fr": {
+     "url": "https://raw.githubusercontent.com/mate-desktop/caja/31412e9f9a309440772c18ceed7d120773cc7b21/po/fr.po",
+     "sha256": "841544421a0713d7c2b95ad81be797fe1ee54febba00f5ffa04b370c32018bc2"
+    },
+    "de": {
+     "url": "https://raw.githubusercontent.com/mate-desktop/caja/31412e9f9a309440772c18ceed7d120773cc7b21/po/de.po",
+     "sha256": "1516a543c40cc4a2e57ce4004fa074218420694f5cb153956443b490348b02a9"
+    },
+    "es": {
+     "url": "https://raw.githubusercontent.com/mate-desktop/caja/31412e9f9a309440772c18ceed7d120773cc7b21/po/es.po",
+     "sha256": "0f346e91816aa2400a1ee2d2454e7d70af6adad5e39d2c621bbdb1e69ab5c205"
+    },
+    "ru": {
+     "url": "https://raw.githubusercontent.com/mate-desktop/caja/31412e9f9a309440772c18ceed7d120773cc7b21/po/ru.po",
+     "sha256": "5aa350ee39c2f1b08fcd79ba914d50152ee6ab510814e86e214981b44e16c510"
+    }
+   }
+  },
+  {
+   "name": "deluge",
+   "repository": "https://github.com/deluge-torrent/deluge",
+   "commit": "129264116977102a434d479c7e995ce8cf114d36",
+   "files": {
+    "vi": {
+     "url": "https://raw.githubusercontent.com/deluge-torrent/deluge/129264116977102a434d479c7e995ce8cf114d36/deluge/i18n/vi.po",
+     "sha256": "6e9538c77f7528b6a24e8aaa4004cb4d2ce1d4d6867a83bdec2cfc97c71f7150"
+    },
+    "zh_CN": {
+     "url": "https://raw.githubusercontent.com/deluge-torrent/deluge/129264116977102a434d479c7e995ce8cf114d36/deluge/i18n/zh_CN.po",
+     "sha256": "41a3655a715b9445033911e922d46a0d2274586a582f76635470efd61b705b5e"
+    },
+    "ja": {
+     "url": "https://raw.githubusercontent.com/deluge-torrent/deluge/129264116977102a434d479c7e995ce8cf114d36/deluge/i18n/ja.po",
+     "sha256": "83d687165ca8f31b729d728e981600eef467ce1ddb4beaf7159d2b88a46c3a0a"
+    },
+    "ko": {
+     "url": "https://raw.githubusercontent.com/deluge-torrent/deluge/129264116977102a434d479c7e995ce8cf114d36/deluge/i18n/ko.po",
+     "sha256": "00c7d6fb3ceb3d8f8eecaa1c1b0ce6f4897e0ad752a40c759caab0cd4089e1f1"
+    },
+    "fr": {
+     "url": "https://raw.githubusercontent.com/deluge-torrent/deluge/129264116977102a434d479c7e995ce8cf114d36/deluge/i18n/fr.po",
+     "sha256": "60d414878be3e6765fd95a3311694c29a4fb9dd0cc87e80fd243f2a18a22ab7f"
+    },
+    "de": {
+     "url": "https://raw.githubusercontent.com/deluge-torrent/deluge/129264116977102a434d479c7e995ce8cf114d36/deluge/i18n/de.po",
+     "sha256": "033a9a529e5fe800b351f85376dadcd8a319ea107097039196e3cf664f79e229"
+    },
+    "es": {
+     "url": "https://raw.githubusercontent.com/deluge-torrent/deluge/129264116977102a434d479c7e995ce8cf114d36/deluge/i18n/es.po",
+     "sha256": "b1058bf75aab2105942dbe93ad8e1487022a93723bfefc6301424a3f7f386bfa"
+    },
+    "ru": {
+     "url": "https://raw.githubusercontent.com/deluge-torrent/deluge/129264116977102a434d479c7e995ce8cf114d36/deluge/i18n/ru.po",
+     "sha256": "4aa93b8ac45c471240df5974a414f00ab626dbbbb5f3a79bb61d75ceff03f7f1"
+    }
+   }
+  },
+  {
+   "name": "mousepad",
+   "repository": "https://github.com/xfce-mirror/mousepad",
+   "commit": "f77cc94b2127c6e65036043a03d7cfae54a09962",
+   "files": {
+    "vi": {
+     "url": "https://raw.githubusercontent.com/xfce-mirror/mousepad/f77cc94b2127c6e65036043a03d7cfae54a09962/po/vi.po",
+     "sha256": "09c7f964b8862a7c932f14aa1836774fca58e4f8710907fa9df2bd57c3e41dbb"
+    },
+    "zh_CN": {
+     "url": "https://raw.githubusercontent.com/xfce-mirror/mousepad/f77cc94b2127c6e65036043a03d7cfae54a09962/po/zh_CN.po",
+     "sha256": "10173216e92a812facd49ca6edcd176187fbff04a243ea4a1ab9fb0b58feb8b8"
+    },
+    "ja": {
+     "url": "https://raw.githubusercontent.com/xfce-mirror/mousepad/f77cc94b2127c6e65036043a03d7cfae54a09962/po/ja.po",
+     "sha256": "b2edbbc25151f4d437262a5a2b21811343d49a6bb61bee0dd717418548c9f922"
+    },
+    "ko": {
+     "url": "https://raw.githubusercontent.com/xfce-mirror/mousepad/f77cc94b2127c6e65036043a03d7cfae54a09962/po/ko.po",
+     "sha256": "c4398fa6121f8c2f8a074197f36c18b5786f9227fab384cec3622e36c059bab0"
+    },
+    "fr": {
+     "url": "https://raw.githubusercontent.com/xfce-mirror/mousepad/f77cc94b2127c6e65036043a03d7cfae54a09962/po/fr.po",
+     "sha256": "5f743e9fe8d25f5c504f1b3c49a1f3a4535260ee807efbe8c65aa8d8cdf44192"
+    },
+    "de": {
+     "url": "https://raw.githubusercontent.com/xfce-mirror/mousepad/f77cc94b2127c6e65036043a03d7cfae54a09962/po/de.po",
+     "sha256": "fa44c998cdf58dc7484bf44964d7eec6abd0e13326bd1fcc6130914cff8fd174"
+    },
+    "es": {
+     "url": "https://raw.githubusercontent.com/xfce-mirror/mousepad/f77cc94b2127c6e65036043a03d7cfae54a09962/po/es.po",
+     "sha256": "a93b7435b246bcd3feb1c21c050b33dcd41582279e6fb212c94176503be8f4cf"
+    },
+    "ru": {
+     "url": "https://raw.githubusercontent.com/xfce-mirror/mousepad/f77cc94b2127c6e65036043a03d7cfae54a09962/po/ru.po",
+     "sha256": "0bcee69e72e50283890254427e87931b0bdcecc5910eef2ed3a0233a7cf5452a"
+    }
+   }
+  }
+ ]
+}

@@ -101,7 +101,7 @@ def p_value(x) -> str:
     return "< 0.001" if float(x) < 0.001 else f"= {float(x):.{3 if float(x) < 0.1 else 2}f}"
 
 
-REPORTED = ("x1_natural", "x1_soft", "x1_senses", "x7_guide", "x8_shortlist", "x9_verify")     # experiments on human translations; synthetic results have their own names below
+REPORTED = ("x1_natural", "x1_soft", "x1_senses", "x7_guide", "x8_shortlist", "x9_verify", "x12_offers")     # experiments on human translations; synthetic results have their own names below
 SHORTLIST_LANGS = ("ja", "ko", "fr", "de", "es", "ru")
 Registry = Dict[str, Callable[[], str]]
 
@@ -430,6 +430,13 @@ def build_registry(results: Path, study_results: Path, input_roots: Dict[str, Di
         # The chart draws a seed without a limit at 0, because such a seed gives no answers.
         reg[f"{prefix}.dots"] = lambda verified=verified: ", ".join(f"{100 * (v or 0):.1f}" for v in verified("present_right"))
         reg[f"{prefix}.worst_wrong"] = lambda verified=verified: pct(max(v for v in verified("wrong_share") if v is not None))
+        prefix = f"offers.{lang}"
+        add(prefix, "x12_offers", table="gain", lang=lang, measure="empty")
+        for h in "ab":
+            reg[f"{prefix}.verdict_{h}"] = lambda key=f"H10{h} {lang}": str(doc("x12_offers")["verdicts"][key])
+        for key, fmt in (("shown", pct), ("places", lambda v: f"{v:.2f}"), ("empty", pct)):
+            reg[f"{prefix}.{key}"] = lambda key=key, fmt=fmt, lang=lang: join_seeds(
+                [fmt(row("x12_offers", "marking", lang=lang, arm="verified", seed=s)[key]) for s in ("1", "2", "3")])
     return reg
 
 
@@ -444,7 +451,9 @@ def default_input_roots() -> Dict[str, Dict[str, Path]]:
             "x7_guide": {"sources": natural / "sources.json", "sources_heldout": natural / "sources_heldout.json", "config": encoder},
             "x8_shortlist": {"sources_heldout": natural / "sources_heldout.json", "config": encoder},
             "x9_verify": {"sources": natural / "sources.json", "sources_heldout": natural / "sources_heldout.json", "encoder": encoder,
-                          "config": ROOT / "experiments" / "configs" / "x9_verify.json", "sources_refusal": natural / "sources_refusal.json"}}
+                          "config": ROOT / "experiments" / "configs" / "x9_verify.json", "sources_refusal": natural / "sources_refusal.json"},
+            "x12_offers": {"sources": natural / "sources.json", "sources_heldout": natural / "sources_heldout.json", "encoder": encoder,
+                           "config": ROOT / "experiments" / "configs" / "x9_verify.json", "sources_offers": natural / "sources_offers.json"}}
 
 
 # ------------------------------------------------------------------------------------------ paper

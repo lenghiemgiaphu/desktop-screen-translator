@@ -29,7 +29,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 ### Research
 - **X11** (`experiments/x11_unsure.py`, `results/x11_unsure*`), exploratory, on the programs of RQ8: what to do when the model that finds controls is not sure. Its confident mistakes come almost only from screens that lack the
   control, and they mostly differ from it in one word. With the verifier, offers of up to three places stay away from more of these screens in seven of eight languages, hardly in Vietnamese. No earlier verdict changes, and nothing is in the application.
-- **RQ10** (`experiments/x12_offers.py`): hypotheses, limits and the list of new programs for a test of such offers are fixed. NOT RUN.
+- **RQ10** (`experiments/x12_offers.py`): such offers were tested once on six new programs, with limits that were published first. They met them in seven of eight languages, and the verifier kept 6 to 18 more absent
+  screens in 100 empty. In **Vietnamese** both hypotheses are refuted. Whether people choose well among the marks is not tested, and nothing is in the application.
 - **RQ11** (`experiments/x13_engine_context.py`): whether the application name and a term saved earlier help a local language model on labels with several meanings. Hypotheses, limits, model and cases are fixed; a saved term is
   tested only on other, longer labels, so the glossary never holds the answer. NOT RUN. The negative results of RQ1b to RQ1d stand.
 - **The test on real screens (RQ3) is ready to be filled; it has not been run.** `scripts/annotate_page.py` shows each screenshot beside the text that is typed, and lets a second person check it. The planned set is 60

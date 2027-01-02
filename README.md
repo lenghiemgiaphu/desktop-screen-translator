@@ -142,6 +142,8 @@ This tests shared vocabulary, not a glossary that you write for your own program
 
 **Knowing when to stay silent does not work well enough.** If the button is not on the screen, the model tends to point at a close relative. A second model that checks the answer was tested on six new programs and still missed the limits in every language.
 
+**Marking up to three candidates is the better fallback, but not in Vietnamese.** On six more new programs this met the limits fixed in advance in seven of eight languages. Among the screens without the button, 35 to 54 % still got a mark there, and no person has tried choosing yet.
+
 <div align="center">
 <img src="assets/charts/rq8-refusing.svg" alt="With the checking model, no language reaches both limits: at least 60 percent right answers and at most 5 percent wrong ones" width="780"/>
 </div>

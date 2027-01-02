@@ -327,7 +327,7 @@ class RunAllTests(unittest.TestCase):
             for key in ("x3_ocr_real_screens", "x5_windows_profile"):
                 self.assertEqual(status[key]["status"], "NOT RUN")
                 self.assertTrue(status[key]["reason"])
-            for key in ("x1_natural", "x1_soft", "x1_senses", "x4_watch", "x7_guide", "x8_shortlist", "x9_verify", "x11_unsure"):
+            for key in ("x1_natural", "x1_soft", "x1_senses", "x4_watch", "x7_guide", "x8_shortlist", "x9_verify", "x11_unsure", "x12_offers"):
                 self.assertEqual(status[key]["status"], "ran separately", key)         # a tracked result must not be called NOT RUN
                 self.assertTrue((run_all.RESULTS / status[key]["file"]).is_file())
             self.assertEqual(status["x2_translation_memory"]["status"], "ran")
