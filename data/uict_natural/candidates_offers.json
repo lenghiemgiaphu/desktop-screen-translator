@@ -1,0 +1,75 @@
+{
+ "note": "Candidates for the test of RQ10, in the order in which they are tried. NOT DOWNLOADED: written from memory, no file was opened or counted, and some paths may not exist. Programs outside GNOME come first, because the programs of the training share GNOME translators. The last five were on the list of RQ8 and were never opened.",
+ "programs": [
+  {
+   "name": "gramps",
+   "repository": "https://github.com/gramps-project/gramps",
+   "raw": "https://raw.githubusercontent.com/gramps-project/gramps/{commit}/po/{lang}.po"
+  },
+  {
+   "name": "remmina",
+   "repository": "https://gitlab.com/Remmina/Remmina",
+   "raw": "https://gitlab.com/Remmina/Remmina/-/raw/{commit}/po/{lang}.po"
+  },
+  {
+   "name": "hexchat",
+   "repository": "https://github.com/hexchat/hexchat",
+   "raw": "https://raw.githubusercontent.com/hexchat/hexchat/{commit}/po/{lang}.po"
+  },
+  {
+   "name": "pcmanfm",
+   "repository": "https://github.com/lxde/pcmanfm",
+   "raw": "https://raw.githubusercontent.com/lxde/pcmanfm/{commit}/po/{lang}.po"
+  },
+  {
+   "name": "thunar",
+   "repository": "https://github.com/xfce-mirror/thunar",
+   "raw": "https://raw.githubusercontent.com/xfce-mirror/thunar/{commit}/po/{lang}.po"
+  },
+  {
+   "name": "caja",
+   "repository": "https://github.com/mate-desktop/caja",
+   "raw": "https://raw.githubusercontent.com/mate-desktop/caja/{commit}/po/{lang}.po"
+  },
+  {
+   "name": "deluge",
+   "repository": "https://github.com/deluge-torrent/deluge",
+   "raw": "https://raw.githubusercontent.com/deluge-torrent/deluge/{commit}/deluge/i18n/{lang}.po"
+  },
+  {
+   "name": "mousepad",
+   "repository": "https://github.com/xfce-mirror/mousepad",
+   "raw": "https://raw.githubusercontent.com/xfce-mirror/mousepad/{commit}/po/{lang}.po"
+  },
+  {
+   "name": "gparted",
+   "repository": "https://github.com/GNOME/gparted",
+   "raw": "https://raw.githubusercontent.com/GNOME/gparted/{commit}/po/{lang}.po"
+  },
+  {
+   "name": "rhythmbox",
+   "repository": "https://github.com/GNOME/rhythmbox",
+   "raw": "https://raw.githubusercontent.com/GNOME/rhythmbox/{commit}/po/{lang}.po"
+  },
+  {
+   "name": "shotwell",
+   "repository": "https://github.com/GNOME/shotwell",
+   "raw": "https://raw.githubusercontent.com/GNOME/shotwell/{commit}/po/{lang}.po"
+  },
+  {
+   "name": "gthumb",
+   "repository": "https://github.com/GNOME/gthumb",
+   "raw": "https://raw.githubusercontent.com/GNOME/gthumb/{commit}/po/{lang}.po"
+  },
+  {
+   "name": "gedit",
+   "repository": "https://github.com/GNOME/gedit",
+   "raw": "https://raw.githubusercontent.com/GNOME/gedit/{commit}/po/{lang}.po"
+  },
+  {
+   "name": "gnome-terminal",
+   "repository": "https://github.com/GNOME/gnome-terminal",
+   "raw": "https://raw.githubusercontent.com/GNOME/gnome-terminal/{commit}/po/{lang}.po"
+  }
+ ]
+}

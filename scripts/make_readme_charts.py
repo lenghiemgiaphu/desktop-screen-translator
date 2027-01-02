@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw the result charts of the README from the files in results/ into assets/charts/ (SVG, no plotting library).
+"""Draw the result charts of the README and of docs/research from the files in results/ into assets/charts/ (SVG, no plotting library).
 
     python scripts/make_readme_charts.py            # write the charts
     python scripts/make_readme_charts.py --check    # exit code 1 when a chart does not match results/
@@ -183,7 +183,44 @@ def refusing_chart() -> str:
     return svg.finish((0, 20, 40, 60, 80), " %", "wrong answers, worst seed", (MIN_RIGHT, "needed: 60 %"))
 
 
-CHARTS: Dict[str, Callable[[], str]] = {"rq1-context.svg": context_chart, "rq6-rq7-finding.svg": finding_chart, "rq8-refusing.svg": refusing_chart}
+def unsure_chart() -> str:
+    """X11, exploratory: wrong answers against the share of cases answered, one small panel per language."""
+    curves = json.loads((RESULTS / "x11_unsure.json").read_text(encoding="utf-8"))["curves"]
+    wide, high, gap, top, peak = 176, 104, 26, 112, 60.0
+    parts: List[str] = []
+
+    def text(x: float, y: float, words: str, size: int = 11, colour: str = DIM, anchor: str = "start", bold: bool = False) -> None:
+        weight = ' font-weight="600"' if bold else ""
+        parts.append(f'<text x="{x:g}" y="{y:g}" font-size="{size}" fill="{colour}" text-anchor="{anchor}"{weight}>{escape(words)}</text>')
+    text(24, 32, "When the button is there, the model is rarely wrong. When it may be missing, it often is.", 17, INK, bold=True)
+    text(24, 52, "Up: wrong answers, %. Across: share of the cases answered, the most confident first, %. EXPLORATORY, on the programs of RQ8.", 12)
+    for i, (colour, name) in enumerate(((MAIN, "on half of the screens the button is missing"), (OTHER, "the button is always there"))):
+        parts.append(f'<circle cx="{30 + 300 * i}" cy="74" r="5" fill="{colour}"/>')
+        text(42 + 300 * i, 78, name, 12)
+    for i, (lang, name) in enumerate(NAMES.items()):
+        left, base = 46 + (i % 4) * (wide + gap), top + high + (i // 4) * (high + 62)
+        text(left, base - high - 6, name, 12, INK, bold=True)
+        for tick in (0, 20, 40, 60):
+            y = base - tick / peak * high
+            parts.append(f'<line x1="{left}" y1="{y:.1f}" x2="{left + wide}" y2="{y:.1f}" stroke="{GRID}" stroke-width="1"/>')
+            if i % 4 == 0:
+                text(left - 7, y + 4, str(tick), anchor="end")
+        for tick in (0, 50, 100):
+            text(left + tick / 100 * wide, base + 16, str(tick), anchor="middle")
+        own = [r for r in curves if r["lang"] == lang and r["arm"] == "verified"]
+        for key, colour in (("wrong_present_only", OTHER), ("wrong", MAIN)):
+            points = " ".join(f"{left + r['answered'] / 100 * wide:.1f},{base - 100 * r[key] / peak * high:.1f}" for r in own)
+            parts.append(f'<polyline points="{points}" fill="none" stroke="{colour}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">'
+                         f'<title>{escape(name)}: {100 * own[9][key]:.1f} % wrong at half of the cases, {100 * own[-1][key]:.1f} % at all</title></polyline>')
+    height = top + 2 * high + 62 + 34
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{height}" viewBox="0 0 {WIDTH} {height}" role="img" '
+            f'font-family="Segoe UI, Helvetica, Arial, sans-serif"><title>Wrong answers and answered cases</title><desc>Mean of three training seeds, model with verifier. '
+            f'The values are in results/x11_unsure_curves.csv.</desc><rect x="0.5" y="0.5" width="{WIDTH - 1}" height="{height - 1}" rx="8" fill="{SURFACE}" stroke="{FRAME}"/>'
+            + "".join(parts) + "</svg>\n")
+
+
+CHARTS: Dict[str, Callable[[], str]] = {"rq1-context.svg": context_chart, "rq6-rq7-finding.svg": finding_chart, "rq8-refusing.svg": refusing_chart,
+                                          "x11-risk-coverage.svg": unsure_chart}
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:

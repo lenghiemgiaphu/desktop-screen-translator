@@ -26,12 +26,14 @@ class ChartTests(unittest.TestCase):
 
     def test_values_that_the_text_of_the_readme_repeats(self):
         """Spot values from docs/research/QUESTIONS.md, so a wrong row or column would show."""
-        context, finding, refusing = (draw() for draw in charts.CHARTS.values())
+        context, finding, refusing, unsure = (draw() for draw in charts.CHARTS.values())
         self.assertIn("-0.9  [-3.3, 1.5]", context)
         self.assertIn("+0.4  [-0.5, 1.2]", context)
         self.assertIn("70.7 → 79.4 %  (+8.7)", finding)
         self.assertEqual(finding.count("→") - 1, 8)                       # one row per language; the head has one arrow too
         self.assertIn("6.0 % (over 5 %)", refusing)
+        self.assertEqual(unsure.count("<polyline"), 16)
+        self.assertIn("EXPLORATORY", unsure)
 
     def test_the_charts_are_valid_xml_with_a_description(self):
         for draw in charts.CHARTS.values():

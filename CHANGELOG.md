@@ -12,7 +12,27 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
   its criterion and showed a fault with thin letters; after the repair, a run on new streams met it.
 - **Watch mode may use engines with your own key** (Settings > Hotkeys), off by default. After a service refuses a request, Watch mode leaves it alone for 30 seconds.
 
+### Changed
+- **Study cards say when a card returns.** *Again* now reads "again today", because the card comes back in the same session; before, all four buttons of a new card read "1 d". The first two reviews still come after 1 and 6
+  days for every passing grade, as in SM-2, and a line under the buttons says so. From the third review on, *Hard*, *Good* and *Easy* give different intervals: the grade changes the ease before the interval is computed.
+  A card also shows its domain, its example sentence and the *Speak* button, which stays hidden while the sound would give the answer away.
+- **Result window:** the source of an answer stays at the right edge in long rows too; the match is shown only when it is below 100 % (the tooltip always has it); the arrow of the language box stands next to the name; the
+  triangle in the corner is gone (every edge still resizes the window); *Save (4)* reads *Save all (4)*.
+- **Watch card:** a thin line between two translations, a picture of its own for *Film subtitles*, and more room between the card and the area.
+- **Capture bar and first-run guide:** the keys in the hint are drawn as keys, `→ Vietnamese` names the target, the guide shows the real bar, and *Skip* stands away from *Back* and *Next*.
+- Vietnamese texts use one spelling for tone marks (*Hủy*, *Xóa*, *Khóa*).
+
+### Fixed
+- **The icons of the watch card and the on-screen guide had no visible tooltips:** Qt shows none in a window that is never active.
+- **Icons looked blurred on a second monitor with a larger scale.** Each icon now has a picture for every monitor. The jagged icons in the README came from the screenshot script, not from the application.
+
 ### Research
+- **X11** (`experiments/x11_unsure.py`, `results/x11_unsure*`), exploratory, on the programs of RQ8: what to do when the model that finds controls is not sure. Its confident mistakes come almost only from screens that lack the
+  control, and they mostly differ from it in one word. With the verifier, offers of up to three places stay away from more of these screens in seven of eight languages, hardly in Vietnamese. No earlier verdict changes, and nothing is in the application.
+- **RQ10** (`experiments/x12_offers.py`): hypotheses, limits and the list of new programs for a test of such offers are fixed. NOT RUN.
+- **The test on real screens (RQ3) is ready to be filled; it has not been run.** `scripts/annotate_page.py` shows each screenshot beside the text that is typed, and lets a second person check it. The planned set is 60
+  images instead of 108. Rules for comparing the OCR engines (RQ3b) and a goal for the time of a capture (RQ3c) were fixed before any screenshot was annotated. `experiments/x3_ocr.py` has a command line and the 95th
+  percentile; `scripts/measure_latency.py --screens --offline` times every stage on the same pictures. The test split can no longer be frozen by accident before the second person has finished.
 - **One paper instead of two.** The two-column `docs/research/paper/technical-report.tex` is now the paper, and the long `paper.tex` is deleted (it stays in the history). The sentences for every verdict of the user study moved into it
   word for word, with the criteria and the limits of the study. `build_report.py` checks it by default.
 - **The paper describes the present state:** MyMemory, offline translation and film subtitles, with both runs of X10 marked SYNTHETIC. What was not measured is named.

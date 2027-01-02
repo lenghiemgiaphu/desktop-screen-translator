@@ -1,7 +1,7 @@
 # Research questions, hypotheses and refutation criteria (E0)
 
 Status: H1 to H5 were written **before any reportable result existed**. Results on human translations exist for RQ1b, RQ1c and RQ1d (no gain shown), RQ6, RQ7 and RQ8 (finding supported, refusing refuted). RQ2 and RQ4 were
-run on synthetic data only and are mechanism checks. RQ1 has no reportable result, because its items are `draft_ai`. RQ3 (real screens) and RQ5 (users) are NOT RUN. Edits after the first reportable run must be
+run on synthetic data only and are mechanism checks. RQ1 has no reportable result, because its items are `draft_ai`. RQ3 (real screens), RQ5 (users) and RQ10 (offers on new programs) are NOT RUN. Edits after the first reportable run must be
 listed in the "Amendments" table at the end - a hypothesis is never silently rewritten.
 
 ## Problem and contribution under test
@@ -239,16 +239,33 @@ with a weaker definition. This is a re-analysis of seen data, not a test on new 
   small-font category. WER and the other seven categories are secondary and descriptive.
 * **Design.** X3 on `data/screens/` (owner-captured; protocol in `docs/research/SCREENSHOT_PROTOCOL.md`). The test split is
   frozen (hash recorded) and never used for tuning. Backends: tesseract / windows / onnx / Auto, per category.
-  Half of the images are test images. Target: 24 images from 8 applications in each of the two primary categories.
+  Half of the images are test images. Target: 20 images from 10 applications in each of the two primary categories, 60 images in all.
 * **Measure.** Mean per-image difference (raw - adaptive) in CER, with a 95 % bootstrap CI that resamples applications.
 * **Verdict** (`h3_verdict` in `experiments/x3_ocr.py`, test split only), checked in this order:
   *insufficient data* if a primary category has fewer than 5 applications in the test split;
   *supported* if both CIs lie entirely above 0; *refuted* if at least one lies entirely below 0; otherwise *not shown*.
   Both categories must pass, so no correction for multiple tests is needed for "supported".
-* **Known limit.** About 8 applications per category is a small sample: the percentile CI tends to be too narrow, and
+* **Known limit.** About 7 or 8 applications per category in the test split is a small sample: the percentile CI tends to be too narrow, and
   "not shown" is a likely outcome even if a small gain exists.
 * **Status.** `NOT RUN`: no real screenshot set exists. The README's synthetic benchmark (seed 7) was used for tuning
   and is **not** evidence for H3.
+
+### RQ3b - Does another OCR engine read real screens better than the adaptive pipeline? (secondary)
+* **Design.** Same test split and same run as RQ3. Windows OCR and the ONNX engine, each against the adaptive Tesseract pipeline, over all test
+  images together. An engine that is not installed is left out and named.
+* **Measure.** Mean per-image difference in CER (`tesseract` minus the other engine), with a 97.5 % bootstrap CI that resamples applications:
+  two comparisons share the error of 5 %.
+* **Verdict** (`backend_verdicts`): *insufficient data* below 5 applications; *lower error* if the CI lies above 0; *higher error* if it lies
+  below 0; otherwise *no difference shown*. Only *lower error* is a reason to change the order of the engines in *Auto*, and speed counts too.
+* No direction is predicted: nothing is known about these engines on such pictures. Status: `NOT RUN`.
+
+### RQ3c - How long does a capture take on real screens? (secondary)
+* **Design.** `scripts/measure_latency.py --screens --offline` on the owner's computer: every annotated image once, in random order, 4 s between
+  captures, translation by the offline model. Both splits are used, because no text is compared. The network is not measured.
+* **Measure.** Median and 95th percentile (nearest rank) of the time from the release of the mouse to the painted cards, in total and per stage
+  (cut, popup, OCR, lookup and translation, cards).
+* **Goal**, fixed before any real screen was timed: median at most 1000 ms, as in `docs/PERFORMANCE.md`, **and** 95th percentile at most 2000 ms. *Met* needs both;
+  otherwise *not met*, and the slowest stage is named. With 60 images the 95th percentile rests on the three or four slowest captures. Status: `NOT RUN`.
 
 ## RQ4 - Does Watch-mode gating reduce OCR/translation calls while keeping caption recall?
 
@@ -535,6 +552,68 @@ Written on 2026-12-25 after the results of RQ6 and RQ7. **Status: ran once on 20
   * The verifier adds 0.02 s per instruction on 4 CPU cores (median).
 * **Consequence.** By the decision rule nothing is built into the guide. The six programs are used up for this question in all eight languages.
 
+### Follow-up to RQ8 (X11, EXPLORATORY): what should the guide do when the model is not sure?
+
+The questions and measures were written on 2027-01-02, after the results of RQ6 to RQ8 and before the first report of `experiments/x11_unsure.py` was computed. It looks again at the six programs of RQ8, which are used up, so it can
+suggest a hypothesis but confirm none. **The verdicts of RQ6 to RQ8 stay as they are.** No model was trained, and every file was one that an earlier experiment had used.
+
+* **Question.** Finding a control is *selective prediction*: the guide may answer or stay silent. RQ8 judged one limit. Here the whole trade-off is looked at, and a third choice between the two: mark up to three places.
+* **Measures** (models, screens, fitting and calibration programs of RQ8; mean of the three seeds; unseen terms).
+  1. *Risk and coverage*: the share of wrong answers when only the most confident 5, 10, ... 100 % of the cases are answered, and the area under that curve; for all screens and for present screens only.
+  2. *Calibration*: promised against observed share of right answers in ten bins, and the expected calibration error (ECE).
+  3. *Mistakes*: the wrong ones among the most confident 20 % of the cases, sorted by how the **English** labels differ. For comparison, the same for the second label of screens that were answered right. Words are compared by a rule; nobody judged the pairs.
+  4. *Offers*: up to three places are marked if they lie above a limit that keeps 90 % of those calibration targets that are among the first three. `plain` uses the similarity, as in RQ7; `verified` adds the lead and the verifier's opinion of each place.
+  5. *Three ways to behave*: one answer or silence (RQ8), offers only, and one answer if sure, else an offer, else silence.
+* **Result** (`results/x11_unsure.json`; values in %, model with verifier unless stated).
+
+  | | vi | zh-CN | ja | ko | fr | de | es | ru |
+  | :-- | --: | --: | --: | --: | --: | --: | --: | --: |
+  | Area under the curve: similarity / verified / best possible | 28.8 / 27.4 / 22.2 | 26.5 / 25.2 / 20.8 | 25.6 / 24.1 / 20.2 | 26.9 / 25.4 / 21.2 | 23.6 / 22.7 / 19.2 | 25.5 / 24.4 / 20.3 | 22.4 / 21.5 / 18.3 | 26.2 / 25.1 / 20.8 |
+  | Wrong when 30 % are answered, all screens | 10.7 | 7.0 | 5.3 | 6.7 | 4.1 | 6.5 | 4.4 | 6.8 |
+  | Wrong when 50 % are answered, all screens | 27.3 | 23.7 | 22.1 | 24.6 | 20.5 | 22.8 | 17.0 | 24.3 |
+  | Wrong when 50 % are answered, present screens only | 1.4 | 0.6 | 0.4 | 0.3 | 0.1 | 0.5 | 0.2 | 0.3 |
+  | ECE, calibration programs / new programs | 2.6 / 2.0 | 2.0 / 2.7 | 1.8 / 1.9 | 1.7 / 2.8 | 2.1 / 2.8 | 1.9 / 3.3 | 3.1 / 2.7 | 1.5 / 2.9 |
+  | Promised minus observed where 50 to 90 % were promised | 4.8 | 3.2 | 4.5 | 10.1 | 5.5 | 10.3 | 0.1 | 5.7 |
+  | Confident mistakes that differ in one word (usual for a near label) | 56 (27) | 66 (28) | 59 (27) | 64 (30) | 82 (31) | 61 (28) | 56 (31) | 64 (27) |
+  | Confident mistakes with an opposite word (usual) | 15 (2) | 3 (2) | 5 (2) | 10 (2) | 6 (2) | 5 (2) | 4 (2) | 11 (3) |
+  | Offers, control marked: `plain` -> `verified` | 87.5 -> 87.3 | 82.4 -> 80.2 | 81.2 -> 78.2 | 81.7 -> 79.0 | 84.8 -> 85.1 | 82.7 -> 81.7 | 87.8 -> 86.8 | 81.5 -> 80.9 |
+  | Offers, absent screens left empty: `plain` -> `verified` | 37.9 -> 40.2 | 63.3 -> 75.3 | 69.9 -> 83.4 | 63.7 -> 75.2 | 67.7 -> 73.1 | 65.1 -> 74.6 | 70.1 -> 79.7 | 64.7 -> 71.3 |
+  | Three ways in one, present screens: right answer / offer with the control / silent | 14 / 74 / 4 | 48 / 32 / 16 | 55 / 23 / 19 | 49 / 31 / 16 | 60 / 26 / 11 | 54 / 28 / 15 | 65 / 21 / 11 | 40 / 41 / 15 |
+  | Three ways in one, absent screens: wrong answer / offer / silent | 0 / 59 / 40 | 2 / 23 / 75 | 2 / 14 / 83 | 2 / 23 / 75 | 3 / 24 / 73 | 3 / 23 / 75 | 4 / 17 / 80 | 1 / 27 / 71 |
+
+  ![Wrong answers against the share of cases answered, per language](../../assets/charts/x11-risk-coverage.svg)
+
+* **What it suggests.**
+  * **The risk comes from missing controls, not from confusion among the labels that are there.** If the control is on the screen, the more confident half of the answers is at most 1.4 % wrong. With half of the screens lacking it, 88 to 99 % of the
+    confident mistakes are made on those screens. At most half of the cases can be answered right then, so the two curves differ also because the task differs.
+  * **The confidence is roughly honest on average, but not at the fine scale that a 5 % limit needs.** The calibration error is 2 to 3 points. Where the model promises 50 to 90 %, it promises up to 10 points too much (ko, de). This fits the
+    finding of RQ8 that 7 of 23 limits did not hold on new programs. The promise also assumes that half of the controls are missing; with another share it is wrong by an unknown amount.
+  * **A confident mistake is typically a label with one other word** (56 to 82 %, about twice the usual share for a near label). *Opposite* words such as "Install" and "Uninstall", the examples quoted so far, are more frequent than usual but only 3 to 15 %
+    of these mistakes. The counts are small (29 to 63 per language), and the list of opposites is ours.
+  * **The verifier makes offers better in seven languages:** 5 to 14 more absent screens in 100 stay empty, for 0 to 3 fewer marked controls. In Vietnamese the gain is 2 points, and its interval over programs includes 0.
+  * **Offers reach many controls that a single answer misses** (21 to 41 of 100 present screens, 74 in Vietnamese), but an offer is no promise: with half of the controls missing, only 48 to 58 % of the offers hold the control. Vietnamese would show an
+    offer on 59 % of the screens that lack it.
+* **Not measured:** whether a person picks the right one of two or three marks, or notices that none fits. That needs people.
+
+## RQ10 - Are offers of up to three places usable on new programs, and does the verifier make them better?
+
+Written on 2027-01-02 after X11, before any file of the new programs was opened. **Status: NOT RUN.** The owner has agreed to the download; it happens only after this text is on GitHub.
+
+* **Why.** X11 suggests that the verifier helps more in choosing what to offer than in giving one answer. X11 looked at used programs, so the idea needs data that did not suggest it.
+* **Models, screens, scores.** Those of X9 and X11, without further training: three seeds, 30 labels, half of the screens without the control, unseen terms, at most 50 screens per program and language.
+* **Marking rule.** The three most similar labels are marked if their score is at or above a limit. The limit keeps **95 %** of the targets that are among the first three on vlc, blender and gnome-control-center. X11 used 90 %. 95 % was chosen on the six programs of RQ8
+  (table `limits` of X11), because with 90 % most languages mark the control on fewer than 85 % of the present screens.
+* **Data.** `data/uict_natural/candidates_offers.json` lists fourteen programs in a fixed order, those outside GNOME first. The rule of RQ8 applies: `pin` keeps the first **six** with at least 155 usable labels in vi and zh-CN, records the commit, hashes and
+  counts of all it opened, and scores nothing. The list was written from memory; some paths may not exist. A language with fewer than four new programs is *not judged*.
+* **H10a (the verifier helps).** On absent screens `verified` leaves nothing marked more often than `plain` (means of three seeds). *Refuted* for a language if the Holm-adjusted p (over the judged languages) >= 0.05, **or** the 95 % CI includes 0, **or** the gain is
+  < 5 points, **or** the 95 % CI of the difference in marked controls on present screens reaches -5 points. Unit and tests as in H6a. If the interval over programs includes 0, nothing is claimed for other programs.
+* **H10b (usable offers).** The bounds of H7b, not changed: with `verified`, for **each** seed, the control is marked on at least 85 % of the present screens, at most 2.0 places are marked on them on average, **and** at least 40 % of the absent screens stay empty.
+* **Expectation, written before the test.** On the used programs the gain in empty screens at this limit was 10 to 15 points in zh-CN, ja and ko, 8 in es, 6 in fr, 4 in de and ru, and below 0 in vi. H10a is expected to hold in zh-CN, ja, ko and es, to be
+  open in fr, and to fail in de, ru and vi. H10b held there in every language but vi, in zh-CN, ja and ko by about 1 point or less, so some of these three may well fail. **Vietnamese is expected to fail both**: about 78 % of its absent screens got a mark.
+* **Decision rule.** Offers from the model are considered for the guide only in languages in which H10b holds, off by default, marked as suggestions with a visible "none of these", and only after people have tried them. The verifier is added only where H10a holds too.
+* **Secondary:** the same numbers for `plain` with the bounds of H10b.
+* **Threats.** Those of RQ6 and RQ8. Most candidates are GTK programs, and some share translators with the training programs. Whether people choose well among the marks is not tested.
+
 ## RQ9 - Can film subtitles be read on a moving background?
 
 X4 (RQ4) showed that Watch mode almost never reads text over a moving picture: 1.9 % of the captions. Its primary measure counted captions that were *looked at*. This question makes correct reading the primary measure.
@@ -613,6 +692,9 @@ X4 (RQ4) showed that Watch mode almost never reads text over a moving picture: 1
 | 2027-01-01, twenty-fourth entry (**after** the RQ9 result, before the second run) | RQ9: result added, H9 is not supported. A second run on new seeds is announced, after the removal of one rule. Limits and verdict are unchanged. | The first run showed that the rule deletes thin letters in small type. A repair that the test data suggested needs new data. |
 | 2027-01-01, twenty-fifth entry (**after** the second run of RQ9) | RQ9: result of the second run added beside the first. No limit or verdict rule is changed. | The run of X10 from commit `35f315e`. Seeds 201-212 and 301-312 are used up. |
 | 2027-01-01, twenty-sixth entry (before any participant, pilot included) | `paper/paper.tex` is deleted; the two-column `paper/technical-report.tex` is the only paper. The sentences for every verdict of RQ5 moved into it word for word, with the criteria, the checks and the limits of the study. It also reports both runs of X10, marked SYNTHETIC. No hypothesis, margin, criterion or verdict is changed. | The owner wants one short paper. The deleted file remains in the history (last in commit `7231361`), so the sentences can be compared. |
+| 2027-01-02, entry for RQ3 (no screenshot annotated, no X3 result; two trial pictures of 2026-12-24 lie in the ignored folder, no engine was run on them for this change) | RQ3: the planned set is 60 images instead of 108: 20 from 10 applications (2 each) in each primary category instead of 24 from 8, and 4 each in five descriptive categories; `game_hud` and `cjk` are no longer planned. RQ3b (Windows OCR and ONNX against the adaptive pipeline) and RQ3c (time on real screens) are added with their rules. H3, its measure and its verdict are unchanged. | The owner runs the user study in the same weeks. Applications are the unit of the analysis, so more applications with fewer images each cost less and lose little: the chance that both categories reach 5 applications in the test split is 96 %, against 98 % before. The app has three OCR engines and no rule said how to compare them. |
+| 2027-01-02, entry for X11 (**after** the results of RQ6 to RQ8) | An exploratory look at the six programs of RQ8 added (`experiments/x11_unsure.py`), labelled as such. Its measures were fixed before its first report; the table `limits` was added after it, to choose the limit of RQ10. No hypothesis, limit or verdict of RQ6 to RQ8 is changed. | The owner asked what the guide should do when the model is not sure. |
+| 2027-01-02, entry for RQ10 (after X11, before any new program was opened) | RQ10 / H10a / H10b added: offers of up to three places with the verifier, on programs that no experiment has used. | Suggested by X11, so it needs data that did not suggest it. |
 
 ## What the paper needs (decided on 2026-12-25)
 

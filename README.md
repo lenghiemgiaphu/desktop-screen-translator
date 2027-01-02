@@ -61,7 +61,7 @@ The other two modes are **Lens**, which puts the translation over the original t
 
 | Domain packs | Spaced repetition with Pinyin |
 | :---: | :---: |
-| <img src="assets/generated/domain-packs.png" alt="Three installed starter packs, each marked as not reviewed" width="420"/> | <img src="assets/generated/study-mode.png" alt="A study card: Downloads, its Chinese translation and Pinyin, and four grades" width="420"/> |
+| <img src="assets/generated/domain-packs.png" alt="Three installed starter packs, each marked as not reviewed" width="420"/> | <img src="assets/generated/study-mode.png" alt="A study card: Bookmarks and lists, its Chinese translation and Pinyin, and four grades with the days until the next review" width="420"/> |
 
 ### Settings that explain themselves
 
@@ -71,7 +71,7 @@ The other two modes are **Lens**, which puts the translation over the original t
 
 | The same page in Vietnamese, dark theme | First-run guide |
 | :---: | :---: |
-| <img src="assets/generated/settings-vietnamese.png" alt="Settings in Vietnamese with the theme Studio Dark" width="420"/> | <img src="assets/generated/first-run.png" alt="First-run guide, step 2: choose the capture key" width="420"/> |
+| <img src="assets/generated/settings-vietnamese.png" alt="Settings in Vietnamese with the theme Studio Dark" width="420"/> | <img src="assets/generated/first-run.png" alt="First-run guide, step 2: the capture key and the bar that it opens" width="420"/> |
 
 <details>
 <summary><b>The result window in four themes</b></summary>

@@ -22,7 +22,7 @@ benchmark, always with "synthetic, seed 7, tuned on it". Where an answer says [r
 14. **How does the OCR pipeline work?** Dark-mode inversion, adaptive scaling, line-count-driven PSM passes chosen by confidence-weighted character mass, layout grouping.
 15. **How good is the OCR?** Older benchmark (synthetic DejaVu renders, seed 7, English): adaptive beats raw Tesseract in CER/WER, but seed 7 was used for tuning and real UIs are untested. The STEM case is worse than the prototype. [show `docs/benchmark_results.md`]
 16. **Why is the Lens text readable?** Background estimated from the frame around the box; black/white chosen by WCAG contrast >= 4.5:1.
-17. **How does SM-2 work?** Intervals 1 day, 6 days, then interval x ease; lapse restarts; ease clamps; stored in the glossary entry.
+17. **How does SM-2 work?** Intervals 1 day, 6 days, then interval x ease (the grade changes the ease first); lapse restarts; ease clamps; stored in the glossary entry.
 18. **How do you handle threads?** OCR / network / SQLite in workers; GUI only touches widgets; `tests/test_architecture.py` enforces layering.
 19. **Why Python + PyQt5?** Fast to build; trade-off: licence (GPLv3 or commercial) and packaging size; PySide6 is the LGPL alternative (decision #35, not prototyped).
 20. **Why Tesseract and optional Windows OCR / ONNX?** Free, offline, scriptable; backends are pluggable; only Tesseract was benchmarked.

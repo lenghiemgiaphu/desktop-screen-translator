@@ -17,6 +17,8 @@
     "x7_guide": "python -m experiments.x7_guide: needs torch, 3.5 GB of pinned models and trained weights",
     "x8_shortlist": "python -m experiments.x8_shortlist: needs the models of x7_guide and about two hours",
     "x9_verify": "python -m experiments.x9_verify: needs the encoders of x7_guide, three trained verifiers and the translation files of RQ8",
+    "x11_unsure": "python -m experiments.x11_unsure: exploratory look at the screens of x9_verify, needs its models and files",
+    "x12_offers": "python -m experiments.x12_offers: needs the models of x9_verify and the translation files of RQ10, which are downloaded after the criteria are published",
     "x10_subtitles": "python -m experiments.x10_subtitles: synthetic streams, needs Tesseract and three fonts, several minutes"
   },
   "not_run_reasons": {
