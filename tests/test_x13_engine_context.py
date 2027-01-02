@@ -138,6 +138,17 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(set(found["unusable_answers"]), {"saved/app", "saved/other", "saved/saved"})
 
 
+class ResultTests(unittest.TestCase):
+    def test_typed_numbers_match_the_result_file(self):
+        found = json.loads((x13.x1.ROOT / "results" / "x13_engine_context.json").read_text(encoding="utf-8"))
+        self.assertEqual(found["verdicts"], {"H11a": "refuted: no gain shown", "H11b": "refuted: no gain shown"})
+        text = (x13.x1.ROOT / "docs" / "research" / "QUESTIONS.md").read_text(encoding="utf-8").split("### Result of RQ11")[1].split("\n## ")[0]
+        for row in found["comparisons"]:
+            if row["measure"] == "exact" and row["group"] not in x13.LANGS and (row["a"], row["b"]) not in (("mt", "saved"), ("plain", "domain"), ("plain", "wrong")):
+                gain, low, high = (f"{100 * row[k]:.1f}" for k in ("gain", "ci95_lo", "ci95_hi"))
+                self.assertRegex(text, rf"{gain}(\*\*)? \[{low}, {high}\]")
+
+
 class ConfigTests(unittest.TestCase):
     def test_every_program_has_a_name(self):
         names = json.loads(x13.CONFIG.read_text(encoding="utf-8"))["programs"]

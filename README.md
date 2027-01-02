@@ -130,7 +130,9 @@ The [paper](./docs/research/paper/technical-report.tex) (LaTeX, five pages) tell
 <img src="assets/charts/rq1-context.svg" alt="Six differences between a rule that knows the domain and the most common translation, from -2.6 to +0.4 points; no interval lies above zero" width="780"/>
 </div>
 
-This tests shared vocabulary, not a glossary that you write for your own program; that was not tested. The application keeps its rule, but nothing here claims that it makes translations better.
+A fourth experiment asked a small local language model. Telling it the program's name showed no gain (+1.5 points, 95 % interval -0.1 to 3.2). Nor did a term saved earlier, when it came up inside a longer label: it helped where the program's translators had used the same word and did as much harm where they had not.
+
+The application keeps its rule, but nothing here claims that it makes translations better. Names and terms with one meaning were not tested.
 
 ### 2. Can a small model find the button that an English tutorial names?
 
