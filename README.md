@@ -10,7 +10,7 @@
 [![Target](https://img.shields.io/badge/Target-Windows%2010%2F11-0078D6?style=flat-square&logo=windows&logoColor=white)](#installation)
 [![License](https://img.shields.io/badge/License-MIT-16A34A?style=flat-square)](./LICENSE)
 
-[What it does](#what-it-does) · [Research](#research-what-the-evidence-says) · [How it works](#how-it-works) · [Install](#installation) · [Hotkeys](#hotkeys) · [Privacy](#privacy) · [Full documentation](./DESCRIPTION.md)
+[Try the button finder in your browser](https://lenghiemgiaphu.github.io/desktop-screen-translator/finder.html) · [What it does](#what-it-does) · [Research](#research-what-the-evidence-says) · [How it works](#how-it-works) · [Install](#installation) · [Hotkeys](#hotkeys) · [Privacy](#privacy) · [Full documentation](./DESCRIPTION.md)
 
 <img src="assets/generated/capture-flow.gif" alt="Animation: the capture bar appears, an area of four English menu labels is selected, and a window with their Vietnamese translations opens next to it" width="780"/>
 
@@ -142,7 +142,7 @@ This tests shared vocabulary, not a glossary that you write for your own program
 
 **Knowing when to stay silent does not work well enough.** If the button is not on the screen, the model tends to point at a close relative. A second model that checks the answer was tested on six new programs and still missed the limits in every language.
 
-**Marking up to three candidates is the better fallback, but not in Vietnamese.** On six more new programs this met the limits fixed in advance in seven of eight languages. Among the screens without the button, 35 to 54 % still got a mark there, and no person has tried choosing yet.
+**Marking up to three candidates is the better fallback, but not in Vietnamese.** On six more new programs this met the limits fixed in advance in seven of eight languages. Among the screens without the button, 35 to 54 % still got a mark there, and no person has tried choosing yet. [Try it in your browser](https://lenghiemgiaphu.github.io/desktop-screen-translator/finder.html), on any system and without an installation.
 
 <div align="center">
 <img src="assets/charts/rq8-refusing.svg" alt="With the checking model, no language reaches both limits: at least 60 percent right answers and at most 5 percent wrong ones" width="780"/>

@@ -274,6 +274,8 @@ desktop-screen-translator/
 │   ├── demo_desktop.py         # the drawn desktop behind the scenes of make_screenshots.py (synthetic, never a real application)
 │   ├── make_readme_charts.py   # draws the result charts of the README from results/ into assets/charts/; --check compares them
 │   ├── build_site.py           # builds the project website from site/, results/ and database.json into build/site/
+│   ├── export_finder.py        # makes the browser version of the models that find a control (8 bits, seven languages) -> finder.zip for a release of its own
+│   ├── check_finder.mjs        # compares it with the unchanged models and writes the stored answers of site/finder.html (Node.js)
 │   ├── make_diagrams.py        # draws the diagrams of the README, paper and poster into assets/diagrams/; --check compares them
 │   ├── build_report.py         # compares the numbers of docs/research/paper/technical-report.tex with results/, writes the study values; fails on missing, stale or draft results
 │   ├── make_notices.py         # v4.0 THIRD_PARTY_NOTICES.md from installed package metadata (never from memory)
@@ -282,7 +284,7 @@ desktop-screen-translator/
 │   ├── build_installer.py      # Inno Setup installer + SHA-256 checksums
 │   └── make_release_zip.py     # clean source zip (forward-slash paths, no user data)
 │   ├── release_notes.py        # release workflow: stops when the tag is not the app version, writes the GitHub notes from CHANGELOG.md
-├── site/                       # template, style and script of the project website (no build tools, no requests to other sites)
+├── site/                       # templates, styles and scripts of the project website and of its demo finder.html (no build tools, no requests to other sites)
 ├── installer/                  # Inno Setup script (per-user install, autostart option)
 ├── build.spec                  # PyInstaller one-file spec (conditionally collects winrt modules/DLLs and pykakasi data when installed)
 ├── .github/workflows/

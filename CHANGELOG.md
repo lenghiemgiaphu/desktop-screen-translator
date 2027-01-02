@@ -12,6 +12,9 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
   its criterion and showed a fault with thin letters; after the repair, a run on new streams met it.
 - **Watch mode may use engines with your own key** (Settings > Hotkeys), off by default. After a service refuses a request, Watch mode leaves it alone for 30 seconds.
 
+- **A demo of the button finder that runs in the browser** (`site/finder.html`): up to three marked labels or none, as in RQ10, in the seven languages that met its limits. Prepared screens work at once; for
+  a visitor's own labels the two models (about 105 MB) are loaded on request and run on the visitor's computer. The page names the false marks and what was not measured. The application is unchanged.
+
 ### Changed
 - **Study cards say when a card returns.** *Again* now reads "again today", because the card comes back in the same session; before, all four buttons of a new card read "1 d". The first two reviews still come after 1 and 6
   days for every passing grade, as in SM-2, and a line under the buttons says so. From the third review on, *Hard*, *Good* and *Easy* give different intervals: the grade changes the ease before the interval is computed.
