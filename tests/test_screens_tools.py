@@ -86,7 +86,7 @@ class Workspace:
             rows = st.read_annotations(self.root)
             for r in rows:
                 if r["id"] == rec["id"]:
-                    r["status"] = "checked"
+                    r.update(status="checked", checker="ann2")
             st.write_annotations(rows, self.root)
         return rec
 
@@ -227,6 +227,46 @@ class PrimaryCategoryRuleTests(unittest.TestCase):
         self.assertTrue(any("at most 3" in p for p in st.check_rows(rows, self.ws.root)))
 
 
+class SecondPersonTests(unittest.TestCase):
+    def setUp(self):
+        self.ws = Workspace(30)
+        self.addCleanup(self.ws.close)
+
+    def test_only_another_person_can_check_and_a_correction_is_kept(self):
+        rec = self.ws.add(self.ws.sources[0])
+        for checker in ("ann1", "ANN1 ", "", "Real Name", "me@x.org"):
+            with self.subTest(checker), self.assertRaises(st.ScreensError):
+                an.mark_checked(rec["id"], rec["lines"], checker, self.ws.root)
+        an.mark_checked(rec["id"], ["File", "Edit View", "Settings 13"], "ann2", self.ws.root)
+        row = st.read_annotations(self.ws.root)[0]
+        self.assertEqual((row["status"], row["checker"], row["lines"][2]), ("checked", "ann2", "Settings 13"))
+        self.assertEqual(st.check_rows([row], self.ws.root), [])
+        row["checker"] = "ann1"                                                    # edited by hand
+        self.assertTrue(any("needs a checker" in p for p in st.check_rows([row], self.ws.root)))
+
+    def test_after_the_freeze_a_test_image_can_be_confirmed_but_not_corrected(self):
+        self.ws.add_all()
+        self.assertEqual(st.main(["freeze", "--data", str(self.ws.root)]), 1)       # nobody has checked the text yet
+        self.assertEqual(st.main(["freeze", "--allow-unchecked", "--data", str(self.ws.root)]), 0)
+        image_id = st.read_frozen(self.ws.root)["test_ids"][0]
+        with self.assertRaisesRegex(st.ScreensError, "frozen"):
+            an.mark_checked(image_id, ["Other text"], "ann2", self.ws.root)
+        an.mark_checked(image_id, ["Menu item", "Option enabled"], "ann2", self.ws.root)
+        self.assertEqual(st.check_rows(st.read_annotations(self.ws.root), self.ws.root), [])
+
+    def test_progress_counts_images_and_applications(self):
+        self.ws.add(self.ws.sources[0], category="dark_mode")
+        self.ws.add(self.ws.sources[1], category="dark_mode", status_checked=True)
+        row = next(r for r in st.progress(st.read_annotations(self.ws.root)) if r["category"] == "dark_mode")
+        self.assertEqual((row["images"], row["apps"], row["checked"], row["target_images"]), (2, 1, 1, 20))
+        self.assertEqual(sum(st.TARGET_IMAGES.values()), 60)
+
+    def test_theme_and_scale_are_validated_when_given(self):
+        for bad in ({"theme": "blue"}, {"scale_percent": 20}):
+            with self.subTest(bad), self.assertRaises(st.ScreensError):
+                an.add(self.ws.sources[0], "menu", "en", "App", "ann1", ["File"], self.ws.root, confirm_no_personal_data=True, **bad)
+
+
 class SplitTests(unittest.TestCase):
     def test_split_is_a_pure_function_of_the_id(self):
         ids = [f"scr-{i:012x}" for i in range(400)]
@@ -360,6 +400,30 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(x3_ocr.h3_verdict(rows), "supported")
 
 
+class BackendVerdictTests(unittest.TestCase):
+    """The rule of RQ3b, on invented error rates."""
+
+    @staticmethod
+    def rows(windows, n_apps=8):
+        return [{"id": f"{app}-{n}", "app": f"App {app}", "backend": backend, "cer": cer + 0.001 * app}
+                for app in range(n_apps) for n in range(2) for backend, cer in (("tesseract", 0.10), ("windows", windows(app)))]
+
+    def verdict(self, windows, decide=True, **kw):
+        (row,) = x3_ocr.backend_verdicts(self.rows(windows, **kw), 1234, 500, decide)   # onnx is not installed: no row
+        return row["verdict"]
+
+    def test_every_outcome(self):
+        self.assertEqual(self.verdict(lambda app: 0.05), "lower error")
+        self.assertEqual(self.verdict(lambda app: 0.20), "higher error")
+        self.assertEqual(self.verdict(lambda app: 0.05 if app % 2 else 0.15), "no difference shown")
+        self.assertEqual(self.verdict(lambda app: 0.05, n_apps=4), "insufficient data")
+        self.assertEqual(self.verdict(lambda app: 0.05, decide=False), "not evaluated on dev")
+
+    def test_percentile_is_a_measured_value(self):
+        self.assertEqual(x3_ocr.percentile(list(range(1, 21)), 0.95), 19)
+        self.assertEqual((x3_ocr.percentile([7.0], 0.95), x3_ocr.percentile([], 0.95)), (7.0, None))
+
+
 class ClusterBootstrapMeanTests(unittest.TestCase):
     def test_similar_images_of_one_application_widen_the_interval(self):
         values = [0.0, 0.0, 0.0, 0.1, 0.1, 0.1, 0.2, 0.2, 0.2, 0.3, 0.3, 0.3]
@@ -440,7 +504,7 @@ class X3Tests(unittest.TestCase):
         self.assertEqual(doc["frozen_test_sha256"], st.read_frozen(self.ws.root)["test_content_sha256"])
         rows = st.read_annotations(self.ws.root)
         for r in rows:
-            r["status"] = "checked"
+            r.update(status="checked", checker="ann2")
         st.write_annotations(rows, self.ws.root)
         # a status change is not part of the frozen content, so the freeze still holds and the banner disappears
         path, _ = x3_ocr.execute("test", out_dir=self.out, data_root=self.ws.root, quick=True, runners={"fake": self.perfect})

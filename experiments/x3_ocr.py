@@ -7,7 +7,13 @@ category (sum of edits / sum of reference length), plus the mean per-image CER a
 Backends: ``tesseract_raw`` (``pytesseract.image_to_string`` defaults, the RQ3 baseline), ``tesseract`` (the app's adaptive
 pipeline), ``windows``, ``onnx``, ``auto`` - only those that are installed; a missing backend is listed as "not available",
 never estimated. The paired difference raw - adaptive has a bootstrap CI that resamples whole applications, because
-screenshots of one application look alike. ``h3_verdict`` applies the rule fixed in docs/research/QUESTIONS.md (RQ3).
+screenshots of one application look alike. ``h3_verdict`` applies the rule fixed in docs/research/QUESTIONS.md (RQ3),
+``backend_verdicts`` the one of RQ3b (Windows OCR and the ONNX engine against the adaptive pipeline).
+The latencies here are those of one engine that starts from nothing. What a user waits for is measured by
+``scripts/measure_latency.py --screens`` on the same pictures.
+
+    python -m experiments.x3_ocr                     # dev split
+    python -m experiments.x3_ocr --split test        # once, at the end, after the freeze
 
 Splits. ``dev`` is for tuning and is always stamped NOT FOR REPORTING. ``test`` is allowed only if the test split has been
 frozen (``screens_tools.py freeze``) and still matches its recorded hash; it is stamped NOT FOR REPORTING while any annotation
@@ -18,6 +24,8 @@ backend is available, or the test split is not validly frozen.
 """
 from __future__ import annotations
 
+import argparse
+import math
 import statistics
 import sys
 import time
@@ -42,6 +50,7 @@ BANNER_UNCHECKED = "NOT FOR REPORTING - annotations not yet checked by a second 
 
 
 MIN_APPS_FOR_VERDICT = 5                          # fewer applications in a primary category: no verdict on H3
+RIVALS = ("windows", "onnx")                      # RQ3b: each against "tesseract"; two comparisons share the 5 % error
 NO_WORD_SPACES = ("zh-CN", "ja")                  # written without spaces: a word error rate would be meaningless
 
 
@@ -115,6 +124,48 @@ def paired_rows(per_image: Sequence[Dict[str, object]], seed: int, reps: int) ->
     return out
 
 
+def percentile(values: Sequence[float], share: float) -> Optional[float]:
+    """Nearest rank: always a value that was measured."""
+    ordered = sorted(values)
+    return ordered[max(0, math.ceil(share * len(ordered)) - 1)] if ordered else None
+
+
+def backend_verdicts(per_image: Sequence[Dict[str, object]], seed: int, reps: int, decide: bool) -> List[Dict[str, object]]:
+    """RQ3b: CER of "tesseract" minus CER of each rival on the same images; 97.5 % CI that resamples applications."""
+    cer = {(p["backend"], p["id"]): float(str(p["cer"])) for p in per_image if p["cer"] is not None}
+    app_of = {p["id"]: st.app_key(p["app"]) for p in per_image}
+    out: List[Dict[str, object]] = []
+    for rival in RIVALS:
+        ids = [i for i in sorted(app_of, key=str) if ("tesseract", i) in cer and (rival, i) in cer]
+        if not ids:
+            continue
+        apps = [app_of[i] for i in ids]
+        mean, lo, hi = stats.cluster_bootstrap_mean_ci([cer["tesseract", i] - cer[rival, i] for i in ids], apps, seed, reps, alpha=0.05 / len(RIVALS))
+        if not decide:
+            verdict = "not evaluated on dev"
+        elif lo is None or hi is None or len(set(apps)) < MIN_APPS_FOR_VERDICT:
+            verdict = "insufficient data"
+        else:
+            verdict = "lower error" if lo > 0 else "higher error" if hi < 0 else "no difference shown"
+        out.append({"backend": rival, "against": "tesseract", "n_images": len(ids), "n_apps": len(set(apps)),
+                    "mean_cer_difference": None if mean is None else round(mean, 4), "ci975_lo": None if lo is None else round(lo, 4),
+                    "ci975_hi": None if hi is None else round(hi, 4), "verdict": verdict, "note": "positive = the rival has the lower error"})
+    return out
+
+
+def by_condition(rows: Sequence[dict], per_image: Sequence[Dict[str, object]]) -> List[Dict[str, object]]:
+    """Descriptive: CER per theme and per display scale, for the images where they were noted."""
+    out: List[Dict[str, object]] = []
+    for key in ("theme", "scale_percent"):
+        value_of = {r["id"]: r[key] for r in rows if key in r}
+        for backend in sorted({str(p["backend"]) for p in per_image}):
+            for value in sorted(set(value_of.values())):
+                sel = [p for p in per_image if p["backend"] == backend and value_of.get(p["id"]) == value]
+                out.append({"condition": key, "value": value, "backend": backend, "n_images": len(sel),
+                            "cer_micro": _rate(sum(int(str(p["char_edits"])) for p in sel), sum(int(str(p["ref_chars"])) for p in sel))})
+    return out
+
+
 def h3_verdict(paired: Sequence[Dict[str, object]]) -> str:
     """The rule fixed in docs/research/QUESTIONS.md (RQ3) before any screenshot existed. CER only; WER is secondary."""
     cer = {r["category"]: r for r in paired if r["metric"] == "cer"}
@@ -161,13 +212,15 @@ def evaluate(rows: Sequence[dict], images_root: Path, runners: Dict[str, Runner]
                             "wer_micro": _rate(sum(int(p["word_edits"]) for p in sel), sum(int(p["ref_words"]) for p in sel)),
                             "cer_mean_per_image": round(statistics.mean(cers), 4) if cers else None,
                             "latency_ms_median": round(statistics.median(float(p["latency_ms"]) for p in sel), 1) if sel else None,
+                            "latency_ms_p95": percentile([float(p["latency_ms"]) for p in sel], 0.95),
                             "n_errors": sum(1 for p in sel if p["error"])})
     paired = paired_rows(per_image, seed, reps) if {"tesseract_raw", "tesseract"} <= set(runners) else []
     payload = {"design": {"metric": "CER / WER on whitespace-normalised text, micro-averaged per category",
                           "paired_comparison": "tesseract_raw vs tesseract (adaptive)", "bootstrap_unit": "application",
                           "primary": {"metric": "cer", "categories": list(st.PRIMARY_CATEGORIES)}, "bootstrap_reps": reps, "seed": seed},
                "n_images": len(rows), "n_lines": sum(len(r["lines"]) for r in rows), "backends_run": sorted(runners)}
-    return payload, {"summary": summary, "paired_raw_vs_adaptive": paired, "per_image": per_image}
+    return payload, {"summary": summary, "paired_raw_vs_adaptive": paired, "per_image": per_image,
+                     "by_condition": by_condition(rows, per_image)}
 
 
 def execute(split: str = "dev", seed: int = 1234, quick: bool = False, out_dir: Optional[Path] = None,
@@ -197,7 +250,9 @@ def execute(split: str = "dev", seed: int = 1234, quick: bool = False, out_dir: 
     if not runners:
         return None, "no OCR backend is available on this machine (install Tesseract, or run on Windows / install rapidocr)"
     banner = BANNER_DEV if split == "dev" else (BANNER_UNCHECKED if any(r["status"] != "checked" for r in chosen) else "")
-    payload, tables = evaluate(chosen, st.paths(data_root)["root"], runners, seed, 500 if quick else 5000)
+    reps = 500 if quick else 5000
+    payload, tables = evaluate(chosen, st.paths(data_root)["root"], runners, seed, reps)
+    tables["backends_vs_adaptive"] = backend_verdicts(tables["per_image"], seed, reps, decide=split == "test")
     # The verdict belongs to the frozen test split; on dev it would invite tuning until it says "supported".
     payload["h3_verdict"] = h3_verdict(tables["paired_raw_vs_adaptive"]) if split == "test" else "not evaluated on dev"
     payload.update({"split": split, "backend_availability": availability or {k: True for k in runners},
@@ -205,3 +260,19 @@ def execute(split: str = "dev", seed: int = 1234, quick: bool = False, out_dir: 
     meta = provenance({"annotations": st.paths(data_root)["annotations"]})
     meta["quick"] = quick
     return write_result("x3_ocr", meta, payload, tables, banner, out_dir), ""
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--split", choices=("dev", "test"), default="dev")
+    ap.add_argument("--seed", type=int, default=1234)
+    ap.add_argument("--quick", action="store_true", help="fewer bootstrap samples")
+    ap.add_argument("--out", type=Path, help="default: results/")
+    args = ap.parse_args(argv)
+    path, reason = execute(args.split, args.seed, args.quick, args.out)
+    print(f"written: {path.name}" if path else f"NOT RUN: {reason}")
+    return 0 if path else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

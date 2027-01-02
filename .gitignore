@@ -22,6 +22,7 @@ app.log.*
 /offline_models/
 # real screenshots may show private content: the owner decides whether to publish them
 /data/screens/images/
+/data/screens/inbox/
 .env
 .env.*
 

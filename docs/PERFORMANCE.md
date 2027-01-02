@@ -175,4 +175,4 @@ Rule 4 (CPU) could not be checked: Windows does not report the CPU time of child
 Of the 428 ms, OCR takes 79 % (345 ms), building the cards 37 ms, the popup 20 ms and preparing the image 12 ms.
 
 **What this does not say.** The time of the network comes on top. Four scans per case are few, so the slowest values are only a hint. A capture that follows the last one
-within about 3 s may find the next process still loading and then takes longer; that case was not measured. Real screens were not measured.
+within about 3 s may find the next process still loading and then takes longer; that case was not measured. Real screens were not measured: `--screens --offline` does it once `data/screens/` is filled; its goal is fixed in `docs/research/QUESTIONS.md` (RQ3c).

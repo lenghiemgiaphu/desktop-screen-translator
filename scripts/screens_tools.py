@@ -21,7 +21,8 @@ reported by ``check`` (re-freeze deliberately with ``freeze --refreeze``; the pr
 Record: id ("scr-" + first 12 hex of the image SHA-256), image, sha256, width, height, category, lang, app,
 lines (expected text per line, reading order), annotator (short id), status ("annotated" | "checked"),
 contains_personal_data (must be false), added (YYYY-MM-DD); small_font images also need
-cap_height_px (height of a capital letter in the PNG, at most 9). Stdlib + Pillow; no Qt.
+cap_height_px (height of a capital letter in the PNG, at most 9). Optional: theme ("light" | "dark"), scale_percent (display
+scale of Windows) and checker (short id of the second person, required once status is "checked"). Stdlib + Pillow; no Qt.
 """
 from __future__ import annotations
 
@@ -41,11 +42,16 @@ DATA = ROOT / "data" / "screens"
 CATEGORIES = ("light_ui", "dark_mode", "small_font", "menu", "dialog", "code", "web_page", "game_hud", "cjk")
 LANGS = ("en", "vi", "zh-CN", "ja", "ko", "mixed")
 STATUSES = ("annotated", "checked")
+THEMES = ("light", "dark")
+MIN_SCALE_PERCENT, MAX_SCALE_PERCENT = 100, 500      # what Windows offers
 DEFAULT_CONFIG = {"seed": "screens-v1", "test_fraction": 0.5}
 # The two categories hypothesis H3 is about (docs/research/QUESTIONS.md, RQ3); the others are descriptive.
 PRIMARY_CATEGORIES = ("dark_mode", "small_font")
 MAX_IMAGES_PER_APP = 3                 # per primary category: one application must not dominate the answer
 MAX_SMALL_CAP_HEIGHT_PX = 9            # small_font: height of a capital letter in the PNG, in image pixels
+# Planned set (docs/research/QUESTIONS.md, RQ3): 10 applications x 2 screens in each primary category, 60 images in all.
+TARGET_IMAGES = {"dark_mode": 20, "small_font": 20, "light_ui": 4, "menu": 4, "dialog": 4, "code": 4, "web_page": 4}
+TARGET_APPS = 10                       # per primary category
 MAX_LINES = 200
 MAX_LINE_CHARS = 300
 REQUIRED = ("id", "image", "sha256", "width", "height", "category", "lang", "app", "lines", "annotator", "status",
@@ -205,6 +211,24 @@ def app_key(app: object) -> str:
     return " ".join(str(app).split()).casefold()
 
 
+def is_second_person(checker: object, annotator: object) -> bool:
+    """``checker`` is a short id and not the annotator again."""
+    return (isinstance(checker, str) and bool(checker.strip()) and "@" not in checker and " " not in checker.strip()
+            and checker.strip().casefold() != str(annotator).strip().casefold())
+
+
+def progress(rows: Sequence[dict]) -> List[Dict[str, object]]:
+    """Images and applications so far against the planned set, one row per planned category."""
+    out: List[Dict[str, object]] = []
+    for category, target in TARGET_IMAGES.items():
+        mine = [r for r in rows if r.get("category") == category]
+        out.append({"category": category, "images": len(mine), "target_images": target,
+                    "apps": len({app_key(r.get("app")) for r in mine}),
+                    "target_apps": TARGET_APPS if category in PRIMARY_CATEGORIES else None,
+                    "checked": sum(1 for r in mine if r.get("status") == "checked")})
+    return out
+
+
 def app_limit_problems(rows: Sequence[dict]) -> List[str]:
     """Primary categories only: more than ``MAX_IMAGES_PER_APP`` screenshots of the same application."""
     counts: Dict[Tuple[str, str], int] = {}
@@ -255,6 +279,13 @@ def check_rows(rows: Sequence[dict], root: Path = DATA, verify_files: bool = Tru
         if not (isinstance(r["annotator"], str) and r["annotator"].strip() and "@" not in r["annotator"]
                 and " " not in r["annotator"].strip()):
             problems.append(f"{where}: annotator must be a short id, not a name or an e-mail address")
+        if r["status"] == "checked" and not is_second_person(r.get("checker"), r["annotator"]):
+            problems.append(f"{where}: a checked image needs a checker, a short id other than the annotator's")
+        if "theme" in r and r["theme"] not in THEMES:
+            problems.append(f"{where}: theme {r['theme']!r} not in {THEMES}")
+        if "scale_percent" in r and not (isinstance(r["scale_percent"], int) and not isinstance(r["scale_percent"], bool)
+                                         and MIN_SCALE_PERCENT <= r["scale_percent"] <= MAX_SCALE_PERCENT):
+            problems.append(f"{where}: scale_percent must be a whole number from {MIN_SCALE_PERCENT} to {MAX_SCALE_PERCENT}")
         if not (isinstance(r["app"], str) and r["app"].strip()):
             problems.append(f"{where}: app must be a non-empty label")
         if r["category"] == "small_font":
@@ -316,6 +347,7 @@ def stats(rows: Sequence[dict], root: Path = DATA) -> Dict[str, object]:
         cell[side] += 1
     frozen = read_frozen(root)
     return {"n_images": len(rows), "n_dev": len(ids["dev"]), "n_test": len(ids["test"]), "by_category": dict(sorted(by_cat.items())),
+            "progress": progress(rows),
             "by_status": {s: sum(1 for r in rows if r.get("status") == s) for s in STATUSES},
             "n_lines": sum(len(r.get("lines") or []) for r in rows), "split_config": cfg,
             "test_split_frozen": frozen is not None,
@@ -328,10 +360,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("command", choices=("check", "stats", "split", "freeze"))
     ap.add_argument("--data", type=Path, default=DATA)
     ap.add_argument("--refreeze", action="store_true")
+    ap.add_argument("--allow-unchecked", action="store_true", help="freeze although a second person has not checked every image")
     args = ap.parse_args(argv)
     try:
         rows = read_annotations(args.data)
         if args.command == "freeze":
+            unchecked = sum(1 for r in rows if r.get("status") != "checked")
+            if unchecked and not args.allow_unchecked:
+                raise ScreensError(f"{unchecked} images have not been checked by a second person; after the freeze their text cannot be "
+                                   "corrected any more (--allow-unchecked freezes anyway, the result is then NOT FOR REPORTING)")
             doc = freeze(args.data, refreeze=args.refreeze)
             print(f"frozen: {doc['n_test']} test / {doc['n_dev']} dev images, test_content_sha256 = {doc['test_content_sha256']}")
             print("commit data/screens/FROZEN_TEST_SPLIT.json now; never tune on the test split")

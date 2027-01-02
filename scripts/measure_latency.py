@@ -7,8 +7,10 @@
     python scripts/measure_latency.py --cold --json before.json        # as if the hotkey did not start Tesseract early
     python scripts/measure_latency.py --two                            # two scans at the same time
     python scripts/measure_latency.py --google                         # real Google, sends only the synthetic text below
+    python scripts/measure_latency.py --offline                        # the downloaded OPUS-MT model (Settings) translates
+    python scripts/measure_latency.py --screens --offline              # the annotated real screenshots of data/screens/, once each
 
-It runs the real crop, popup, worker thread, OCR, translator and cards on seeded SYNTHETIC screens. No window appears
+It runs the real crop, popup, worker thread, OCR, translator and cards on seeded SYNTHETIC screens, or on real ones (RQ3c). No window appears
 (Qt's offscreen platform) and no user file is read or written. By default the translation engine answers at once, so
 the total is the time this computer needs; the network comes on top. The rules for accepting an optimisation are in
 docs/PERFORMANCE.md.
@@ -17,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import functools
 import hashlib
 import json
 import math
@@ -46,7 +49,8 @@ DRAG_MS = 300                  # assumed time between the hotkey and the release
 STAGES = (("crop", "Cut the area out of the screenshot"), ("popup", "Build and show the popup"),
           ("ocr", "OCR"), ("ocr.check", "- look for usable OCR engines"), ("ocr.prepare", "- prepare the image"),
           ("ocr.tesseract", "- Tesseract passes (sum)"), ("ocr.layout", "- words to lines and blocks"),
-          ("translate", "Translate (stores, memory, engine)"), ("render", "Build the cards"))
+          ("translate", "Translate (stores, memory, engine)"),
+          ("translate.engine", "- translation engine"), ("render", "Build the cards"))
 
 
 # ---------------------------------------------------------------- synthetic screens
@@ -79,6 +83,22 @@ def build_cases(seed: int) -> Dict[str, Image.Image]:
     }
 
 
+def real_screens() -> Tuple[Dict[str, Image.Image], Dict[str, str]]:
+    """The annotated screenshots, and the category of each. Accuracy is not looked at, so both splits are used."""
+    import screens_tools as st
+    rows = st.read_annotations()
+    if not rows:
+        raise SystemExit("NOT RUN: data/screens/ contains no annotated screenshots")
+    problems = st.check_rows(rows)
+    if problems:
+        raise SystemExit(f"NOT RUN: {len(problems)} problems, see scripts/screens_tools.py check: {problems[0]}")
+    images = {}
+    for r in rows:
+        with Image.open(st.DATA / r["image"]) as im:
+            images[r["id"]] = im.convert("RGB")
+    return images, {r["id"]: r["category"] for r in rows}
+
+
 # ---------------------------------------------------------------- timers
 class Clock:
     """Adds up the time spent in wrapped functions, for the scan that is running."""
@@ -95,15 +115,17 @@ class Clock:
         self.calls[stage] = self.calls.get(stage, 0) + 1
 
     def wrap(self, owner, name: str, stage: str) -> None:
-        inner = getattr(owner, name)
+        setattr(owner, name, self.timed(getattr(owner, name), stage))
 
-        def timed(*args, **kwargs):
+    def timed(self, inner: Callable, stage: str) -> Callable:
+        @functools.wraps(inner)
+        def run(*args, **kwargs):
             started = time.perf_counter()
             try:
                 return inner(*args, **kwargs)
             finally:
                 self.add(stage, started)
-        setattr(owner, name, timed)
+        return run
 
 
 def cpu_seconds() -> float:
@@ -155,12 +177,13 @@ def scan(app, services, clock: Clock, image: Image.Image, drag_ms: int, cold: bo
     class Screen:                                   # the crop only asks a screen where it is
         @staticmethod
         def geometry() -> QRect:
-            return QRect(0, 0, *SCREEN)
+            return QRect(0, 0, width, height)
 
-    desktop = Image.new("RGB", SCREEN, "#7a8a99")
+    width, height = max(SCREEN[0], image.width + 200), max(SCREEN[1], image.height + 150)
+    desktop = Image.new("RGB", (width, height), "#7a8a99")
     desktop.paste(image, (200, 150))
     raw = desktop.tobytes()
-    pixmap = QPixmap.fromImage(QImage(raw, SCREEN[0], SCREEN[1], SCREEN[0] * 3, QImage.Format_RGB888))
+    pixmap = QPixmap.fromImage(QImage(raw, width, height, width * 3, QImage.Format_RGB888))
     snipper = SnippingWidget(services.config)
     app.processEvents()
     cpu = cpu_seconds()
@@ -195,7 +218,7 @@ def scan(app, services, clock: Clock, image: Image.Image, drag_ms: int, cold: bo
     services.pool.waitForDone()                     # work that goes on after the result still costs CPU time
     cpu = (cpu_seconds() - cpu) * 1000.0
     seen = [[b.text, b.bbox] for b in overlay.last_ocr.blocks] + [[r.source_text, r.translated] for r in overlay.results]
-    if services.translator.backend is not instant_engine:
+    if getattr(services.translator.backend, "__wrapped__", None) is not instant_engine:
         seen = seen[:len(overlay.last_ocr.blocks)]  # a real service may word its answer differently each time
     overlay.close()
     overlay.deleteLater()
@@ -209,8 +232,25 @@ def instant_engine(text: str, _source: str, _target: str) -> str:
     return "\n".join("VI:" + line for line in text.split("\n"))
 
 
-def measure(rounds: int, seed: int, google: bool, language: str, drag_ms: int = DRAG_MS,
-            cold: bool = False, gap_ms: int = GAP_MS) -> dict:
+def offline_engine() -> Callable:
+    """The OPUS-MT model that the application downloaded, loaded before the first scan as in the running application."""
+    import config as cfg_mod
+    from core import offline_models
+    from core.engines import local_model
+    model = offline_models.find("en", "vi")
+    store = offline_models.ModelStore(cfg_mod.data_dir() / offline_models.FOLDER)
+    if model is None or not store.is_installed(model) or not local_model.runtime_available():
+        raise SystemExit("NOT RUN: download the English to Vietnamese model first (Settings > Translation engines > Offline)")
+    loaded = local_model.load(store.path(model), model.prefix)
+    loaded.translate(["Open"])
+
+    def translate(text: str, _source: str, _target: str) -> str:
+        return loaded.translate([text])[0]
+    return translate
+
+
+def measure(rounds: int, seed: int, engine: str, language: str, drag_ms: int = DRAG_MS,
+            cold: bool = False, gap_ms: int = GAP_MS, screens: bool = False) -> dict:
     from PyQt5.QtCore import qInstallMessageHandler
     from PyQt5.QtWidgets import QApplication
 
@@ -230,13 +270,14 @@ def measure(rounds: int, seed: int, google: bool, language: str, drag_ms: int = 
     clock.wrap(ocr_engine.OcrEngine, "_run_pass", "ocr.tesseract")
     clock.wrap(HybridTranslator, "translate_texts", "translate")
     clock.wrap(MultiLineOverlay, "render_results", "render")
-    cases = build_cases(seed)
+    cases, categories = real_screens() if screens else (build_cases(seed), {})
+    answer = {"google": lambda: default_backend, "offline": offline_engine, "instant": lambda: instant_engine}[engine]()
     order, rng = list(cases), random.Random(seed)
     scans: Dict[str, List[dict]] = {name: [] for name in cases}
     with contextlib.ExitStack() as stack:
         folder = Path(tempfile.mkdtemp(prefix="latency-"))
         stack.callback(shutil.rmtree, folder, True)
-        services = make_services(folder, default_backend if google else instant_engine, language)
+        services = make_services(folder, clock.timed(answer, "translate.engine"), language)
         if not cold and hasattr(services.ocr, "keep_ready"):     # like the application after its start
             services.ocr.keep_ready = True
             services.ocr.warm_up()
@@ -244,15 +285,16 @@ def measure(rounds: int, seed: int, google: bool, language: str, drag_ms: int = 
             gap_ms = 0
         time.sleep(gap_ms / 1000.0)
         stack.callback(getattr(services.ocr, "cool_down", int))
-        first = scan(app, services, clock, cases["menu, light"], drag_ms, cold)
+        first = scan(app, services, clock, cases[order[min(1, len(order) - 1)]], drag_ms, cold)
         for _ in range(rounds):
             rng.shuffle(order)
             for name in order:
                 time.sleep(gap_ms / 1000.0)              # the user reads; the next process loads
                 scans[name].append(scan(app, services, clock, cases[name], drag_ms, cold))
     return {"meta": {"system": f"{platform.system()} {platform.release()}", "python": platform.python_version(),
-                     "cores": os.cpu_count(), "ocr_languages": services.ocr.lang, "engine": "google" if google else "instant",
-                     "rounds": rounds, "seed": seed, "drag_ms": drag_ms, "cold": cold, "gap_ms": 0 if cold else gap_ms, "first_scan_ms": first["total"], "data": "SYNTHETIC screens"},
+                     "cores": os.cpu_count(), "ocr_languages": services.ocr.lang, "engine": engine,
+                     "rounds": rounds, "seed": seed, "drag_ms": drag_ms, "cold": cold, "gap_ms": 0 if cold else gap_ms, "first_scan_ms": first["total"], "data": "REAL screenshots" if screens else "SYNTHETIC screens",
+                     "categories": categories},
             "scans": scans}
 
 
@@ -289,23 +331,33 @@ def measure_two(rounds: int, seed: int, language: str) -> str:
 
 
 # ---------------------------------------------------------------- reports
+def p95(values: List[float]) -> float:
+    """Nearest rank: always a time that was measured."""
+    return sorted(values)[math.ceil(0.95 * len(values)) - 1]
+
+
 def report(result: dict) -> str:
     meta, scans = result["meta"], result["scans"]
     med = statistics.median
+    if meta.get("categories"):                      # one row per category: single screenshots say little
+        groups: Dict[str, List[dict]] = {}
+        for name, rows in scans.items():
+            groups.setdefault(f"{meta['categories'][name]} ({list(meta['categories'].values()).count(meta['categories'][name])} images)", []).extend(rows)
+        scans = dict(sorted(groups.items()))
     every = [s for rows in scans.values() for s in rows]
     out = [f"{meta['system']}, Python {meta['python']}, {meta['cores']} cores, OCR languages {meta['ocr_languages']}, "
            f"engine: {meta['engine']}, {meta['rounds']} scans per case, "
-           f"{meta['drag_ms']} ms from the hotkey to the release, {meta.get('gap_ms', 0)} ms between captures. SYNTHETIC screens.", "",
-           "| Case | Lines | Passes | Median ms | Slowest ms |", "| :-- | --: | --: | --: | --: |"]
+           f"{meta['drag_ms']} ms from the hotkey to the release, {meta.get('gap_ms', 0)} ms between captures. {meta.get('data', 'SYNTHETIC screens')}.", "",
+           "| Case | Lines | Passes | Median ms | p95 ms | Slowest ms |", "| :-- | --: | --: | --: | --: | --: |"]
     for name, rows in scans.items():
-        out.append(f"| {name} | {rows[0]['lines']} | {med(r['passes'] for r in rows):g} | {med(r['total'] for r in rows):.0f} "
-                   f"| {max(r['total'] for r in rows):.0f} |")
+        out.append(f"| {name} | {med(r['lines'] for r in rows):g} | {med(r['passes'] for r in rows):g} | {med(r['total'] for r in rows):.0f} "
+                   f"| {p95([r['total'] for r in rows]):.0f} | {max(r['total'] for r in rows):.0f} |")
     whole = sum(r["total"] for r in every)
-    out += ["", "| Stage | Median ms | Share of all time |", "| :-- | --: | --: |"]
+    out += ["", "| Stage | Median ms | p95 ms | Share of all time |", "| :-- | --: | --: | --: |"]
     for key, label in STAGES:
         values = [r["stages"].get(key, 0.0) for r in every]
-        out.append(f"| {label} | {med(values):.1f} | {100 * sum(values) / whole:.0f} % |")
-    out.append(f"| **Total** | **{med(r['total'] for r in every):.0f}** | 100 % |")
+        out.append(f"| {label} | {med(values):.1f} | {p95(values):.1f} | {100 * sum(values) / whole:.0f} % |")
+    out.append(f"| **Total** | **{med(r['total'] for r in every):.0f}** | **{p95([r['total'] for r in every]):.0f}** | 100 % |")
     return "\n".join(out + ["", f"First scan after the start: {meta['first_scan_ms']:.0f} ms."])
 
 
@@ -354,17 +406,23 @@ def merge(paths: List[str]) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--rounds", type=int, default=8, help="scans per case")
+    parser.add_argument("--rounds", type=int, help="scans per case (default 8; with --screens 1)")
     parser.add_argument("--seed", type=int, default=1234)
     parser.add_argument("--lang", default="installed", help="Tesseract languages, e.g. eng; default: like the application")
     parser.add_argument("--drag", type=int, default=DRAG_MS, metavar="MS", help="time from the hotkey to the release of the mouse")
     parser.add_argument("--gap", type=int, default=GAP_MS, metavar="MS", help="time between two captures, when nothing is measured")
     parser.add_argument("--cold", action="store_true", help="do not start Tesseract early")
-    parser.add_argument("--google", action="store_true", help="use the real Google service (network)")
+    parser.add_argument("--screens", action="store_true", help="the annotated real screenshots instead of the drawn ones")
+    engines = parser.add_mutually_exclusive_group()
+    engines.add_argument("--google", action="store_true", help="use the real Google service (network)")
+    engines.add_argument("--offline", action="store_true", help="use the downloaded offline model")
     parser.add_argument("--two", action="store_true", help="instead: two scans at the same time")
     parser.add_argument("--json", metavar="FILE", help="write every measurement to FILE")
     parser.add_argument("--compare", nargs=2, metavar=("BEFORE", "AFTER"), help="files of --json, several joined by a comma")
     args = parser.parse_args()
+    if args.screens and (args.google or args.two):
+        parser.error("--screens works without --google (the text of a screenshot is not sent anywhere) and without --two")
+    args.rounds = args.rounds or (1 if args.screens else 8)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
     if args.compare:
@@ -373,7 +431,8 @@ def main() -> int:
     if args.two:
         print(measure_two(args.rounds, args.seed, args.lang))
         return 0
-    result = measure(args.rounds, args.seed, args.google, args.lang, args.drag, args.cold, args.gap)
+    result = measure(args.rounds, args.seed, "google" if args.google else "offline" if args.offline else "instant", args.lang,
+                     args.drag, args.cold, args.gap, args.screens)
     print(report(result))
     if args.json:
         Path(args.json).write_text(json.dumps(result), encoding="utf-8")
