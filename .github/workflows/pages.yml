@@ -23,7 +23,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: python scripts/build_site.py --out "$RUNNER_TEMP/site"
+      - run: python scripts/build_site.py --models release --out "$RUNNER_TEMP/site"
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

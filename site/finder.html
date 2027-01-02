@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Find the button: a demo of Contextual UI Screen Translator</title>
+<meta name="description" content="A tutorial in English names a button. The program on the screen is in another language. A small model marks up to three buttons that it could be, in your browser.">
+<meta property="og:title" content="Find the button that an English tutorial names">
+<meta property="og:description" content="A small model marks up to three buttons that it could be, in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://lenghiemgiaphu.github.io/desktop-screen-translator/finder.html">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/be-vietnam-pro-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="field" id="top">
+  <nav class="wrap" aria-label="Main">
+    <a class="name" href="index.html">Contextual UI Screen Translator</a>
+    <a href="index.html#research">Research</a>
+    <a href="#numbers">How well it works</a>
+    <a href="https://github.com/lenghiemgiaphu/desktop-screen-translator">Source code</a>
+  </nav>
+  <div class="wrap intro">
+    <h1>Find the button that the tutorial means</h1>
+    <p>The tutorial is in English, but the program is not. A small language model compares the English name with every label on the screen and marks up to three. Sometimes none is right, and you have to notice.</p>
+  </div>
+  <div class="wrap finder" id="finder">
+    <form class="task" id="task">
+      <label for="language">The program is in</label>
+      <select id="language">
+{{finder_languages}}
+      </select>
+      <label for="wanted">The tutorial says: click</label>
+      <select id="wanted">
+{{finder_wanted}}
+      </select>
+      <label class="check"><input type="checkbox" id="gone"> Take this button off the screen</label>
+    </form>
+    <div class="window" id="screen"><p class="bar" id="title"></p><ul id="labels"></ul></div>
+    <div class="pick">
+      <p id="found" aria-live="polite"></p>
+      <div id="choices" role="group" aria-label="Your choice"></div>
+      <p id="verdict" aria-live="polite"></p>
+    </div>
+    <noscript><p class="note">This demo needs JavaScript.</p></noscript>
+    <p class="note">These answers were computed beforehand with the same models. The labels were written for this demo with common words, so it looks easier here than in the test below. No native speaker has reviewed them.</p>
+  </div>
+</header>
+
+<main id="main">
+<section class="wrap own" id="own" data-models="{{finder_models}}">
+  <div class="say">
+    <h2>Try the labels of your own program</h2>
+    <p>Type or paste the labels of a menu, one on each line. They should be in one of the seven languages above.</p>
+    <p>The models then run on your computer. What you type is not sent anywhere.</p>
+    <p class="load"><button type="button" class="button" id="load">Load the models (about {{finder_size}} MB)</button></p>
+    <p id="progress" role="status"></p>
+  </div>
+  <form id="ask">
+    <label for="own-language">Language of the labels</label>
+    <select id="own-language">
+{{finder_languages}}
+    </select>
+    <label for="own-labels">Labels on the screen</label>
+    <textarea id="own-labels" rows="9" spellcheck="false" autocomplete="off"></textarea>
+    <label for="own-wanted">English name of the button</label>
+    <input id="own-wanted" type="text" maxlength="100" autocomplete="off" value="Print Preview">
+    <button type="submit" class="button" id="find" disabled>Find the button</button>
+    <div id="own-answer" role="status"></div>
+  </form>
+</section>
+
+<section class="wrap study" id="numbers">
+  <div class="say">
+    <h2>It usually marks the right button, and often marks one when there is none</h2>
+    <p>The method was tested once on six programs that it had never seen, with limits written down before the run. It reached them in seven of eight languages. Vietnamese missed, so this demo does not offer it.</p>
+    <p>When the button was missing, {{false_min}} to {{false_max}} % of the lists in those seven languages still got a mark. A confident mistake is typically a label that differs in one word.</p>
+    <p>The test used lists of 30 labels, not real screens. Nobody has measured whether people notice that no mark fits. The models are not part of the app.</p>
+    <p><a href="https://github.com/lenghiemgiaphu/desktop-screen-translator/blob/main/docs/research/QUESTIONS.md">Hypotheses, limits and results (RQ10)</a></p>
+  </div>
+  <div class="show">{{offers_table}}</div>
+</section>
+
+<section class="wrap build">
+  <h2>How it decides</h2>
+  <ol>
+    <li><b>Compare meanings</b><span>An encoder turns the English name and every label into vectors. The three most similar labels go on. It was trained on translations of nine open-source programs.</span></li>
+    <li><b>Read both together</b><span>A second model reads the English name next to each of the three and judges whether they name the same button.</span></li>
+    <li><b>Stay silent if unsure</b><span>A label is marked only above a limit, which was set on three other programs. If no label reaches it, nothing is marked.</span></li>
+  </ol>
+  <p class="aside">The browser runs one of the three trained versions with weights stored in 8 bits. On made-up screens it gave the same marks as the original in 96 to 99 % of the cases.</p>
+</section>
+</main>
+
+<footer class="field">
+  <div class="wrap"><p>A project by Lê Nghiêm Gia Phú. The models are derived from <a class="inline" href="https://huggingface.co/intfloat/multilingual-e5-small">multilingual-e5-small</a> and run with ONNX Runtime Web, both under the MIT licence. This page sets no cookies and loads nothing from other sites.</p>
+  <p><a href="index.html">About the app</a> <a href="https://github.com/lenghiemgiaphu/desktop-screen-translator">GitHub</a> <a href="https://github.com/lenghiemgiaphu/desktop-screen-translator/issues">Report a problem</a></p></div>
+</footer>
+<script type="module" src="finder.js"></script>
+</body>
+</html>

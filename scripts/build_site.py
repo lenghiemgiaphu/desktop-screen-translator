@@ -2,18 +2,24 @@
 """Build the project website from site/ into a folder that any static host can serve (standard library only).
 
     python scripts/build_site.py                    # writes build/site/, then open build/site/index.html
+    python scripts/build_site.py --models release   # also fetches the models of finder.html (100 MB); or the path of a finder.zip
 
-``site/index.html`` is a template: ``{{name}}`` is filled in here. The charts come from ``results/``, the terms of the demo from
+``site/index.html`` and ``site/finder.html`` are templates: ``{{name}}`` is filled in here. The charts come from ``results/``, the terms of the demo from
 ``database.json`` and the version from ``config.py``, so the page cannot drift from the repository. The built page is not committed;
 ``.github/workflows/pages.yml`` builds and publishes it. ``tests/test_build_site.py`` checks what the page must never contain.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
+import io
 import json
 import re
 import shutil
 import sys
+import urllib.error
+import urllib.request
+import zipfile
 from html import escape
 from pathlib import Path
 from typing import Dict, Optional, Sequence, Tuple
@@ -24,6 +30,11 @@ import make_readme_charts as charts  # noqa: E402
 from config import APP_VERSION  # noqa: E402
 
 SITE = ROOT / "site"
+PAGES = ("index.html", "finder.html")
+# Made by scripts/export_finder.py and published by hand in a release of its own, so that the repository stays small.
+MODELS_URL = "https://github.com/lenghiemgiaphu/desktop-screen-translator/releases/download/finder-1/finder.zip"
+MODELS_SHA256 = "9084f2af2ae317e9e090c8689f2cfd7da87421233bc369d1a7d3f6e831697d44"
+MODELS_MB = 105                                      # what a visitor loads for a language in Latin script
 # Pictures are chosen by hand: a picture must not show a label of the user study (study/task_cards.md) next to its translation.
 PICTURES = ("mode-bar.png", "guide.png", "study-mode.png")
 # The labels of the two drawn programs, with an English gloss for readers who do not know Vietnamese. The translations are looked up.
@@ -124,10 +135,64 @@ def refusing_table() -> str:
                  [(at(t, lo, hi), f"{t} %") for t in (0, 20, 40, 60, 80)], 3)
 
 
+def offers_table() -> str:
+    """RQ10: up to three marked labels. Also checks what the page says in words about the verdicts."""
+    lo, hi = 0.0, 100.0
+    verdicts = charts.verdicts("x12_offers.json")
+    body = []
+    for lang, name in charts.NAMES.items():
+        seeds = charts.rows("x12_offers_marking.csv", lang=lang, arm="verified")
+        shown, empty = ([charts.pct(r[k]) for r in seeds] for k in ("shown", "empty"))
+        supported = verdicts[f"H10b {lang}"] == "supported"
+        if supported != (lang in finder_screens()["languages"]):
+            raise ValueError(f"{name}: the demo offers the languages in which H10b is supported, and no other")
+        marks = "".join(f'<s class="dot other" style="left:{at(v, lo, hi)}"></s>' for v in empty) + "".join(
+            f'<s class="dot" style="left:{at(v, lo, hi)}"></s>' for v in shown)
+        body.append(f'<tr><th scope="row">{name}</th><td><div>{marks}</div></td><td>{min(shown):.1f} %</td><td>{min(empty):.1f} %</td>'
+                    f'<td>{"reached" if supported else "missed"}</td></tr>')
+    return table("Solid: the right button was marked when it was there (at least 85 % required). Hollow: nothing was marked when it was missing (at least 40 % required). "
+                 "One dot per training run; the numbers are the worst run.",
+                 ("Language", "Share of lists", "Marked", "Left empty", "Limits"), body, [(at(t, lo, hi), f"{t} %") for t in (0, 25, 50, 75, 100)], 3)
+
+
+def finder_screens() -> dict:
+    return json.loads((SITE / "finder-screens.json").read_text(encoding="utf-8"))
+
+
+def finder_values(models: bool) -> Dict[str, str]:
+    screens = finder_screens()
+    wrong = [100 - charts.pct(r["empty"]) for lang in screens["languages"] for r in charts.rows("x12_offers_marking.csv", lang=lang, arm="verified")]
+    return {"finder_languages": "\n".join(f'<option value="{k}">{escape(v["name"])}</option>' for k, v in screens["languages"].items()),
+            "finder_wanted": "\n".join(f'<option value="{i}"{" selected" * (label == "Show Sidebar")}>{escape(label)}</option>' for i, label in enumerate(screens["english"])),
+            "finder_models": "yes" if models else "no", "finder_size": str(MODELS_MB),
+            "false_min": f"{min(wrong):.0f}", "false_max": f"{max(wrong):.0f}", "offers_table": offers_table()}
+
+
+def add_models(source: str, out: Path) -> bool:
+    """Unpacks the models into ``out/finder``. ``False`` if the release does not exist yet: the page then works with its stored answers only."""
+    if source == "release":
+        try:
+            with urllib.request.urlopen(MODELS_URL, timeout=90) as reply:  # nosec B310 - a fixed https address, and the content is checked below
+                content = reply.read()
+        except urllib.error.HTTPError as error:
+            if error.code != 404:
+                raise
+            print("The release with the models does not exist yet: finder.html shows its stored answers only.", file=sys.stderr)
+            return False
+    else:
+        content = Path(source).read_bytes()
+    if hashlib.sha256(content).hexdigest() != MODELS_SHA256:
+        raise ValueError("finder.zip differs from the pinned SHA-256")
+    with zipfile.ZipFile(io.BytesIO(content)) as archive:
+        archive.extractall(out / "finder")
+    return True
+
+
 def values() -> Dict[str, str]:
     finding = [charts.pct(r["gain"]) for file, scope in (("x7_guide_finding.csv", {"terms": "unseen"}), ("x8_shortlist_finding.csv", {}))
                for r in charts.rows(file, primary="True", **scope)]
     return {"version": APP_VERSION, "context_table": context_table(), "finding_table": finding_table(), "refusing_table": refusing_table(),
+            **{k: v for k, v in finder_values(False).items() if not k.startswith("finder_")},
             "gain_min": f"{min(finding):.1f}", "gain_max": f"{max(finding):.1f}",
             **{f"{part}_{domain}": draw(domain) for domain in DEMO for part, draw in (("labels", demo_labels), ("rows", demo_rows))}}
 
@@ -135,14 +200,15 @@ def values() -> Dict[str, str]:
 def render(template: str, fill: Dict[str, str]) -> str:
     names = set(re.findall(r"\{\{(\w+)\}\}", template))
     if names != set(fill):
-        raise ValueError(f"site/index.html and build_site.py disagree about: {', '.join(sorted(names ^ set(fill)))}")
+        raise ValueError(f"The template and build_site.py disagree about: {', '.join(sorted(names ^ set(fill)))}")
     return re.sub(r"\{\{(\w+)\}\}", lambda m: fill[m.group(1)], template)
 
 
-def build(out: Path) -> Path:
-    page = render((SITE / "index.html").read_text(encoding="utf-8"), values())
+def build(out: Path, models: str = "") -> Path:
     shutil.copytree(SITE, out, dirs_exist_ok=True)
-    (out / "index.html").write_text(page, encoding="utf-8", newline="\n")
+    found = add_models(models, out) if models else False
+    for name, fill in zip(PAGES, (values(), finder_values(found))):
+        (out / name).write_text(render((SITE / name).read_text(encoding="utf-8"), fill), encoding="utf-8", newline="\n")
     (out / "img").mkdir(exist_ok=True)
     for name in PICTURES:
         shutil.copyfile(ROOT / "assets" / "generated" / name, out / "img" / name)
@@ -152,7 +218,9 @@ def build(out: Path) -> Path:
 def main(argv: Optional[Sequence[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", type=Path, default=ROOT / "build" / "site")
-    print(build(ap.parse_args(argv).out))
+    ap.add_argument("--models", default="", help="release, or the path of finder.zip")
+    args = ap.parse_args(argv)
+    print(build(args.out, args.models))
     return 0
 
 

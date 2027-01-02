@@ -142,6 +142,7 @@ code{font-size:.92em;overflow-wrap:anywhere}
 footer{margin-top:clamp(3.5rem,8vw,6.5rem);padding-block:2.25rem 1.5rem;font-size:.95rem}
 footer p{color:var(--on-soft);max-width:80ch}
 footer a{display:inline-block;padding:.4rem 1.5rem .4rem 0}
+footer .inline{display:inline;padding:0}
 
 @media(max-width:62rem){
   .intro,.study,.install{grid-template-columns:minmax(0,1fr)}
@@ -170,3 +171,37 @@ footer a{display:inline-block;padding:.4rem 1.5rem .4rem 0}
   .show:has(td:nth-child(5)) :is(td,thead th):nth-child(5){display:none}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.fresh .result{animation:none}.cut.off{transition:none}}
+
+/* finder.html */
+.button{display:inline-block;text-decoration:none;border:0;font:600 1rem/1.4 "Be Vietnam Pro",sans-serif;padding:.75rem 1.25rem;border-radius:.4rem;background:light-dark(#1e3a8a,#a8c0ff);color:light-dark(#fff,#0f172a);cursor:pointer}
+.button:hover{background:#0f766e;color:#fff}
+.button:disabled{background:var(--line);color:var(--soft);cursor:default}
+:is(.task,.own) :is(select,input:not([type=checkbox]),textarea){width:100%;min-height:2.75rem;padding:.5rem .75rem;font:inherit;line-height:1.5;color:#0f172a;background:#fff;border:1px solid #64748b;border-radius:.4rem}
+.finder{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,9fr);gap:1.25rem 3rem;align-items:start;padding-bottom:2.5rem}
+.task{display:grid;gap:.4rem}
+.task label{font-weight:600}
+.task select{margin-bottom:.9rem}
+.task .check{display:flex;gap:.7rem;align-items:center;min-height:2.75rem;font-weight:400;cursor:pointer}
+.task .check input{width:1.3rem;height:1.3rem;flex:none;accent-color:#0f766e}
+.finder .bar{max-width:none}
+.finder .window{grid-area:1/2/3/3;min-height:0;color:#0f172a;cursor:auto;user-select:text;-webkit-user-select:text}
+.finder .window ul{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.15rem .5rem;padding:.75rem}
+.finder .window li{margin:0;padding:.5rem .65rem;border:2px solid transparent;border-radius:.4rem;font-size:1rem;line-height:1.4;overflow-wrap:anywhere}
+.finder .window .marked{border-color:#0f766e;background:#ccfbf1;font-weight:600}
+.finder .window .right::after{content:" ✓";color:#0f766e;font-weight:700}
+.pick{min-height:12rem}
+.pick p{margin-bottom:.75rem}
+#choices{display:flex;flex-wrap:wrap;gap:.6rem;margin-bottom:.9rem}
+#choices button{min-height:2.75rem;padding:.45rem 1rem;font:inherit;color:#fff;background:none;border:1px solid #93a6da;border-radius:.4rem;cursor:pointer;text-align:left}
+#choices button:hover{border-color:#fff}
+#choices button[aria-pressed=true]{background:#fff;color:#1e3a8a}
+.own{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:2rem 4.5rem;padding-top:clamp(3.5rem,8vw,6.5rem)}
+.own form{display:grid;gap:.4rem;justify-items:start}
+.own form label{font-weight:600}
+.own form :is(select,input,textarea){margin-bottom:.9rem}
+.own textarea{resize:vertical}
+#own-answer{margin-top:1rem;min-height:5rem}
+#own-answer li{width:fit-content;margin-bottom:.5rem;padding:.4rem .8rem;border:2px solid #0f766e;border-radius:.4rem;font-weight:600}
+.own [hidden]{display:none}
+@media(max-width:62rem){.finder,.own{grid-template-columns:minmax(0,1fr)}.finder .window{grid-area:auto;padding-bottom:0}.pick{min-height:9rem}}
+@media(max-width:40rem){.finder .window ul{grid-template-columns:repeat(2,minmax(0,1fr));padding:.4rem;gap:0}.finder .window li{padding:.35rem .5rem;font-size:.95rem}}
