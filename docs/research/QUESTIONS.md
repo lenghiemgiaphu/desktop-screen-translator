@@ -1,7 +1,7 @@
 # Research questions, hypotheses and refutation criteria (E0)
 
 Status: H1 to H5 were written **before any reportable result existed**. Results on human translations exist for RQ1b, RQ1c and RQ1d (no gain shown), RQ6, RQ7 and RQ8 (finding supported, refusing refuted). RQ2 and RQ4 were
-run on synthetic data only and are mechanism checks. RQ1 has no reportable result, because its items are `draft_ai`. RQ3 (real screens), RQ5 (users) and RQ10 (offers on new programs) are NOT RUN. Edits after the first reportable run must be
+run on synthetic data only and are mechanism checks. RQ1 has no reportable result, because its items are `draft_ai`. RQ3 (real screens), RQ5 (users), RQ10 (offers on new programs) and RQ11 (context for a language model) are NOT RUN. Edits after the first reportable run must be
 listed in the "Amendments" table at the end - a hypothesis is never silently rewritten.
 
 ## Problem and contribution under test
@@ -614,6 +614,36 @@ Written on 2027-01-02 after X11, before any file of the new programs was opened.
 * **Secondary:** the same numbers for `plain` with the bounds of H10b.
 * **Threats.** Those of RQ6 and RQ8. Most candidates are GTK programs, and some share translators with the training programs. Whether people choose well among the marks is not tested.
 
+## RQ11 - Do the application name and a saved term help a language model on ambiguous labels?
+
+Written on 2027-01-02, before the model was downloaded and before any label was sent to it. **Status: NOT RUN.** It needs the owner's consent to the downloads, and runs only after this text is on GitHub.
+
+* **Why.** RQ1b to RQ1d asked whether the *domain* picks the right one of several human translations. It did not, and those verdicts stand. They left two things open: what a language model does with the application name, and what a term
+  is worth that the user saved in the same program. This is a new question about these two. It does not repeat or replace RQ1.
+* **The circle to avoid.** If the saved term is also the tested label, the glossary holds the answer and wins by construction (RQ1, threat 7). Here a saved term is tested only on **other, longer labels** of the same program that contain it
+  (saved: "Layer"; tested: "New Layer"), and the answer is the whole translation that the program's translators wrote for that label. Whether the output merely contains the saved word is not counted as success, because the prompt orders that.
+* **Data.** The human translations of RQ1b to RQ1d (17 programs, vi and zh-CN), at the pinned commits. No UICT item is used: all of them are `draft_ai`. The terms are those of RQ1d, `marked` or `divergent`, which are chosen from the other languages
+  and never from the target, and only if the programs translate them in at least two ways (`contested`). **Disclosure:** these files were used before, but never to score a translation engine.
+* **Left out:** terms that the prompt of the application explains itself ("Branch"). They would be answered by the prompt and not by the context.
+* **Engine.** Gemma 4 E4B (Q4_0, Apache-2.0, revision and SHA-256 in `experiments/configs/x13_engine_context.json`) on a CPU, temperature 0, one label per request, with the unchanged prompt and parser of `core/engines/llm.py`. An answer
+  that the parser refuses counts as wrong; an outage stops the run.
+* **Part A, the term alone.** At most 3 programs per term and language. Arms: `plain` (no application), `domain` (only the domain), `app` (name and domain, as the application sends them), `wrong` (name and domain of a program of another domain), `mt`
+  (Opus-MT, the model family of the offline engine).
+* **Part B, longer labels.** Labels of 2 to 5 words; at most 2 programs per term and language and 2 labels per program. Arms: `app` (no entry), `saved` (the term as this program translates it), `other` (the term as a program of another domain
+  translates it, with no answer in common), `mt`. Labels in which the translators did *not* use the saved word stay in: there the entry can do harm.
+* **Score.** Exact match after the normalisation of RQ1b, 1 / (number of answers of the program) as in RQ1d. Correct synonyms count as wrong in every arm, so the rates are no measure of quality; only differences between arms are read.
+* **H11a.** `app` beats `plain` in part A. **H11b.** `saved` beats `app` in part B. Both languages pooled; unit: the English term; bootstrap over terms, sign-flip permutation test, Holm over the two.
+* **Refuted** if the Holm-adjusted p >= 0.05, **or** the 95 % CI includes 0, **or** the gain is < 5 points, **or** the gain is not positive in both languages, **or** the CI of the control (`app` minus `wrong`; `saved` minus `other`) is not above 0. Fewer than 30
+  terms: "too few terms". If the interval over programs includes 0, nothing is claimed for other programs.
+* **Expectation, written before the run.** H11a: a small gain, probably below 5 points, because in RQ1b and RQ1d the right domain beat a wrong one by only 4 to 6 points. H11b: supported, because the entry and the answer come from the same
+  translators; the size is what is unknown.
+* **Secondary, fixed in advance, no correction:** `domain` and `wrong` minus `plain`; `app` minus `mt`; `other` minus `app`; `saved` minus `mt`; each language; similarity (rapidfuzz ratio) instead of exact match; part B split by whether the translators used the
+  saved word; unusable answers per arm.
+* **Order of the run.** `count` gives the number of cases. `dev` sends at most 40 German cases to check the set-up and prints no score. Then `test` runs once. Nothing in the prompt is tuned.
+* **Threats.** (1) The model may have seen these public translations in training, and the name of a program could recall them; `domain` is less exposed to this, so a gain of `app` without one of `domain` may be memory. (2) H11b shows that a saved term carries over to
+  new labels, not that users save good terms. (3) `mt` is another and smaller model: its difference to the language model says nothing about context. Google and paid models are NOT RUN. (4) One small model; larger ones may differ.
+  (5) The domains were assigned by an AI tool; for media and system programs the application sends no domain. (6) With 100 to 200 terms the interval may be about 4 points wide on each side, so "no gain shown" would not mean "no effect".
+
 ## RQ9 - Can film subtitles be read on a moving background?
 
 X4 (RQ4) showed that Watch mode almost never reads text over a moving picture: 1.9 % of the captions. Its primary measure counted captions that were *looked at*. This question makes correct reading the primary measure.
@@ -695,6 +725,7 @@ X4 (RQ4) showed that Watch mode almost never reads text over a moving picture: 1
 | 2027-01-02, entry for RQ3 (no screenshot annotated, no X3 result; two trial pictures of 2026-12-24 lie in the ignored folder, no engine was run on them for this change) | RQ3: the planned set is 60 images instead of 108: 20 from 10 applications (2 each) in each primary category instead of 24 from 8, and 4 each in five descriptive categories; `game_hud` and `cjk` are no longer planned. RQ3b (Windows OCR and ONNX against the adaptive pipeline) and RQ3c (time on real screens) are added with their rules. H3, its measure and its verdict are unchanged. | The owner runs the user study in the same weeks. Applications are the unit of the analysis, so more applications with fewer images each cost less and lose little: the chance that both categories reach 5 applications in the test split is 96 %, against 98 % before. The app has three OCR engines and no rule said how to compare them. |
 | 2027-01-02, entry for X11 (**after** the results of RQ6 to RQ8) | An exploratory look at the six programs of RQ8 added (`experiments/x11_unsure.py`), labelled as such. Its measures were fixed before its first report; the table `limits` was added after it, to choose the limit of RQ10. No hypothesis, limit or verdict of RQ6 to RQ8 is changed. | The owner asked what the guide should do when the model is not sure. |
 | 2027-01-02, entry for RQ10 (after X11, before any new program was opened) | RQ10 / H10a / H10b added: offers of up to three places with the verifier, on programs that no experiment has used. | Suggested by X11, so it needs data that did not suggest it. |
+| 2027-01-02, entry for RQ11 (before the model was downloaded or any answer was seen) | RQ11 / H11a / H11b added (X13, `experiments/x13_engine_context.py`): the application name and a saved term as input of a language model. RQ1 to RQ1d and their verdicts are unchanged. | RQ1b and RQ1d named the two open points: a term that the user saved for one program, and baselines with MT and a language model. |
 
 ## What the paper needs (decided on 2026-12-25)
 

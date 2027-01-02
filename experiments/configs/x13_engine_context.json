@@ -1,0 +1,31 @@
+{
+ "note": "Fixed on 2027-01-02, before the model was downloaded or any answer was seen (RQ11). The names are what the engine is told about the application.",
+ "model": {
+  "repository": "google/gemma-4-E4B-it-qat-q4_0-gguf",
+  "revision": "4b4a2c1d584be7264f87aac328a1bc739ce81b6c",
+  "file": "gemma-4-E4B_q4_0-it.gguf",
+  "size": 5154941280,
+  "sha256": "676c35070db6dbe52f93e9c864ee0fba4eddea94b9c875d9cb10daff453fbaee",
+  "licence": "Apache-2.0"
+ },
+ "server": "llama-cpp-python==0.3.38",
+ "programs": {
+  "audacity": "Audacity",
+  "blender": "Blender",
+  "darktable": "darktable",
+  "epiphany": "Epiphany",
+  "evince": "Evince",
+  "evolution": "Evolution",
+  "gimp": "GIMP",
+  "git": "Git",
+  "gitg": "gitg",
+  "gnome-builder": "GNOME Builder",
+  "gnome-control-center": "GNOME Settings",
+  "gnumeric": "Gnumeric",
+  "inkscape": "Inkscape",
+  "meld": "Meld",
+  "nautilus": "Nautilus",
+  "totem": "Totem",
+  "vlc": "VLC media player"
+ }
+}

@@ -19,6 +19,7 @@
     "x9_verify": "python -m experiments.x9_verify: needs the encoders of x7_guide, three trained verifiers and the translation files of RQ8",
     "x11_unsure": "python -m experiments.x11_unsure: exploratory look at the screens of x9_verify, needs its models and files",
     "x12_offers": "python -m experiments.x12_offers: needs the models of x9_verify and the translation files of RQ10, which are downloaded after the criteria are published",
+    "x13_engine_context": "python -m experiments.x13_engine_context: needs the pinned translation files, a local language model of 5 GB and several hours",
     "x10_subtitles": "python -m experiments.x10_subtitles: synthetic streams, needs Tesseract and three fonts, several minutes"
   },
   "not_run_reasons": {

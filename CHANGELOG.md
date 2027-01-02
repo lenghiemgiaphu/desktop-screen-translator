@@ -30,6 +30,8 @@ All notable changes. Format: [Keep a Changelog](https://keepachangelog.com/en/1.
 - **X11** (`experiments/x11_unsure.py`, `results/x11_unsure*`), exploratory, on the programs of RQ8: what to do when the model that finds controls is not sure. Its confident mistakes come almost only from screens that lack the
   control, and they mostly differ from it in one word. With the verifier, offers of up to three places stay away from more of these screens in seven of eight languages, hardly in Vietnamese. No earlier verdict changes, and nothing is in the application.
 - **RQ10** (`experiments/x12_offers.py`): hypotheses, limits and the list of new programs for a test of such offers are fixed. NOT RUN.
+- **RQ11** (`experiments/x13_engine_context.py`): whether the application name and a term saved earlier help a local language model on labels with several meanings. Hypotheses, limits, model and cases are fixed; a saved term is
+  tested only on other, longer labels, so the glossary never holds the answer. NOT RUN. The negative results of RQ1b to RQ1d stand.
 - **The test on real screens (RQ3) is ready to be filled; it has not been run.** `scripts/annotate_page.py` shows each screenshot beside the text that is typed, and lets a second person check it. The planned set is 60
   images instead of 108. Rules for comparing the OCR engines (RQ3b) and a goal for the time of a capture (RQ3c) were fixed before any screenshot was annotated. `experiments/x3_ocr.py` has a command line and the 95th
   percentile; `scripts/measure_latency.py --screens --offline` times every stage on the same pictures. The test split can no longer be frozen by accident before the second person has finished.
